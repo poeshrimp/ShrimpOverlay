@@ -241,6 +241,9 @@ class HistoryTab(tk.Frame):
             webbrowser.open(row["_h"]["url"])
 
 
+MACRO_SLOTS = 8
+
+
 class SettingsTab(tk.Frame):
     HOTKEYS = (("check", "Price check  (closes when the mouse moves away)"),
                ("check_locked", "Price check  (window stays open)"),
@@ -323,6 +326,46 @@ class SettingsTab(tk.Frame):
         toggle(h, "Block the check key from the game", "suppress_check_key", hint="stops the key reaching the game")
         Button(h, "Apply hotkeys", self._apply_hotkeys, kind="gold", height=30, width=130).pack(
             anchor="e", padx=12, pady=(4, 12))
+
+        # chat macros -----------------------------------------------------------------------------------
+        mc = section("Chat macros")
+        _lbl(mc, "A hotkey types the command in the game chat (only while the game is in front). {last} is whoever "
+                 "whispered you last; ' | ' sends several, e.g.  @{last} ty | /kick {last}", T.DIM, 8, bg=T.GLASS2,
+             wraplength=520, justify="left").pack(anchor="w", padx=12, pady=(8, 4))
+        self.macro_vars = []
+        hdr = tk.Frame(mc, bg=T.GLASS2)
+        hdr.pack(fill="x", padx=12)
+        _lbl(hdr, "HOTKEY", T.DIM, 7, True, T.GLASS2, width=12).pack(side="left")
+        _lbl(hdr, "COMMAND", T.DIM, 7, True, T.GLASS2).pack(side="left", padx=(14, 0))
+        macros = list(cfg.get("macros") or [])
+        macros += [{"key": "", "command": ""}] * max(0, MACRO_SLOTS - len(macros))
+        for m in macros[:MACRO_SLOTS]:
+            row = tk.Frame(mc, bg=T.GLASS2)
+            row.pack(fill="x", padx=12, pady=2)
+            kv, cv = tk.StringVar(value=m.get("key", "")), tk.StringVar(value=m.get("command", ""))
+            ke = make_entry(row, kv, width=12, justify="center")
+            ke.pack(side="left", ipady=3)
+            ce = make_entry(row, cv, width=44)
+            ce.pack(side="left", padx=(8, 0), ipady=3, fill="x", expand=True)
+            app.bind_entry(ke)
+            app.bind_entry(ce)
+            self.macro_vars.append((kv, cv))
+        Button(mc, "Apply macros", self._apply_hotkeys, kind="gold", height=30, width=130).pack(
+            anchor="e", padx=12, pady=(6, 12))
+
+        # trade companion --------------------------------------------------------------------------------
+        tc = section("Trade companion")
+        toggle(tc, "Pop up trade whispers", "trade_companion", cb=lambda _on: self._restart_trade(),
+               hint="buttons: invite, trade, thanks ...")
+        self.log_var = entry(tc, "Client.txt  (empty = find it)", cfg.get("client_log", ""), 34)
+        self.reply_vars = {}
+        for key, label in (("thanks", "Thanks"), ("busy", "Busy"), ("sold", "Sold"), ("still", "Still there?  (yours)")):
+            self.reply_vars[key] = entry(tc, label, (cfg.get("trade_replies") or {}).get(key, ""), 34)
+        row = tk.Frame(tc, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(6, 12))
+        self.trade_status = _lbl(row, "", T.DIM, 8, False, T.GLASS2, anchor="w", justify="left", wraplength=360)
+        self.trade_status.pack(side="left", fill="x", expand=True)
+        Button(row, "Apply", self._restart_trade, kind="gold", height=30, width=100).pack(side="right")
 
         # general ---------------------------------------------------------------------------------------
         g = section("General")
@@ -502,12 +545,24 @@ class SettingsTab(tk.Frame):
     def _apply_hotkeys(self):
         for name, var in self.hk.items():
             self.app.cfg["hotkeys"][name] = var.get().strip().lower()
+        self.app.cfg["macros"] = [{"key": k.get().strip().lower(), "command": c.get().strip()}
+                                  for k, c in self.macro_vars if k.get().strip() or c.get().strip()]
         save_config(self.app.cfg)
         if self.app.apply_hotkeys:
             self.app.status(self.app.apply_hotkeys() or "Hotkeys applied", "ok")
         price = self.app.tabs.get("price")
         if price and hasattr(price, "refresh_hint"):
             price.refresh_hint()
+
+    def _restart_trade(self):
+        cfg = self.app.cfg
+        cfg["client_log"] = self.log_var.get().strip().strip('"')
+        cfg["trade_replies"] = {k: v.get().strip() for k, v in self.reply_vars.items()}
+        save_config(cfg)
+        trade = getattr(self.app, "trade", None)
+        msg = trade.start() if trade else "Trade companion starts with the app"
+        self.trade_status.configure(text=msg)
+        return msg
 
     # -- diagnostics ------------------------------------------------------------------------------------------------
     def report(self) -> str:

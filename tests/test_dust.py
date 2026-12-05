@@ -86,6 +86,20 @@ class Ranking(unittest.TestCase):
         self.assertEqual(r[0]["chaos"], 0.2)                              # shown as it is
 
 
+class PriceCheckedItem(unittest.TestCase):
+    def test_uses_the_items_own_level_quality_and_influence(self):
+        p = {"rarity": "Unique", "name": "Cheap Belt", "item_level": 75, "quality": 20, "flags": {"shaper", "corrupted"}}
+        self.assertEqual(D.for_item(p, VALUES), round(10 * 125 * 11 * (100 + 40 + 50) / 100))
+
+    def test_foulborn_and_missing_level(self):
+        self.assertEqual(D.for_item({"rarity": "Unique", "name": "Foulborn Headhunter"}, VALUES), D.dust(891.16))
+
+    def test_only_known_uniques(self):
+        self.assertIsNone(D.for_item({"rarity": "Rare", "name": "Doom Loop", "flags": set()}, VALUES))
+        self.assertIsNone(D.for_item({"rarity": "Unique", "name": "Not In Table"}, VALUES))
+        self.assertIsNone(D.for_item({"rarity": "Unique", "name": None}, VALUES))
+
+
 class ItemClass(unittest.TestCase):
     def test_groups_map_to_filter_classes(self):
         self.assertEqual(W.item_class("belts"), "Belts")

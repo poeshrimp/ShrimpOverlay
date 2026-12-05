@@ -546,6 +546,115 @@ class UIFlow(unittest.TestCase):
         t._dmax_changed()
         self.assertEqual(t.table.rows, [])                                 # Headhunter costs 60k
 
+    def test_trade_companion_popup_buttons_and_macros(self):
+        from shrimp import whispers as W
+        from shrimp.ui.trade_popup import TradeCompanion, actions_for
+        self.app.cfg["trade_companion"], self.app.cfg["client_log"] = True, ""
+        started = []
+
+        class FakeTail:
+            def __init__(self, path, on_line):
+                self.path, self.on_line = path, on_line
+
+            def start(self):
+                started.append(self.path)
+                return self
+
+            def stop(self):
+                pass
+        tc = TradeCompanion(self.app, find_exe=lambda: None, tail_cls=FakeTail)
+        W_find = W.find_log
+        W.find_log = lambda override, exe: None
+        try:
+            self.assertIn("not found", tc.start())
+            W.find_log = lambda override, exe: "C:/PoE/logs/Client.txt"
+            self.assertIn("Client.txt", tc.start())
+        finally:
+            W.find_log = W_find
+        self.assertEqual(started, ["C:/PoE/logs/Client.txt"])
+        P = "2026/12/05 13:22:11 1 ab [INFO Client 1] "
+        tc.tail.on_line(P + '@From Buyer: Hi, I would like to buy your Headhunter Leather Belt listed for 20 divine in '
+                            'Covens (stash tab "Sale"; position: left 5, top 3)')
+        pop = tc.popup
+        self.assertIsNotNone(pop.win)
+        self.assertIn("1 buying", pop.title.cget("text"))
+        sent = []
+        pop.send = sent.append
+        trade = tc.companion.snapshot()[0]
+        labels = [a[0] for a in actions_for(trade, self.app.cfg["trade_replies"])]
+        self.assertEqual(labels[:2], ["Invite", "Trade"])
+        import threading
+        real = threading.Thread
+
+        class Now:                                         # run the sender inline
+            def __init__(self, target, args, **kw):
+                self.t, self.a = target, args
+
+            def start(self):
+                self.t(*self.a)
+        threading.Thread = Now
+        try:
+            pop.act(trade, "/invite {name}")
+            pop.act(trade, self.app.cfg["trade_replies"]["thanks"])
+            self.assertTrue(tc.run_macro("/invite {last}", send=sent.append))      # a trade whisper counts too
+        finally:
+            threading.Thread = real
+        self.assertEqual(sent[0], ["/invite Buyer"])
+        self.assertEqual(sent[1], ["@Buyer thanks, good luck!", "/kick Buyer"])
+        self.assertEqual(sent[2], ["/invite Buyer"])
+        tc.companion.dismiss(trade["id"])
+        self.assertEqual(tc.companion.snapshot(), [])
+        self.app.cfg["trade_companion"] = False
+        self.assertIn("off", tc.start())
+
+    def test_macros_last_whisperer_and_settings(self):
+        from shrimp.ui.trade_popup import TradeCompanion
+        tc = TradeCompanion(self.app, find_exe=lambda: None)
+        tc.companion.feed("2026/12/05 13:22:11 1 ab [INFO Client 1] @From Friend: hi")
+        sent = []
+        import threading
+        real = threading.Thread
+
+        class Now:
+            def __init__(self, target, args, **kw):
+                self.t, self.a = target, args
+
+            def start(self):
+                self.t(*self.a)
+        threading.Thread = Now
+        try:
+            self.assertTrue(tc.run_macro("/invite {last} | /tradewith {last}", send=sent.append))
+        finally:
+            threading.Thread = real
+        self.assertEqual(sent, [["/invite Friend", "/tradewith Friend"]])
+        st = self.tabs["settings"]
+        st.macro_vars[0][0].set("F9")
+        st.macro_vars[0][1].set("/dnd")
+        st._apply_hotkeys()
+        self.assertEqual(self.app.cfg["macros"][0], {"key": "f9", "command": "/dnd"})
+        st.log_var.set('"D:/Games/PoE/logs/Client.txt"')
+        st._restart_trade()
+        self.assertEqual(self.app.cfg["client_log"], "D:/Games/PoE/logs/Client.txt")
+
+    def test_dust_tag_on_unique_price_check(self):
+        eng = self.eng
+        eng.stat_idx = StatIndex([])
+        eng.item_idx = items.ItemIndex([{"text": "Kaom's Heart Glorious Plate", "name": "Kaom's Heart",
+                                         "type": "Glorious Plate", "unique": True, "category": "armour", "disc": None}])
+        p = itemtext.parse(S.UNIQUE)
+        item, how = eng.item_idx.resolve(p)
+        st = eng.build_state(p, item, how)
+        from shrimp.ui import tab_price
+        texts, real = [], tab_price._lbl
+        tab_price._lbl = lambda parent, text="", *a, **k: (texts.append(text), real(parent, text, *a, **k))[1]
+        try:
+            self.tabs["price"].show_item(st)
+        finally:
+            tab_price._lbl = real
+        from shrimp import dust
+        self.assertIn(f"◆ {dust.for_item(p):,} DUST", texts)
+        self.assertTrue(dust.for_item(p))
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

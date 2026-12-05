@@ -20,6 +20,7 @@ show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > U
 | **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
 | **F5** | Go to your **hideout** (types `/hideout` into the game chat; only while the game window is in front). |
 | F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |
+| *your own* | **Chat macros**: any chat command on a hotkey (`/dnd`, `/kingsmarch`, `/invite {last}` ...). `{last}` is whoever whispered you last; `a | b` sends both. Settings > Chat macros. |
 
 All keys can be changed in Settings. The game has to share the clipboard with Windows (a normal PC client); cloud-gaming
 clients that do not forward the clipboard cannot be read.
@@ -72,7 +73,14 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
   it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
-* **Settings** - hotkeys, league, trade-search options, updates, animations, diagnostics.
+* **Settings** - hotkeys, chat macros, trade companion, league, trade-search options, updates, animations, diagnostics.
+
+## Trade companion
+When someone whispers you from the trade site, a small pop-up shows the buyer, the item, the price and where it sits in
+your stash, with **Invite / Trade / Thanks / Busy / Sold** buttons (your own whispers get **Hideout / Still? / Again /
+Thanks**). The card turns green when the buyer enters your area. It reads the game's own chat log (`logs\Client.txt`,
+found next to the running game), never takes focus from the game, and the reply texts are yours to change in Settings.
+Unique price checks also show the **dust** Faustus gives for that exact item (its item level, quality and influence).
 
 ## Look
 Warm obsidian, glass and liquid gold; item names in the game's rarity colours. Path of Exile's typeface **Fontin** is used if it is

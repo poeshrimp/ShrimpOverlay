@@ -50,6 +50,9 @@ def main():
     app.add_tab("history", HistoryTab(app, host))
     app.add_tab("settings", SettingsTab(app, host))
     app.start()
+    from shrimp.ui.trade_popup import TradeCompanion
+    trade = app.trade = TradeCompanion(app)
+    app.on_quit.append(trade.stop)
 
     # -- actions (every one is safe to call from any thread) --------------------------------------
     def run_check(locked=False):
@@ -104,7 +107,14 @@ def main():
                     pass
             registered.clear()
         mapping = {}
-        for name, spec in cfg["hotkeys"].items():
+        for k in [k for k in actions if k.startswith("macro")]:
+            del actions[k]
+        bindings = list(cfg["hotkeys"].items())
+        for i, m in enumerate(cfg.get("macros") or []):
+            if (m.get("key") or "").strip() and (m.get("command") or "").strip():
+                actions[f"macro{i}"] = lambda text=m["command"]: trade.run_macro(text)
+                bindings.append((f"macro{i}", m["key"].strip().lower()))
+        for name, spec in bindings:
             if name not in actions or not spec:
                 continue
             mapping[name] = (spec, lambda n=name: fire(n))
@@ -167,6 +177,9 @@ def main():
             log.exception("tray icon failed")
 
     start_tray()
+    msg = trade.start()
+    log.info("trade companion: %s", msg)
+    app.tabs["settings"].trade_status.configure(text=msg)
     engine.init_async()
     from shrimp.updater import Updater, clean_old_downloads
     app.updater = Updater(cfg, on_change=lambda: app.post(app.update_changed))

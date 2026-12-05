@@ -89,6 +89,16 @@ DEFAULT_CONFIG = {
         "hide": "esc",
         "quit": "ctrl+shift+q",
     },
+    # chat macros: a hotkey types a command in the game chat. {last} = whoever whispered you last; ' | ' separates
+    # several commands. Empty key = off.
+    "macros": [{"key": "", "command": "/dnd"}, {"key": "", "command": "/kingsmarch"},
+               {"key": "", "command": "/invite {last}"}, {"key": "", "command": "/tradewith {last}"},
+               {"key": "", "command": "@{last} thanks, good luck!"}, {"key": "", "command": "/exit"}],
+    "trade_companion": True,     # pop-up for trade whispers, read from the game's logs/Client.txt
+    "client_log": "",            # path to Client.txt; empty = find it next to the running game
+    "trade_replies": {"thanks": "@{name} thanks, good luck! | /kick {name}", "busy": "@{name} busy, I'll invite you shortly",
+                      "sold": "@{name} sorry, it's sold", "still": "@{name} is it still available?"},
+    "trade_pos": None,           # [x, y] of the trade pop-up once moved
     "suppress_check_key": False,
     "auto_update_check": True,   # ask GitHub at every start (and every few hours) whether a newer release exists
     "auto_install_updates": True,  # an update found at start-up installs itself (SHA-256 checked) and restarts the tool

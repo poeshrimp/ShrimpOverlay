@@ -340,6 +340,10 @@ class PriceTab(tk.Frame):
         for flag in sorted(state["ctx"]["flags"]):
             c = T.FLAG_COLORS.get(flag, T.VIOLET)
             _lbl(self.flags, flag.upper(), c, 7, True, T.GLASS2).pack(side="left", padx=(0, 8), pady=(4, 0))
+        from .. import dust
+        d = dust.for_item(state.get("parsed") or {})
+        if d:                                            # what Faustus gives for it (its own ilvl / quality / influence)
+            _lbl(self.flags, f"◆ {d:,} DUST", T.GOLD_LO, 7, True, T.GLASS2).pack(side="right", pady=(4, 0))
         self.graph.clear("Loading price history...")
         self._build_options(state)
         self._build_filters(state)

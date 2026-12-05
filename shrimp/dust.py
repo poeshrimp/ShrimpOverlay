@@ -70,3 +70,18 @@ def rows(records, values=None, cats=None, max_chaos=None, query="", sort="per_ch
     key = {"per_chaos": "per_chaos", "per_slot": "per_slot", "dust": "dust"}.get(sort, "per_chaos")
     out.sort(key=lambda x: -x[key])
     return out
+
+
+INFLUENCES = ("shaper", "elder", "crusader", "redeemer", "hunter", "warlord")
+
+
+def for_item(parsed, values=None):
+    """Dust a price-checked unique gives, from its own item level, quality and influences; None for anything else
+    or a unique the table does not know."""
+    if (parsed.get("rarity") or "").lower() != "unique" or not parsed.get("name"):
+        return None
+    b = base_value(parsed["name"], values)
+    if b is None:
+        return None
+    flags = parsed.get("flags") or ()
+    return dust(b, parsed.get("item_level") or 84, parsed.get("quality") or 0, sum(1 for f in INFLUENCES if f in flags))

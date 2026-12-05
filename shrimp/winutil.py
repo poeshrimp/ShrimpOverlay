@@ -355,6 +355,34 @@ def game_in_front() -> bool:
     return window_title(foreground_window()).strip() == "Path of Exile"
 
 
+def game_exe():
+    """Full path of the running Path of Exile executable (found by its window), or None."""
+    if not IS_WIN:
+        return None
+    try:
+        _user32.FindWindowW.restype = ctypes.c_void_p
+        hwnd = _user32.FindWindowW(None, "Path of Exile")
+        if not hwnd:
+            return None
+        pid = ctypes.c_ulong()
+        _user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(pid))
+        k32 = ctypes.windll.kernel32
+        k32.OpenProcess.restype = ctypes.c_void_p
+        h = k32.OpenProcess(0x1000, False, pid.value)           # PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return None
+        try:
+            buf = ctypes.create_unicode_buffer(1024)
+            size = ctypes.c_ulong(1024)
+            if k32.QueryFullProcessImageNameW(ctypes.c_void_p(h), 0, buf, ctypes.byref(size)):
+                return buf.value or None
+        finally:
+            k32.CloseHandle(ctypes.c_void_p(h))
+    except Exception as exc:
+        log.debug("game_exe failed: %s", exc)
+    return None
+
+
 def restore_foreground(hwnd) -> None:
     """Hand keyboard focus back to the game after the user typed into the overlay."""
     if not (IS_WIN and hwnd):

@@ -26,7 +26,9 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   disenchant values in `assets/data/dust_values.json`, bundled by the spec; formula in the module doc); `filteredit.py` retier/hide: local "(Shrimp)" copy + override section, replayed on
   upstream updates; `lootfilter.py` parse a
   .filter and style an item by Class/BaseType (game's selected filter, else NeverSink's from GitHub, else price tiers);
-  `updater.py` self-update.
+  `updater.py` self-update; `whispers.py` trade companion
+  (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
+  (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
   glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card),
