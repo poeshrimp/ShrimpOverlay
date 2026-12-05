@@ -20,7 +20,7 @@ start - free, local, no accounts.
 2. ~~**Empty affix filter**~~: in 1.6 ("Open affixes" on rares / magic items). Cluster jewels: done in 1.5.
 3. ~~**Quick price**~~: in 1.7 (Alt+D, `ui/quick.py`).
 4. ~~**Remember how you price**~~: filter ticks (1.0.1) and minimums (1.8), `learning.py`, bulb.
-5. **UI scale and theme** (the palette is already centralised in `shrimp/ui/theme.py`).
+5. ~~**UI scale and theme**~~: in 1.9.
 6. **Currency exchange depth**: show how many are listed at the top prices, not only the cheapest.
 
 ## In 1.4 (from reading PoE Overlay and the other tools again)
@@ -29,6 +29,12 @@ start - free, local, no accounts.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
 * **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
   among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
+
+## In 1.9
+* **Themes**: Liquid gold (default), Frost, Ember, Silver - the accent, surfaces tinted toward it, the frosted
+  backdrop's tint and the light in drawn controls; shared colours a theme would collide with move aside.
+* **UI scale** 90% - 150%: text via Tk scaling, controls / title bar / side panels / graphs / window via `theme.px`.
+  Both apply at start; Settings offers "Restart now" (`App.restart`, the new copy waits for the old one's lock).
 
 ## In 1.8
 * **Learned minimums**: how far below the roll you set minimums when you search, per kind of item and per modifier

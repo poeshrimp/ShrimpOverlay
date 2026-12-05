@@ -37,6 +37,12 @@ GOLD = rgb(T.GOLD)
 PANEL, RAISED, HOVER, EDGE = rgb(T.GLASS), rgb(T.GLASS2), rgb(T.GLASS3), rgb(T.EDGE)
 MUTED, TEXT, BG = rgb(T.MUTED), rgb(T.TEXT), rgb(T.BG)
 GLASS_TOP, GLASS_BOT = mix(RAISED, (255, 255, 255), 0.025), RAISED          # kept for callers / tests
+# light tinted by the theme's accent (warm white under liquid gold, cool under frost ...)
+SHEEN = mix((255, 255, 255), GOLD, 0.15)
+GLINT = mix((255, 255, 255), GOLD, 0.07)
+GOLD_HI, DEEP = rgb(T.GOLD_HI), mix(GOLD, (0, 0, 0), 0.75)
+HEAD_TOP = mix(mix((22, 22, 22), GOLD, 0.06), RAISED, 0.5)              # title bar: the theme's surface tone
+HEAD_BOT = mix(HEAD_TOP, (0, 0, 0), 0.38)
 
 
 def _interp(stops, t):
@@ -87,7 +93,7 @@ def _sheen_layer(W, H, pos, strength=1.0, width=0.30):
     cx = -0.35 * W + pos * 1.7 * W
     bw, skew = width * W, H * 0.7
     ImageDraw.Draw(lay).polygon([(cx - bw / 2 + skew, 0), (cx + bw / 2 + skew, 0), (cx + bw / 2 - skew, H),
-                                 (cx - bw / 2 - skew, H)], fill=(255, 244, 214, int(165 * strength)))
+                                 (cx - bw / 2 - skew, H)], fill=(*SHEEN, int(165 * strength)))
     return lay.filter(ImageFilter.GaussianBlur(max(1.0, bw * 0.22)))
 
 
@@ -150,7 +156,7 @@ def _card_img_full(w, h, fill=None, bg=None, radius=None, accent=None):
     edge = rgb(T.EDGE)
     rim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ImageDraw.Draw(rim).rounded_rectangle((0, 0, W - 1, H - 1), radius=r, outline=(*edge, 255), width=S)
-    light = vgrad(W, H, [(0, (255, 244, 222, 70)), (0.35, (255, 244, 222, 12)), (1, (255, 244, 222, 0))])
+    light = vgrad(W, H, [(0, (*SHEEN, 70)), (0.35, (*SHEEN, 12)), (1, (*SHEEN, 0))])
     ring = Image.new("L", (W, H), 0)
     ImageDraw.Draw(ring).rounded_rectangle((0, 0, W - 1, H - 1), radius=r, outline=255, width=S)
     light.putalpha(ImageChops.multiply(light.getchannel("A"), ring))
@@ -187,11 +193,11 @@ def button_img(w, h, kind="glass", hover=0.0, pressed=False, color=GOLD, radius=
     d = ImageDraw.Draw(rim)
     d.rounded_rectangle((0, 0, W - 1, H - 1), radius=r, outline=(*edge, 255), width=S)
     if kind == "gold":                                            # a hairline of light along the top edge
-        d.line([(r, S * 1.5), (W - r, S * 1.5)], fill=(255, 248, 226, 110), width=S)
+        d.line([(r, S * 1.5), (W - r, S * 1.5)], fill=(*GLINT, 110), width=S)
     img = Image.alpha_composite(img, _gloss(W, H, 0.5, 70 if kind == "gold" else 14 + int(26 * hover)))
     img = Image.alpha_composite(img, rim)
     if kind == "gold":                                            # liquid-gold depth: warm light pooling at the bottom
-        img = Image.alpha_composite(img, vgrad(W, H, [(0, (0, 0, 0, 0)), (0.7, (0, 0, 0, 0)), (1, (255, 214, 120, 46))]))
+        img = Image.alpha_composite(img, vgrad(W, H, [(0, (0, 0, 0, 0)), (0.7, (0, 0, 0, 0)), (1, (*GOLD_HI, 46))]))
     elif hover > 0:                                               # the border lights up, with a faint inner glow
         inner = ImageChops.multiply(ImageChops.invert(mask).filter(ImageFilter.GaussianBlur(2.5 * S)), mask)
         glow = Image.new("RGBA", (W, H), (*color, 0))
@@ -240,7 +246,7 @@ def check_img(size, level, color=GOLD):
     color = rgb(color)
     mask = rr_mask(W, W, r)
     off_fill = mix(RAISED, (0, 0, 0), 0.12)
-    on_fill = vgrad(W, W, [(0, (*mix(color, (255, 255, 255), 0.20), 255)), (1, (*mix(color, (60, 36, 0), 0.18), 255))])
+    on_fill = vgrad(W, W, [(0, (*mix(color, (255, 255, 255), 0.20), 255)), (1, (*mix(color, DEEP, 0.18), 255))])
     img = Image.new("RGBA", (W, W), (*off_fill, 255))
     if level > 0.01:
         img = Image.alpha_composite(img, _scale_alpha(on_fill, level))
@@ -275,7 +281,7 @@ def switch_img(w, h, level, color=GOLD, hover=0.0):
     cx0 = pad + (W - 2 * pad - d_) * level
     knob = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     kd = ImageDraw.Draw(knob)
-    kcol = mix(mix(MUTED, TEXT, 0.35), (255, 250, 236), level)
+    kcol = mix(mix(MUTED, TEXT, 0.35), GLINT, level)
     kd.ellipse((cx0, pad, cx0 + d_, pad + d_), fill=(*kcol, 255))
     img = Image.alpha_composite(img, knob)
     return _down(_clip(img, rr_mask(W, H, H // 2)), w, h)
@@ -315,7 +321,7 @@ def slider_img(w, h, xa, xb, a_on, b_on, color=GOLD):
                       outline=(*mix(color, (30, 18, 0), 0.5), 255), width=s)
             glint = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             ImageDraw.Draw(glint).ellipse((cx - rad * 0.55, cy - rad * 0.8, cx + rad * 0.45, cy - rad * 0.1),
-                                          fill=(255, 250, 232, 130))      # the glint that makes it a bead
+                                          fill=(*GLINT, 130))      # the glint that makes it a bead
             img = Image.alpha_composite(img, glint)
             d = ImageDraw.Draw(img)
         else:
@@ -581,7 +587,7 @@ def badge_img(w, h, color, bg):
 
 # -- header ------------------------------------------------------------------------------------------------------------------
 def header_img(w, h):
-    img = vgrad(w, h, [(0, (27, 23, 19, 255)), (1, (17, 15, 12, 255))])
+    img = vgrad(w, h, [(0, (*HEAD_TOP, 255)), (1, (*HEAD_BOT, 255))])
     d = ImageDraw.Draw(img)
     d.line([(0, 0), (w, 0)], fill=(255, 255, 255, 22))
     line = Image.new("RGBA", (w, 1), (0, 0, 0, 0))                    # gold hairline along the bottom, fading at the ends
@@ -599,8 +605,8 @@ def shine_img(w, h):
     im = Image.new("RGBA", (w * S2, h * S2), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     W, H = w * S2, h * S2
-    d.polygon([(0.30 * W, H), (0.52 * W, 0), (0.80 * W, 0), (0.58 * W, H)], fill=(255, 236, 190, 22))
-    d.polygon([(0.62 * W, H), (0.76 * W, 0), (0.84 * W, 0), (0.70 * W, H)], fill=(255, 236, 190, 14))
+    d.polygon([(0.30 * W, H), (0.52 * W, 0), (0.80 * W, 0), (0.58 * W, H)], fill=(*SHEEN, 22))
+    d.polygon([(0.62 * W, H), (0.76 * W, 0), (0.84 * W, 0), (0.70 * W, H)], fill=(*SHEEN, 14))
     im = im.filter(ImageFilter.GaussianBlur(2.2 * S2))
     return im.resize((w, h), Image.LANCZOS)
 

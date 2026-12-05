@@ -244,6 +244,13 @@ class HistoryTab(tk.Frame):
 MACRO_SLOTS = 8
 
 
+def scale_label(v) -> str:
+    try:
+        return f"{round(float(v) * 100)}%"
+    except (TypeError, ValueError):
+        return "100%"
+
+
 class SettingsTab(tk.Frame):
     HOTKEYS = (("check", "Price check  (closes when the mouse moves away)"),
                ("check_locked", "Price check  (window stays open)"),
@@ -386,6 +393,28 @@ class SettingsTab(tk.Frame):
         from .. import winutil
         toggle(g, "Frosted glass window", "glass",
                hint="restart to apply" if winutil.glass_supported() else "needs Windows 10/11 transparency effects")
+        row = tk.Frame(g, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=4)
+        _lbl(row, "Theme", T.TEXT, 9, False, T.GLASS2).pack(side="left")
+        self.theme = ttk.Combobox(row, state="readonly", width=13, values=[t["label"] for t in T.THEMES.values()])
+        self.theme.set(T.THEMES.get(cfg.get("theme"), T.THEMES["gold"])["label"])
+        self.theme.pack(side="right")
+        self.theme.bind("<<ComboboxSelected>>", self._theme_changed)
+        row = tk.Frame(g, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=4)
+        _lbl(row, "UI scale", T.TEXT, 9, False, T.GLASS2).pack(side="left")
+        _lbl(row, "text and controls", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
+        self.scale = ttk.Combobox(row, state="readonly", width=13, values=[scale_label(v) for v in T.SCALES])
+        self.scale.set(scale_label(cfg.get("ui_scale", 1.0)))
+        self.scale.pack(side="right")
+        self.scale.bind("<<ComboboxSelected>>", self._scale_changed)
+        self.restart_row = tk.Frame(g, bg=T.GLASS2)      # shown once theme / scale changed: they apply at start
+        self.restart_note = _lbl(self.restart_row, "Theme and UI scale apply when the overlay starts.", T.MUTED, 8,
+                                 False, T.GLASS2)
+        self.restart_note.pack(side="left")
+        Button(self.restart_row, "Restart now", app.restart, kind="gold", height=26, size=8).pack(side="right")
+        self._restart_anchor = tk.Frame(g, bg=T.GLASS2)
+        self._restart_anchor.pack(fill="x")
         self.margin = entry(g, "Close distance (px)", cfg.get("leave_margin", 70), 8)
         self.margin.trace_add("write", lambda *a: self._num(self.margin, "leave_margin", 20, 600))
         tk.Frame(g, bg=T.GLASS2, height=6).pack()
@@ -502,6 +531,25 @@ class SettingsTab(tk.Frame):
         names = trade.list_leagues()
         if names:
             self.app.post(lambda: self.league.configure(values=["(auto)"] + names))
+
+    def _theme_changed(self, _e=None):
+        label = self.theme.get()
+        self.app.cfg["theme"] = next((k for k, t in T.THEMES.items() if t["label"] == label), "gold")
+        save_config(self.app.cfg)
+        self._offer_restart()
+
+    def _scale_changed(self, _e=None):
+        cfg = self.app.cfg
+        new = next((v for v in T.SCALES if scale_label(v) == self.scale.get()), 1.0)
+        old = float(cfg.get("ui_scale", 1.0) or 1.0)
+        if cfg.get("win_w") and cfg.get("win_h"):           # the window you sized grows / shrinks with everything else
+            cfg["win_w"], cfg["win_h"] = int(cfg["win_w"] * new / old), int(cfg["win_h"] * new / old)
+        cfg["ui_scale"] = new
+        save_config(cfg)
+        self._offer_restart()
+
+    def _offer_restart(self):
+        self.restart_row.pack(fill="x", padx=12, pady=(2, 6), after=self._restart_anchor)
 
     def _learn_changed(self, _e=None):
         label = self.learn.get()

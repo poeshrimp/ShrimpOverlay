@@ -18,7 +18,7 @@ try:
 except Exception:                                   # headless stub
     tkfont = None
 
-DARK_TEXT = "#1b1408"
+DARK_TEXT = T.blend(T.GOLD_LO, "#000000", 0.82)        # text on an accent-filled button
 _fonts = {}
 _photo_cache = {}
 
@@ -128,8 +128,8 @@ class Button(_Animated):
         self.color = gfx.rgb(color or T.GOLD)
         self._accent = color
         self.state = "normal"
-        self.h = height
-        self.w = width or (text_width(text, self._fs, True) + 32)
+        self.h = T.px(height)                               # sizes follow the UI scale (the text already does)
+        self.w = T.px(width) if width else (text_width(text, self._fs, True) + T.px(32))
         super().__init__(master, width=self.w, height=self.h, bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
         self.fl = Fluid()
@@ -148,7 +148,7 @@ class Button(_Animated):
     def configure(self, cnf=None, **kw):
         if "text" in kw:
             self._text = kw.pop("text")
-            self.w = max(self.w, text_width(self._text, self._fs, True) + 32)
+            self.w = max(self.w, text_width(self._text, self._fs, True) + T.px(32))
             super().configure(width=self.w)
             self.coords(self._txt, self.w / 2, self.h / 2)
         if "state" in kw:
@@ -237,8 +237,8 @@ class Chip(_Animated):
         self.on, self.command = on, command
         self.color = gfx.rgb(color)
         self._color_hex = color
-        self.h = height
-        self.w = text_width(text, 8, True) + 26
+        self.h = T.px(height)
+        self.w = text_width(text, 8, True) + T.px(26)
         super().__init__(master, width=self.w, height=self.h, bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
         self.fl = Fluid()
@@ -257,7 +257,7 @@ class Chip(_Animated):
     def configure(self, cnf=None, **kw):
         if "text" in kw:
             self._text = kw.pop("text")
-            self.w = text_width(self._text, 8, True) + 26
+            self.w = text_width(self._text, 8, True) + T.px(26)
             super().configure(width=self.w)
         for k in ("fg", "bg", "highlightbackground", "highlightthickness"):
             kw.pop(k, None)
@@ -322,6 +322,7 @@ class Chip(_Animated):
 # -- check box ------------------------------------------------------------------------------------------------------------------
 class Check(_Animated):
     def __init__(self, master, variable, command=None, size=18):
+        size = T.px(size)
         self.var, self.command, self._csz = variable, command, size
         super().__init__(master, width=size + 4, height=size + 4, bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
@@ -359,7 +360,7 @@ class Switch(_Animated):
     def __init__(self, master, on=False, command=None, color=T.GOLD, width=38, height=20):
         self.on, self.command = bool(on), command
         self.color = gfx.rgb(color)
-        self.w, self.h = width, height
+        self.w, self.h = width, height = T.px(width), T.px(height)
         super().__init__(master, width=width, height=height, bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
         self.fl = Fluid()
@@ -403,7 +404,7 @@ class RangeSlider(_Animated):
     PAD = 12
 
     def __init__(self, master, lo, hi, mn, mx, on_change, width=300, color=T.GOLD):
-        super().__init__(master, width=width, height=22, bg=master.cget("bg"), highlightthickness=0, bd=0,
+        super().__init__(master, width=width, height=T.px(22), bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
         self.lo, self.hi, self.on_change = lo, hi, on_change
         self.mn, self.mx = mn, mx
@@ -467,7 +468,7 @@ class RangeSlider(_Animated):
         xa = self._x(self.mn if self.mn is not None else self.lo)
         xb = self._x(self.mx if self.mx is not None else self.hi)
         try:
-            img = gfx.slider_img(w, 22, xa, xb, self.mn is not None, self.mx is not None, self.color)
+            img = gfx.slider_img(w, T.px(22), xa, xb, self.mn is not None, self.mx is not None, self.color)
         except Exception:
             return
         ph = to_photo(img)

@@ -129,6 +129,9 @@ through blurred and darkened behind rounded glass cards (Settings > Frosted glas
 installed (or dropped into `assets\fonts`); otherwise the bundled **Alegreya SC** (SIL Open Font License). Settings > Animations turns
 all motion off.
 
+**Themes and UI scale** (Settings > General): Liquid gold, Frost, Ember or Silver as the accent, and the text and
+controls at 90% - 150% (for 1440p / 4K screens). Both apply when the overlay starts; "Restart now" does that for you.
+
 ## Files
 Settings, history and caches: `%LOCALAPPDATA%\ShrimpOverlay-POE1\` (kept when you uninstall; delete it for a clean start).
 If something is wrong, use Settings > Diagnostics > *Copy report* and include `shrimp.log` from that folder.

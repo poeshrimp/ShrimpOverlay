@@ -49,10 +49,13 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   (an earlier "base only" fallback was the root cause of wrong prices). Label relaxed searches; say what was searched (`_scope_text`).
 * Non-unique items are searched by **trade category + "nonunique" rarity** (the usual default), exact base only via the "Exact base" chip.
 * Do not invent data (icons, prices, drop sources). Real graphics come from the CDN; placeholders are neutral tiles.
-* Glass: `theme.configure(glass)` runs in `shrimp_overlay.main` BEFORE other UI imports (gfx copies colours at import).
+* Glass / theme: `theme.configure(glass, theme)` runs in `shrimp_overlay.main` BEFORE other UI imports (gfx copies colours at import).
   Glass palette = black base (`T.GLASS`), which DWM replaces with the blurred backdrop (`winutil.enable_glass`: acrylic
   accent on Win10, blur-behind on Win11, rounded corners on 11); never use pure #000000 for anything that must look
-  solid. `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
+  solid. Themes (`theme.THEMES`) swap the accent (`T.GOLD*` names stay), surfaces and text: take colours from `T`
+  (light tints in gfx from `SHEEN` / `GLINT`), never hard-code a warm hex. UI scale: fonts follow Tk scaling; pixel
+  sizes that must grow with text go through `T.px(n)` at run time (not in default arguments). Both apply at start
+  (`App.restart`). `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
 * UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny
   light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing.
 * **Tab switching:** visited tabs stay placed under the current one while the window is open (`App.show_tab`, taken down on
@@ -80,7 +83,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
    Next in Phase 2: Corruption Lab, your trades from Client.txt.
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers") and cluster-jewel passive-count rules.
-3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. ~~Learned minimums~~ in 1.8 (`learning.looseness` / `apply_minimums`, `learned_min=True` rows get the bulb). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
+3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. ~~Learned minimums~~ in 1.8 (`learning.looseness` / `apply_minimums`, `learned_min=True` rows get the bulb). 5. ~~UI scale + themes~~ in 1.9. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
 * In 1.0.1: learned filter ticks (`learning.py`: context levels, empirical-Bayes shrinkage,

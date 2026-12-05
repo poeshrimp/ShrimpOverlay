@@ -98,6 +98,8 @@ DEFAULT_CONFIG = {
     "macros": [{"key": "", "command": "/dnd"}, {"key": "", "command": "/kingsmarch"},
                {"key": "", "command": "/invite {last}"}, {"key": "", "command": "/tradewith {last}"},
                {"key": "", "command": "@{last} thanks, good luck!"}, {"key": "", "command": "/exit"}],
+    "theme": "gold",             # accent colours: gold / frost / ember / silver (ui/theme.py THEMES)
+    "ui_scale": 1.0,             # text and control size: 0.9 / 1.0 / 1.1 / 1.25 / 1.5
     "glass": True,               # frosted-glass window (Windows 10 1803+ / 11 with transparency effects on)
     "glass_darkness": 0.80,      # 0.4 (clear) .. 0.97 (nearly solid)
     "trade_companion": True,     # pop-up for trade whispers, read from the game's logs/Client.txt

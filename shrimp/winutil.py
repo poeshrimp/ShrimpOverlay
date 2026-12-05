@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import ctypes
+import os
 import sys
 import threading
 import time
@@ -37,9 +38,10 @@ def enable_dpi_awareness() -> str:
 _mutex_handle = None
 
 
-def single_instance(name="ShrimpOverlayPOE1") -> bool:
+def single_instance(name="ShrimpOverlayPOE1", wait: float = 0.0) -> bool:
     """True if this is the only running copy. The named mutex is also what the installer looks for (AppMutex) to
-    know that the app has to be closed before an update replaces its files."""
+    know that the app has to be closed before an update replaces its files. `wait`: seconds to keep trying while
+    another copy is still quitting (a restart)."""
     global _mutex_handle
     if not IS_WIN:
         return True
@@ -47,10 +49,28 @@ def single_instance(name="ShrimpOverlayPOE1") -> bool:
         k = ctypes.WinDLL("kernel32", use_last_error=True)
         k.CreateMutexW.restype = ctypes.c_void_p
         k.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_wchar_p]
-        _mutex_handle = k.CreateMutexW(None, False, name)
-        return ctypes.get_last_error() != 183                                   # 183 = ERROR_ALREADY_EXISTS
+        k.CloseHandle.argtypes = [ctypes.c_void_p]
+        end = time.time() + wait
+        while True:
+            _mutex_handle = k.CreateMutexW(None, False, name)
+            if ctypes.get_last_error() != 183:                                  # 183 = ERROR_ALREADY_EXISTS
+                return True
+            if time.time() >= end:
+                return False
+            k.CloseHandle(_mutex_handle)                                        # our handle would keep it alive
+            _mutex_handle = None
+            time.sleep(0.25)
     except Exception:
         return True
+
+
+def restart_command(argv0=None, frozen=None, executable=None) -> list:
+    """How to start this program again: the exe when installed, else python + the script."""
+    frozen = getattr(sys, "frozen", False) if frozen is None else frozen
+    executable = executable or sys.executable
+    if frozen:
+        return [executable, "--restarted"]
+    return [executable, os.path.abspath(argv0 or sys.argv[0]), "--restarted"]
 
 
 def lower_priority():

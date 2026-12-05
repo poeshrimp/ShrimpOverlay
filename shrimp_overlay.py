@@ -24,12 +24,13 @@ def main():
         "thread %s crashed:\n%s", getattr(a.thread, "name", "?"),
         "".join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback)))
     cfg = load_config()
-    if not winutil.single_instance():                      # already running (probably in the tray): do not start a second one
+    # after "Restart now" (Settings > Appearance) the old copy is still quitting: wait for it, a few seconds at most
+    if not winutil.single_instance(wait=10.0 if "--restarted" in sys.argv else 0.0):   # already running (probably in the tray)
         log.info("another copy is already running - exiting")
         return
     winutil.lower_priority()
     from shrimp.ui import theme                            # before any other UI module: they copy the palette
-    theme.configure(bool(cfg.get("glass", True)) and winutil.glass_supported())
+    theme.configure(bool(cfg.get("glass", True)) and winutil.glass_supported(), cfg.get("theme", "gold"))
 
     from shrimp.engine import Engine
     from shrimp.ui.app import App

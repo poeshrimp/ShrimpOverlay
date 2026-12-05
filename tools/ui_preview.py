@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageGrab  # noqa: E402
 
 from shrimp import icons as icons_mod, itemtext, ninja as nj  # noqa: E402
 from shrimp.config import load_config  # noqa: E402
-from shrimp.ui import fx  # noqa: E402
+from shrimp.ui import fx, theme as T  # noqa: E402
 
 
 def fake_icon(url, size):
@@ -221,7 +221,7 @@ def main(out):
         app.add_tab(key, cls())
     app.start()
     app.wake_manual()                                  # locked: the leave-poll must not hide it
-    app.root.geometry(f"620x860+{20 + 400}+20")              # room on the left for the listings panel
+    app.root.geometry(f"{T.px(620)}x{T.px(860)}+{20 + T.px(400)}+20")              # room on the left for the listings panel
     global PANELS
     PANELS = app
     app.root.update()

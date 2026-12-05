@@ -16,20 +16,68 @@ EDGE = "#2e2822"        # hairline border
 EDGE_GLOW = "#8f7138"   # the window border breathes toward this
 
 RADIUS = 10             # card corners
+SCALE = 1.0             # UI scale (Settings > Appearance): text size, and the sizes that follow it via px()
+SCALES = (0.9, 1.0, 1.1, 1.25, 1.5)
+
+
+def set_scale(v) -> None:
+    global SCALE
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        v = 1.0
+    SCALE = min(max(v, 0.75), 2.0)
+
+
+def px(n: float) -> int:
+    """A size in pixels at the current UI scale."""
+    return int(round(n * SCALE))
 GLASS_ON = False        # True once configure(glass=True) ran: panels are see-through frosted glass
 
 
-def configure(glass: bool) -> None:
+# -- themes: one accent (and surfaces tinted toward it); everything else is shared ----------------------------------
+# "solid" / "glass": BG, GLASS, GLASS2, GLASS3, EDGE (glass: BG and GLASS are black, Windows draws the blur there).
+# "tint": the frosted backdrop's colour (0xBBGGRR, Windows' order). "fix": shared colours a theme moves out of the accent's way (the frost accent sits where cyan was ...).
+THEMES = {
+    "gold": {"label": "Liquid gold", "accent": ("#d9b36a", "#efd08a", "#a07f3c", "#8f7138"),
+             "solid": ("#0b0a09", "#12100e", "#1a1714", "#241f1a", "#2e2822"),
+             "glass": ("#1d1915", "#2b251f", "#3b332b"),
+             "text": ("#ece4d4", "#9a9082", "#70685b"), "tint": 0x0B0908},
+    "frost": {"label": "Frost", "accent": ("#9cc4ea", "#c4dcf4", "#5f88ae", "#4f7393"),
+              "solid": ("#090a0c", "#0f1114", "#161a1f", "#1f252c", "#29313a"),
+              "glass": ("#161b21", "#212831", "#313b46"),
+              "text": ("#e3e8ee", "#8d96a1", "#646d78"), "fix": {"CYAN": "#6fd3c3"}, "tint": 0x0F0A07},
+    "ember": {"label": "Ember", "accent": ("#e0a060", "#f2c08e", "#a66a38", "#8f5a30"),
+              "solid": ("#0c0908", "#140f0d", "#1c1513", "#271d1a", "#332622"),
+              "glass": ("#1f1714", "#2d211d", "#3e2d27"),
+              "text": ("#eee2da", "#9e8e85", "#74655d"), "fix": {"AMBER": "#e6c75a"}, "tint": 0x06080D},
+    "silver": {"label": "Silver", "accent": ("#c9ced6", "#eceef1", "#8a9099", "#6f747b"),
+               "solid": ("#0a0a0b", "#111112", "#18191b", "#222326", "#2c2d31"),
+               "glass": ("#1a1b1d", "#26272a", "#36373b"),
+               "text": ("#e8e8ea", "#95969b", "#6b6c71"), "tint": 0x0A0A0A},
+}
+THEME = "gold"
+
+
+def configure(glass: bool, theme: str | None = None) -> None:
     """Pick the palette before any UI module is imported (gfx copies colours at import time).
     Glass: the window's base draws pure black, which Windows replaces with the blurred, tinted backdrop; cards and
-    controls are lighter warm tones that sit on it like brighter glass. Off: the solid obsidian look."""
-    global BG, GLASS, GLASS2, GLASS3, EDGE, GLASS_ON
+    controls are lighter tones that sit on it like brighter glass. Off: the solid obsidian look.
+    `theme`: a key of THEMES (unknown = gold)."""
+    global BG, GLASS, GLASS2, GLASS3, EDGE, GLASS_ON, THEME, GOLD, GOLD_HI, GOLD_LO, EDGE_GLOW, TEXT, MUTED, DIM
+    THEME = theme if theme in THEMES else "gold"
+    th = THEMES[THEME]
     GLASS_ON = bool(glass)
     if GLASS_ON:
         BG, GLASS = "#000000", "#000000"
-        GLASS2, GLASS3, EDGE = "#1d1915", "#2b251f", "#3b332b"
+        GLASS2, GLASS3, EDGE = th["glass"]
     else:
-        BG, GLASS, GLASS2, GLASS3, EDGE = "#0b0a09", "#12100e", "#1a1714", "#241f1a", "#2e2822"
+        BG, GLASS, GLASS2, GLASS3, EDGE = th["solid"]
+    GOLD, GOLD_HI, GOLD_LO, EDGE_GLOW = th["accent"]
+    TEXT, MUTED, DIM = th["text"]
+    g = globals()
+    for k, v in _SHARED.items():
+        g[k] = th.get("fix", {}).get(k, v)
 
 
 # -- text ---------------------------------------------------------------------------------------
@@ -46,6 +94,7 @@ CORAL = "#f0716f"
 CYAN = "#7cc4e4"        # links and "computed" values
 VIOLET = "#a98bdc"
 AMBER = "#e8a257"
+_SHARED = {"CYAN": CYAN, "AMBER": AMBER}       # what a theme's "fix" may move
 
 # -- typefaces (fonts.resolve() swaps in what is actually installed) -----------------------------
 FONT = "Segoe UI"        # interface

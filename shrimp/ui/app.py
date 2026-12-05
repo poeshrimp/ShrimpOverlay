@@ -26,9 +26,10 @@ LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUT
 
 
 def glass_tint(cfg):
-    """0xAABBGGRR for the frosted backdrop: a warm near-black whose alpha follows Settings > Glass darkness."""
+    """0xAABBGGRR for the frosted backdrop: the theme's near-black (warm under gold) whose alpha follows
+    Settings > Glass darkness."""
     dark = min(max(float(cfg.get("glass_darkness", 0.80)), 0.4), 0.97)
-    return (int(dark * 255) << 24) | 0x0B0908
+    return (int(dark * 255) << 24) | T.THEMES.get(cfg.get("theme"), T.THEMES["gold"])["tint"]
 
 
 class App:
@@ -49,7 +50,8 @@ class App:
             except tk.TclError:
                 pass
         self.root.configure(bg=T.EDGE)
-        self.root.tk.call("tk", "scaling", 96 / 72)         # deterministic layout at any DPI
+        T.set_scale(cfg.get("ui_scale", 1.0))
+        self.root.tk.call("tk", "scaling", 96 / 72 * T.SCALE)   # deterministic layout at any DPI; text follows UI scale
         self._setup_ttk()
         self.visible = True
         self.locked = False
@@ -378,8 +380,8 @@ class App:
         return {"left": 0, "top": 0, "width": self.root.winfo_screenwidth(), "height": self.root.winfo_screenheight()}
 
     def _size(self, mon):
-        w = int(self.cfg.get("win_w") or 620)
-        h = int(self.cfg.get("win_h") or 860)
+        w = int(self.cfg.get("win_w") or T.px(620))
+        h = int(self.cfg.get("win_h") or T.px(860))
         return min(w, mon["width"] - 20), min(h, mon["height"] - 60)
 
     def _place_default(self):
@@ -451,6 +453,24 @@ class App:
             self.hide()
         else:
             self.wake_manual()
+
+    def restart(self, launch=None):
+        """Start a fresh copy and quit (theme / UI scale are read once at start). The new copy waits for this one's
+        single-instance lock (`--restarted`)."""
+        import subprocess
+        save_config(self.cfg)
+        cmd = winutil.restart_command()
+        try:
+            if launch:
+                launch(cmd)
+            else:
+                flags = 0x00000008 | 0x00000200 if winutil.IS_WIN else 0   # DETACHED_PROCESS | NEW_PROCESS_GROUP
+                subprocess.Popen(cmd, creationflags=flags, close_fds=True)
+        except Exception as exc:
+            log.error("restart failed: %s", exc)
+            return False
+        self.quit()
+        return True
 
     def quit(self):
         """Safe from any thread (tray, hotkey, header button)."""
@@ -539,8 +559,8 @@ class App:
 
     def _rs_move(self, e):
         x0, y0, w0, h0 = self._rs
-        w = max(self.MIN_W, w0 + e.x_root - x0)
-        h = max(self.MIN_H, h0 + e.y_root - y0)
+        w = max(T.px(self.MIN_W), w0 + e.x_root - x0)
+        h = max(T.px(self.MIN_H), h0 + e.y_root - y0)
         self.root.geometry(f"{w}x{h}")
         self.cfg["win_w"], self.cfg["win_h"] = w, h
         self.sync_panels()

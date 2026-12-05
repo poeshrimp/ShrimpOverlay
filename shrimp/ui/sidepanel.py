@@ -14,6 +14,7 @@ class SidePanel:
 
     def __init__(self, app):
         self.app = app
+        self.W = T.px(type(self).W)                       # follows the UI scale
         self.win = tk.Toplevel(app.root)
         self.win.withdraw()
         self.win.overrideredirect(True)

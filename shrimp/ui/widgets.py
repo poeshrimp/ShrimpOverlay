@@ -59,6 +59,7 @@ class TrendGraph(tk.Canvas):
     DURATION = 1.15
 
     def __init__(self, master, animator: Animator, width=540, height=150, **kw):
+        height = T.px(height)                             # the labels grow with the UI scale
         super().__init__(master, width=width, height=height, bg=T.GLASS, highlightthickness=0, bd=0, **kw)
         self.anim = animator
         animator.graphs.append(self)
@@ -380,6 +381,9 @@ class GlassHeader(tk.Canvas):
     SHINE_W = 90
 
     def __init__(self, master, animator: Animator, title, subtitle, on_hide, on_close, on_shine=None):
+        self.H = T.px(type(self).H)                       # the bar and its buttons follow the UI scale
+        if hasattr(type(self), "BTN"):
+            self.BTN, self.GAP = T.px(type(self).BTN), T.px(type(self).GAP)
         super().__init__(master, height=self.H, bg=T.GLASS, highlightthickness=0, bd=0)
         self.anim, self.title, self.subtitle = animator, title, subtitle
         self.on_hide, self.on_close, self.on_shine = on_hide, on_close, on_shine
