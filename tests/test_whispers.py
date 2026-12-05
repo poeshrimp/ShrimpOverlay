@@ -48,12 +48,12 @@ class Lines(unittest.TestCase):
 
 class FindLog(unittest.TestCase):
     def test_order_override_game_folder_candidates(self):
-        have = {r"C:\Game\logs\Client.txt", "D:/cand.txt", "E:/mine.txt"}
+        game = os.path.join("C:/Game", "logs", "Client.txt")      # built with os.path, so it holds on Linux CI too
+        have = {game, "D:/cand.txt", "E:/mine.txt"}
         ex = have.__contains__
         self.assertEqual(W.find_log("E:/mine.txt", None, (), ex), "E:/mine.txt")
-        self.assertIsNone(W.find_log("E:/missing.txt", r"C:\Game\PathOfExile.exe", ("D:/cand.txt",), ex))
-        self.assertEqual(W.find_log("", r"C:\Game\PathOfExile.exe", ("D:/cand.txt",), lambda p: p.replace("/", "\\") in
-                                    {r"C:\Game\logs\Client.txt"} or p in have), os.path.join(r"C:\Game", "logs", "Client.txt"))
+        self.assertIsNone(W.find_log("E:/missing.txt", "C:/Game/PathOfExile.exe", ("D:/cand.txt",), ex))
+        self.assertEqual(W.find_log("", "C:/Game/PathOfExile.exe", ("D:/cand.txt",), ex), game)
         self.assertEqual(W.find_log("", None, ("X:/no.txt", "D:/cand.txt"), ex), "D:/cand.txt")
         self.assertIsNone(W.find_log("", None, ("X:/no.txt",), ex))
 
