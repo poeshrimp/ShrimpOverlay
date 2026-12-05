@@ -133,6 +133,30 @@ class FormGroups(unittest.TestCase):
         self.assertEqual([(f["id"], f["value"]) for f in stats[1]["filters"]],
                          [("explicit.x", {"min": 40}), ("fractured.x", {"min": 40})])
 
+    def test_more_than_three_groups_fold_into_one(self):
+        """The trade site refuses a fourth count group unless logged in: fold them, every mod still required."""
+        rows = [{"kind": "stat", "id": f"explicit.{k}", "any_of": [f"explicit.{k}", f"fractured.{k}"], "enabled": True,
+                 "min": 10 + i, "max": None} for i, k in enumerate("abcd")]
+        body = trade.build_query({"unique": False, "type": "Ring"}, rows, [], "L", {"category": "accessory.ring"},
+                                 "nonunique")
+        stats = body["query"]["stats"]
+        self.assertEqual(len(stats), 1)
+        self.assertEqual((stats[0]["type"], stats[0]["value"]), ("count", {"min": 4}))
+        self.assertEqual([(f["id"], f["value"]["min"]) for f in stats[0]["filters"]][:3],
+                         [("explicit.a", 10), ("fractured.a", 10), ("explicit.b", 11)])        # each keeps its roll
+        three = trade.build_query({"unique": False, "type": "Ring"}, rows[:3], [], "L", {"category": "accessory.ring"},
+                                  "nonunique")["query"]["stats"]
+        self.assertEqual([g["value"]["min"] for g in three], [1, 1, 1])                      # three: left as they are
+        self.assertEqual(trade.MAX_COUNT_GROUPS, 3)
+
+    def test_uniques_get_plain_ids(self):
+        ms = m("#% increased Damage", 19)
+        ms["variants"] = {"Explicit": ms["id"], "Fractured": "fractured.dmg"}
+        u = build_filters({"unique": True}, [ms], INDEX)
+        r = build_filters({"unique": False}, [ms], INDEX, rarity="rare")
+        self.assertIsNone(next(x for x in u if x["text"] == ms["text"])["any_of"])     # uniques: never fractured
+        self.assertIsNotNone(next(x for x in r if x["text"] == ms["text"])["any_of"])
+
     def test_badge_cycles_wide_then_single_per_form(self):
         from shrimp.ui.tab_price import next_variant, variant_badge
         row = {"group": "Explicit", "id": "explicit.x", "variants": dict(self.V),

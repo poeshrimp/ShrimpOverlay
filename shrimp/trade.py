@@ -248,6 +248,21 @@ def stat_filter(sid, val):
     return {"id": sid, "value": val, "disabled": False}
 
 
+# The trade site refuses a search with more than three "count" groups unless you are logged in ("Query is too
+# complex"; checked December 2026: three pass, a fourth fails however few filters it holds; plain filters are fine).
+MAX_COUNT_GROUPS = 3
+
+
+def fold_groups(groups, limit=MAX_COUNT_GROUPS):
+    """More either-or groups ("this mod as explicit OR fractured") than the trade site allows -> one count group
+    holding all their filters, needing as many hits as there were groups: every modifier must still be there in one
+    of its forms. (Only an item with the same modifier twice, e.g. fractured and again as explicit, could stand in
+    for a missing one - rare enough not to matter, and never a cheaper wrong item in practice.)"""
+    if len(groups) <= limit or any(g.get("value", {}).get("min", 1) != 1 for g in groups):
+        return groups
+    return [{"type": "count", "value": {"min": len(groups)}, "filters": [f for g in groups for f in g["filters"]]}]
+
+
 def build_query(item, rows, chips, league, opts, rarity=None, corrupted=None):
     """rows: active filter rows (dicts with min/max already chosen by the UI).
 
@@ -301,6 +316,7 @@ def build_query(item, rows, chips, league, opts, rarity=None, corrupted=None):
     for c in chips:
         if c.get("enabled") and c.get("stat"):                # "Has Crusader Influence" and friends
             stat_filters.append({"id": c["fid"], "value": {}, "disabled": False})
+    groups = fold_groups(groups)
     if stat_filters or groups:
         query["stats"] = ([{"type": "and", "filters": stat_filters}] if stat_filters else []) + groups
     for c in chips:

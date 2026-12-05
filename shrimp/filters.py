@@ -237,7 +237,9 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
             "range": roll_range(rolls),
             "enabled": bool(is_u and v is not None),
             "min_default": mn, "section": section, "sort": (rank, i), "folded": id(m) in folded,
-            "any_of": or_ids(grp, m.get("variants", {}))})
+            # uniques cannot be fractured or bench-crafted: the plain id finds the same items, and the trade site
+            # allows only MAX_COUNT_GROUPS either-or groups per search when not logged in
+            "any_of": None if is_u else or_ids(grp, m.get("variants", {}))})
     if parsed is not None:
         rows.extend(empty_affix_rows(item, parsed, rarity, pseudo_lookup))
     rows.sort(key=lambda f: f["sort"])

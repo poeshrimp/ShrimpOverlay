@@ -572,7 +572,7 @@ class Engine:
                 "group": stat.get("group", "Explicit"), "roll_pct": None, "local": False, "note": "Added by you",
                 "suspect": False, "raw": "", "tier_text": None, "enabled": value is not None,
                 "min_default": mn, "min": mn, "max": None, "section": "Added by you",
-                "sort": (9, len(state["rows"])), "any_of": or_ids(stat.get("group", "Explicit"), variants)}
+                "sort": (9, len(state["rows"])), "any_of": None if (state.get("item") or {}).get("unique") else or_ids(stat.get("group", "Explicit"), variants)}
 
     # -- cards -------------------------------------------------------------------------------------------------------
     def card_info(self, name):
