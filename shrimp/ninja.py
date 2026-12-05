@@ -214,7 +214,7 @@ def parse_exchange(js, chaos_per_div=None):
         name = m.get("name") or str(lid).replace("-", " ").title()
         chaos = float(pv) * cpp
         out.append(_item(name, chaos, ln.get("sparkline") or ln.get("sparkLine"),
-                         details_id=m.get("detailsId") or lid, listings=ln.get("volumePrimaryValue"),
+                         details_id=m.get("detailsId") or lid, listings=ln.get("volumePrimaryValue"), volume=ln.get("volumePrimaryValue"),
                          trade_id=m.get("tradeId"),
                          icon=normalize(m.get("image") or m.get("icon") or m.get("iconUrl") or m.get("imageUrl")) or "",
                          art=m.get("artFilename") or ""))

@@ -52,6 +52,9 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 ## Tabs
 * **Price** - the item with its real icon, price with floor / spread, trend graph, filters with range sliders, listings with whisper copy.
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
+* **Trends** - the biggest risers and fallers over 24 hours or 7 days across every category (thin markets left
+  out), and *Mechanics*: how the market for each league mechanic's loot (Harvest, Expedition, Delirium ...) is moving.
+  It shows what the drops are worth, not how many you get per hour.
 * **Div cards** - an explorer with two views. *By map* ranks maps by what their divination cards are worth
   (drop weights from this league's community data x live poe.ninja prices, per 1,000 cards), with each map's
   layout / density / boss ratings; open a map to see every card, its weight, price and share, and flip a card in or

@@ -561,7 +561,7 @@ def graph_base_img(w, h, pts, base_y, color, grid_ys, bg, shine=None, phase=0.0)
 
 
 # -- navigation glyphs (two-tone line icons: a stroke in `color`, a faint fill behind it) -----------------------------
-NAV_GLYPHS = ("price", "economy", "cards", "history", "settings", "hide", "close", "search", "map", "flag", "pin")
+NAV_GLYPHS = ("price", "economy", "trends", "cards", "history", "settings", "hide", "close", "search", "map", "flag", "pin")
 
 
 def nav_icon(kind, size, color=TEXT, fill_alpha=46):
@@ -587,6 +587,12 @@ def nav_icon(kind, size, color=TEXT, fill_alpha=46):
         d.rounded_rectangle([3 * u, 3 * u, 21 * u, 21 * u], radius=int(3 * u), fill=fl, outline=st, width=lw)
         d.line(P((6.5, 16.5), (10.5, 12), (13.5, 14.5), (18, 8.5)), fill=st, width=lw, joint="curve")
         d.line(P((15, 8.5), (18, 8.5), (18, 11.5)), fill=st, width=lw, joint="curve")
+    elif kind == "trends":                              # a riser and a faller: biggest movers
+        d.ellipse([2.5 * u, 2.5 * u, 21.5 * u, 21.5 * u], fill=fl)
+        d.line(P((8, 18.5), (8, 6)), fill=st, width=lw)
+        d.line(P((4.5, 9.5), (8, 5.5), (11.5, 9.5)), fill=st, width=lw, joint="curve")
+        d.line(P((16, 5.5), (16, 18)), fill=st, width=lw)
+        d.line(P((12.5, 14.5), (16, 18.5), (19.5, 14.5)), fill=st, width=lw, joint="curve")
     elif kind == "cards":                               # two stacked cards
         d.rounded_rectangle([8 * u, 2.5 * u, 20.5 * u, 18.5 * u], radius=int(2 * u), outline=(*col, 150), width=lw)
         d.rounded_rectangle([3.5 * u, 5.5 * u, 16 * u, 21.5 * u], radius=int(2 * u), fill=(*mix(col, PANEL, 0.82), 255),

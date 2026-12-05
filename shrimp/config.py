@@ -59,6 +59,10 @@ DEFAULT_CONFIG = {
     "no_focus_steal": True,      # overlay never takes keyboard focus from the game
     "auto_search_on_change": False,
     "listings_first": True,      # Price tab: listings right under the item, graph and filters below
+    "trends_view": "movers",     # Trends tab: "movers" / "mechanics"
+    "trends_period": "24h",
+    "trends_min": "≥ 5c",
+    "trends_mech_sort": "7d",
     "listings_fetch": 10,        # 10 = one fetch call, 20 = two
     "collapse_listings": True,   # one listing per seller (a single price-fixer cannot fill the cheapest rows)
     "listed_within": "",

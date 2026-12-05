@@ -32,6 +32,7 @@ class UIFlow(unittest.TestCase):
         from shrimp.ui.tab_misc import HistoryTab, SettingsTab
         from shrimp.ui.tab_price import PriceTab
         from shrimp.ui.tab_cards import DivCardTab
+        from shrimp.ui.tab_trends import TrendsTab
         self.app = App(dict(load_config()))
         self.app.icons = FakeIcons()
         self.app.post = lambda fn, *a: fn(*a)
@@ -58,7 +59,7 @@ class UIFlow(unittest.TestCase):
         self.eng.drops = {"The Doctor": {"areas": ["Strand"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None}}
         host = self.app.content
         self.tabs = {"price": PriceTab(self.app, host), "economy": MarketTab(self.app, host, "economy"),
-                     "cards": DivCardTab(self.app, host),
+                     "cards": DivCardTab(self.app, host), "trends": TrendsTab(self.app, host),
                      "history": HistoryTab(self.app, host), "settings": SettingsTab(self.app, host)}
         for k, t in self.tabs.items():
             self.app.add_tab(k, t)
@@ -432,6 +433,26 @@ class UIFlow(unittest.TestCase):
             self.assertEqual((t._art, draws), ([ph], []))
         finally:
             icons.photo = orig_photo
+
+    def test_trends_tab_lists_movers_and_mechanics(self):
+        t = self.tabs["trends"]
+        t._load_missing = lambda force=False: None
+        n = self.eng.ninja
+        n.lists["Currency"] = n.lists["Currency"] + [
+            {**n.lists["Currency"][1], "name": "Vivid Crystallised Lifeforce", "chaos": 8.0, "listings": 500,
+             "series": [4, 4, 5, 5, 6, 6, 8]}]
+        t._set_view("movers")
+        t._set_period("24h")
+        names = [r["name"] for r in t.table.rows]
+        self.assertIn("Vivid Crystallised Lifeforce", names)
+        t._selected(0, t.table.rows[0])
+        self.assertIn("24h", t.info.cget("text"))
+        t._set_view("mechanics")
+        mech = {r["name"]: r for r in t.table.rows}
+        self.assertIn("Harvest", mech)
+        t._selected(0, mech["Harvest"])
+        self.assertIn("priced drop", t.info.cget("text"))
+        self.assertIn("not how many you get per hour", t.note.cget("text"))
 
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
