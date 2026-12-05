@@ -667,6 +667,28 @@ class UIFlow(unittest.TestCase):
         t._dmax_changed()
         self.assertEqual(t.table.rows, [])                                 # Headhunter costs 60k
 
+    def test_corruptions_view_shows_odds_before_any_scan(self):
+        from shrimp import watch as W
+        from shrimp.ui import tab_items
+        self.eng.watch = W.WatchStore(fetch=lambda url: (_ for _ in ()).throw(AssertionError("network")))
+        self.eng.watch.data = {"accessory": [W.norm({"id": 1, "name": "Headhunter", "group": "belts", "mean": 60000,
+                                                     "history": [60000] * 7, "activeListingCount": 20}, "accessory")],
+                               "weapon": [], "armour": [], "jewel": [], "flask": [], "bases": [], "vestigial": []}
+        self.eng.unique_base = lambda name: "Leather Belt"
+        self.eng.cached_corruptions = lambda name: None
+        texts, orig = [], tab_items._lbl
+        tab_items._lbl = lambda parent, text, *a, **k: (texts.append(text), orig(parent, text, *a, **k))[1]
+        try:
+            t = tab_items.ItemsTab(self.app, self.app.content)
+            t._set_view("corrupted")
+            t._selected(0, t.table.rows[0])
+        finally:
+            tab_items._lbl = orig
+        self.assertIn("Corrupting Headhunter", texts)
+        self.assertIn("ODDS", texts)
+        self.assertTrue(any(x.endswith("%") for x in texts))                   # the game's odds, no scan needed
+        self.assertTrue(any("spawn weights for Leather Belt" in x for x in texts))
+
     def test_trade_companion_popup_buttons_and_macros(self):
         from shrimp import whispers as W
         from shrimp.ui.trade_popup import TradeCompanion, actions_for

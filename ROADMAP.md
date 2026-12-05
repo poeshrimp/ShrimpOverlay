@@ -46,6 +46,12 @@ start - free, local, no accounts.
   it is not in the static data and no CDN path for it is known.
 * In 1.12.1 - the shrimp app icon: `assets/shrimp.ico` (48 / 32 / 24 / 16; 256 / 128 / 64 from `shrimp_256.png` added after the release) for the exe, installer and shortcuts,
   `shrimp_48.png` / `shrimp_24.png` for the window icon and the title bar corner (`gfx.logo_img`, `widgets.draw_logo`).
+* After 1.13.0 - mechanic icons are the atlas tree's own emblems (`gameicons.ATLAS_EMBLEMS` / `emblem`, sprite boxes in
+  `assets/data/atlas_icons.json` from `tools/build_atlas_icons.py`; `icons.sprite` urls are cropped from one cached sheet,
+  WebP accepted); special-map icons fall back to poe.ninja's (`gameicons.special(..., ninja)`, BlightRavagedMap type);
+  Viridian Wildwood split from Mirage (`atlas_guide.related`); the atlas tree fits itself until zoomed; Atlas pages kept
+  per mechanic and cards drawn progressively (first paint ~0.25 s, was up to 1.6 s; revisits instant); native taskbar
+  icon (`winutil.set_window_icon`); Items › Corruptions shows the odds before any scan.
 * Map / stash tracker: dropped in 1.12.1. Without GGG's OAuth (new applications closed, December 2026) loot could only
   come from price checks or typed values - too tedious; players use Wealthy Exile for stash tracking. Revisit if GGG
   opens OAuth registration again (public client, account:stashes).

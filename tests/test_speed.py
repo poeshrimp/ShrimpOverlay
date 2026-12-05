@@ -88,5 +88,32 @@ class LazyIcons(unittest.TestCase):
             fx.to_photo = orig
 
 
+class Sprites(unittest.TestCase):
+    def test_sprite_url_crops_one_sheet(self):
+        from shrimp import icons
+        u = icons.sprite("https://web.poecdn.com/image/sheet.webp?1", 34, 0, 34, 34)
+        self.assertEqual(icons.sheet_url(u), "https://web.poecdn.com/image/sheet.webp?1")
+        self.assertEqual(icons.crop_box(u), (34, 0, 34, 34))
+        self.assertIsNone(icons.crop_box("https://web.poecdn.com/image/a.png"))
+        sheet = Image.new("RGBA", (68, 34), (255, 0, 0, 255))
+        sheet.paste((0, 0, 255, 255), (34, 0, 68, 34))                 # the second icon is blue
+        path = os.path.join(tempfile.mkdtemp(), "s.png")
+        sheet.save(path)
+        img = icons.IconStore._prepare(path, (u, (17, 17)))
+        self.assertEqual(img.size, (17, 17))
+        self.assertEqual(img.getpixel((8, 8))[:3], (0, 0, 255))
+        store = icons.IconStore(lambda fn, *a: None)
+        self.assertEqual(store.path_for(icons.sheet_url(u)),
+                         store.path_for(icons.sheet_url(icons.sprite(icons.sheet_url(u), 0, 0, 34, 34))))  # one file
+
+
+class WindowIcon(unittest.TestCase):
+    def test_off_windows_does_nothing(self):
+        from shrimp import winutil
+        if not winutil.IS_WIN:
+            self.assertFalse(winutil.set_window_icon(object(), "x.ico"))
+        self.assertFalse(winutil.set_window_icon(object(), None))
+
+
 if __name__ == "__main__":
     unittest.main()

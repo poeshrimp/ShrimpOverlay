@@ -288,21 +288,28 @@ def game_icon(parent, app, url, size=20, **kw):
     return IconLabel(parent, getattr(app, "icons", None), url, size, **kw)
 
 
-def icon_chip(parent, app, text, url, on=False, command=None, color=T.GOLD, size=16, height=24):
-    """A Chip with a game icon left of the text when there is a url (a plain Chip otherwise)."""
-    c = Chip(parent, text, on, command, color, height, icon=size if url else 0)
-    icons = getattr(app, "icons", None)
-    if url and icons:
-        px = T.px(size)
-
-        def ready():
-            try:
-                if c.winfo_exists():
-                    c.set_icon(icons.photo(url, px, lazy=False))
-            except tk.TclError:
-                pass
-        c.set_icon(icons.photo(url, px, on_ready=ready, lazy=True))
+def icon_chip(parent, app, text, url, on=False, command=None, color=T.GOLD, size=16, height=24, reserve=False):
+    """A Chip with a game icon left of the text when there is a url (a plain Chip otherwise; reserve=True keeps the
+    room so chip_icon can put the picture in later, e.g. once the trade site's item data is in)."""
+    c = Chip(parent, text, on, command, color, height, icon=size if (url or reserve) else 0)
+    chip_icon(c, app, url, size)
     return c
+
+
+def chip_icon(c, app, url, size=16):
+    """Load `url` into a chip made with room for an icon (now if cached, else when it arrives)."""
+    icons = getattr(app, "icons", None)
+    if not (url and icons and c.__dict__.get("_isz")):
+        return
+    px = T.px(size)
+
+    def ready():
+        try:
+            if c.winfo_exists():
+                c.set_icon(icons.photo(url, px, lazy=False))
+        except tk.TclError:
+            pass
+    c.set_icon(icons.photo(url, px, on_ready=ready, lazy=True))
 
 
 def draw_sparkline(cv, x, y, w, h, series, color=None):

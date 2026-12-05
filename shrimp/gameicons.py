@@ -1,13 +1,50 @@
 """Which real game icon stands for a mechanic, a map tier or a special map.
 
-Everything points at an item in the trade site's static data (`engine.static`: lowercase name -> {"id", "image"}), so the
-art comes from the game's CDN; nothing is drawn or guessed here. A mechanic without a fitting item has no icon (the UI
-then shows none, never a made-up one)."""
+Mechanics use the game's own atlas emblems: the atlas passive tree's node icons, cropped from GGG's sprite sheet on
+their CDN (positions in assets/data/atlas_icons.json, tools/build_atlas_icons.py). Mechanics the atlas tree has no
+emblem for (Delve, Heist ...), maps and special maps point at an item in the trade site's static data
+(`engine.static`: lowercase name -> {"id", "image"}). Nothing is drawn or guessed here: no source, no icon."""
 from __future__ import annotations
 
-from .icons import normalize
+import json
+import os
+import sys
 
-# mechanic id (atlas_guide.MECHANICS and trends.MECHANICS) -> the static item whose art stands for it
+from .icons import normalize, sprite
+
+# mechanic id (atlas_guide.MECHANICS, trends.MECHANICS, "niche") -> the atlas tree node icon that stands for it
+ATLAS_EMBLEMS = {
+    "essence": "EssenceNode2", "harvest": "HarvestNode", "breach": "NewBreachNode", "abyss": "AbyssNode1",
+    "blight": "BlightNode1", "delirium": "DeliriumNode1", "ritual": "RitualNode1", "ultimatum": "UltimatumNode1",
+    "legion": "LegionNode1", "strongbox": "StrongboxNode1", "shrine": "ShrinesNode", "eldritch": "TheCleansingFireNode",
+    "betrayal": "JunNode1", "incursion": "AlvaNode", "expedition": "ExpeditionNode1", "mercenaries": "MercNode",
+    "ore": "KalguurNode", "settlers": "KalguurNode", "mirage": "MirageNode", "wildwood": "AzmeriForest",
+    "bosses": "AtlasUniquemonstersNode", "divination": "AtlasDivinationCards2", "rares": "RareMonstersnode",
+    "exiles": "AnarchyNode1", "bestiary": "BestiaryNode1", "sustain": "Mapnode", "niche": "ThreadNode1",
+}
+_EMBLEMS = None
+
+
+def _emblem_data():
+    global _EMBLEMS
+    if _EMBLEMS is None:
+        base = getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(__file__), "..")
+        try:
+            with open(os.path.join(base, "assets", "data", "atlas_icons.json"), encoding="utf-8") as f:
+                _EMBLEMS = json.load(f).get("kinds", {})
+        except (OSError, ValueError):
+            _EMBLEMS = {}
+    return _EMBLEMS
+
+
+def emblem(key):
+    """Sprite url of the atlas emblem for a mechanic id, or None."""
+    name = ATLAS_EMBLEMS.get(key)
+    k = _emblem_data().get("normalActive") or {}
+    box = (k.get("icons") or {}).get(name) if name else None
+    return sprite(k["sheet"], *box) if box and k.get("sheet") else None
+
+# mechanics without an atlas emblem -> the static item whose art stands for it
 MECHANIC_ITEMS = {
     "essence": "deafening essence of contempt",
     "harvest": "vivid crystallised lifeforce",
@@ -48,7 +85,10 @@ def _image(static, name):
 
 
 def mechanic(static, key):
-    """Icon URL for a mechanic id, or None."""
+    """Icon URL for a mechanic id: its atlas emblem, else a fitting item's art, else None."""
+    url = emblem(key)
+    if url:
+        return url
     name = MECHANIC_ITEMS.get(key)
     return _image(static, name) if name else None
 
@@ -62,9 +102,21 @@ def map_tier(static, tier):
     return _image(static, f"map (tier {t})")
 
 
-def special(static, key):
+# the same maps by the names poe.ninja prices them under (it carries a picture where the trade data has none)
+NINJA_NAMES = {"nightmare": "Nightmare Map", "guardian": "Shaper Guardian Map", "blighted": "Blighted Map (Tier 16)",
+               "ravaged": "Blight-ravaged Map (Tier 16)"}
+
+
+def special(static, key, ninja=None):
+    """Icon URL of a special map: the trade site's item data, else poe.ninja's picture of it, else None."""
     name = next((n for k, _l, n in SPECIAL_MAPS if k == key), None)
-    return _image(static, name) if name else None
+    url = _image(static, name) if name else None
+    if not url and ninja is not None and key in NINJA_NAMES:
+        try:
+            url = ninja.icon_for(NINJA_NAMES[key])
+        except Exception:
+            url = None
+    return url
 
 
 def tier_band(tier) -> str:

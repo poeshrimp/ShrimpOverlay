@@ -108,6 +108,11 @@ class App:
                 self.root.iconbitmap(default=gfx.asset_path("shrimp.ico"))
             except tk.TclError:
                 pass
+            # the taskbar button / Task Manager read the frame window's icon: set it there once the window exists
+            ico = gfx.asset_path("shrimp.ico")
+            for ms in (50, 1500):
+                self.root.after(ms, lambda: winutil.set_window_icon(self.root, ico))
+
     def _setup_ttk(self):
         st = ttk.Style(self.root)
         try:
@@ -320,7 +325,7 @@ class App:
         self.post(self.header.set_league, league)
 
     def economy_updated(self):
-        for key in ("economy", "cards", "scry"):
+        for key in ("economy", "cards", "scry", "atlas", "regex"):
             t = self.tabs.get(key)
             if t and hasattr(t, "data_updated"):
                 t.data_updated()

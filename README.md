@@ -92,8 +92,9 @@ Each kind of item starts with the filters that decide its price:
   a small line under the price says how often you ran it, how the asking price moved since the first time and how
   many more or fewer are listed.
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
-* **Items** - uniques, *Corrupted* (pick a unique and scan: one trade search reads 40 corrupted copies and shows which
-  implicits sell for most), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
+* **Items** - uniques, *Corruptions* (pick any unique: every implicit a Vaal Orb can add to its base with the game's
+  odds at once; *Scan prices* runs one trade search of 40 corrupted copies and adds how many are listed, the cheapest
+  and that against the normal price), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
   carry them, *Bases* by influence and item level, and *Dust*: which uniques give the most Thaumaturgic Dust at
   Faustus for their price (per chaos, per inventory slot, or most dust; your loot filter's tier for each, so you
   know which cheap ones it hides). Prices from poe.watch; low-confidence prices hidden.
@@ -114,16 +115,18 @@ Each kind of item starts with the filters that decide its price:
   the filter the game uses is picked up by itself - online FilterBlade filters too, from the copy the game saves when
   it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
-* **Atlas** - 65 farming strategies over 24 mechanics (two to four each, from league start to high budget, plus a
+* **Atlas** - 65 farming strategies over 25 mechanics (two to four each, from league start to high budget, plus a
   **★ Niche** list of lesser-known ones), each with how to run it, the threads it uses, what it pairs with, the five
   atlas maps that suit it best (layout / density / boss ratings, layout facts such as boss rushable or linear, card
   value for card strategies) and a notes box. **Atlas tree ↗** opens a complete 150-point atlas tree for that strategy
   beside the overlay: the guide's notables, then map drops, the mechanic's other notables and map juice, with the
   options to pick on notables that have them (Blended Realities, Path of Worship ...). Zoom with the wheel, drag to
-  move, click a node to take it (with its path) or drop it; your picks are kept per strategy. *Maps* lists the atlas
+  move, click a node to take it (with its path) or drop it; your picks are kept per strategy. The tree fits the panel
+  by itself (also when the panel is resized) until you zoom or drag; *Fit* goes back to that. *Maps* lists the atlas
   maps sorted by layout, density, boss or card value (L / D / B); click one for its boss, neighbours and the strategies it suits.
   Strategies are summarised from public guides (linked on each); the ratings are of the map itself. Mechanics carry
-  their game icon, and each strategy shows the map tier it runs (white / yellow / red map art; Nightmare, Blighted and
+  their emblem from the game's atlas tree (Viridian Wildwood has its own page; a mechanic other strategies lean on
+  lists those too), and each strategy shows the map tier it runs (white / yellow / red map art; Nightmare, Blighted and
   Guardian maps where the strategy uses them).
 * **Map regex** - pick map tiers from a row of map icons laid out like the map stash tab (T1-T16, shift-click for a
   range) and special maps (Nightmare, Shaper Guardian, Blighted, Blight-ravaged), click map modifiers red (never run

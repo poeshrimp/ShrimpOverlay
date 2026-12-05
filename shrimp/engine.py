@@ -651,6 +651,12 @@ class Engine:
     # -- Items tab: corrupted implicits from live listings --------------------------------------------------------------
     CORRUPT_CACHE_S = 3600
 
+    def unique_base(self, name):
+        """The base type a unique is on (the trade site's item list), or None."""
+        idx = getattr(self, "item_idx", None)
+        ent = (idx.by_name.get(items.norm(name)) or [{}])[0] if idx and name else {}
+        return ent.get("type")
+
     def cached_corruptions(self, name):
         """The last corruption scan of this unique if it is still fresh: (result, rows) or None. Costs no request."""
         hit = self.__dict__.get("_corrupt_cache", {}).get(name)

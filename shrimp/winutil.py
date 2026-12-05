@@ -139,6 +139,43 @@ def set_noactivate(widget, on: bool = True, toolwindow: bool = True) -> bool:
         return False
 
 
+_ICONS = []                                   # HICONs kept alive for the process' lifetime
+
+
+def set_window_icon(widget, ico_path) -> bool:
+    """Put the .ico on a Tk toplevel's real window and its window class (big + small): the taskbar button and Task
+    Manager take the icon from there; Tk's own iconphoto does not reach an overrideredirect window's frame."""
+    if not IS_WIN or not ico_path:
+        return False
+    try:
+        u = _user32
+        u.LoadImageW.restype = ctypes.c_void_p
+        u.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int,
+                                 ctypes.c_uint]
+        u.SendMessageW.restype = ctypes.c_void_p
+        u.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+        setcls = getattr(u, "SetClassLongPtrW", None) or u.SetClassLongW
+        setcls.restype = ctypes.c_void_p
+        setcls.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p]
+        IMAGE_ICON, LR_LOADFROMFILE, WM_SETICON = 1, 0x10, 0x0080
+        big = u.LoadImageW(None, ico_path, IMAGE_ICON, u.GetSystemMetrics(11), u.GetSystemMetrics(12),
+                           LR_LOADFROMFILE)
+        small = u.LoadImageW(None, ico_path, IMAGE_ICON, u.GetSystemMetrics(49), u.GetSystemMetrics(50),
+                             LR_LOADFROMFILE)
+        if not big and not small:
+            return False
+        _ICONS.extend(h for h in (big, small) if h)
+        hwnd = ctypes.c_void_p(_top_hwnd(widget))
+        for kind, h in ((1, big or small), (0, small or big)):            # ICON_BIG, ICON_SMALL
+            u.SendMessageW(hwnd, WM_SETICON, ctypes.c_void_p(kind), ctypes.c_void_p(h))
+        setcls(hwnd, -14, ctypes.c_void_p(big or small))                  # GCLP_HICON
+        setcls(hwnd, -34, ctypes.c_void_p(small or big))                  # GCLP_HICONSM
+        return True
+    except Exception as exc:
+        log.debug("set_window_icon failed: %s", exc)
+        return False
+
+
 def focus_window(widget):
     """Give a Tk window real keyboard focus (used while typing in a search box)."""
     if not IS_WIN:

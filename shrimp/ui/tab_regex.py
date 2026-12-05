@@ -10,7 +10,7 @@ from ..config import save_config
 from . import fx, gfx
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import ScrollFrame, card, icon_chip, make_entry, section_label
+from .widgets import ScrollFrame, card, chip_icon, icon_chip, make_entry, section_label
 
 MARK = {"": ("·", T.DIM), "avoid": ("✕", T.CORAL), "want": ("✓", T.EMERALD)}
 TINT = {"": None, "avoid": T.CORAL, "want": T.EMERALD}
@@ -214,8 +214,10 @@ class RegexTab(tk.Frame):
         _lbl(row, "Special", T.MUTED, 8, width=6, anchor="w").pack(side="left")
         self.special_chips = {}
         for k, label, _name in gameicons.SPECIAL_MAPS:
-            c = icon_chip(row, self.app, label, gameicons.special(static, k), k in self.sel.specials,
-                          lambda on, k=k: self._special(k, on), T.GOLD, size=18, height=26)
+            url = gameicons.special(static, k, getattr(eng, "ninja", None) if eng else None)
+            c = icon_chip(row, self.app, label, url, k in self.sel.specials,
+                          lambda on, k=k: self._special(k, on), T.GOLD, size=18, height=26, reserve=True)
+            c._icon_url = url
             c.pack(side="left", padx=(0, 4))
             self.special_chips[k] = c
 
@@ -223,12 +225,19 @@ class RegexTab(tk.Frame):
         """Icons the trade site's static data was not loaded for yet when the tab was built."""
         eng = getattr(self.app, "engine", None)
         static = getattr(eng, "static", None) if eng else None
+        ninja = getattr(eng, "ninja", None) if eng else None
+        for k, c in self.__dict__.get("special_chips", {}).items():
+            if not c.__dict__.get("_icon_url"):
+                c._icon_url = gameicons.special(static, k, ninja)
+                chip_icon(c, self.app, c._icon_url, 18)
         if not static:
             return
         for t, b in self.__dict__.get("tier_btns", {}).items():
             if not b.url:
                 b.url = gameicons.map_tier(static, t)
                 b.load()
+
+    data_updated = on_show                                # poe.ninja / item data arrived: fill in icons
 
     def _tier_clicked(self, btn, shift=False):
         t = btn.tier

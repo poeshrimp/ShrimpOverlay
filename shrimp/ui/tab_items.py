@@ -14,7 +14,7 @@ from . import theme as T
 from .fx import Button, Chip
 from .widgets import RowTable, TrendGraph, card, make_entry, shown
 
-VIEWS = (("uniques", "Uniques"), ("corrupted", "Corrupted"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
+VIEWS = (("uniques", "Uniques"), ("corrupted", "Corruptions"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
          ("bases", "Bases"), ("dust", "Dust"))
 DUST_SORTS = (("per_chaos", "Dust / c"), ("per_slot", "Per slot"), ("dust", "Most dust"))
 DUST_MAX = (("Any price", None), ("Up to 5c", 5.0), ("Up to 20c", 20.0), ("Up to 100c", 100.0))
@@ -136,7 +136,8 @@ class ItemsTab(tk.Frame):
                         dict(key="group", title="TYPE", w=90, kind="text", muted=True),
                         dict(key="price", title="PRICE", w=72, kind="num"), dict(key="chg", title="7D", w=62, kind="pct"),
                         dict(key="series", title="7 DAYS", w=80, kind="spark")],
-            "corrupted": [dict(key="name", title="UNIQUE  (select, then scan its corruptions)", w=300, kind="item"),
+            "corrupted": [dict(key="name", title="UNIQUE  (select it: the game's odds, then scan prices)", w=300,
+                               kind="item"),
                           dict(key="group", title="TYPE", w=90, kind="text", muted=True),
                           dict(key="price", title="UNCORRUPTED", w=96, kind="num")],
             "foulborn": [dict(key="name", title="FOULBORN VARIANT", w=272, kind="item"),
@@ -164,7 +165,8 @@ class ItemsTab(tk.Frame):
         self.panel.pack_forget()
         if self.view in ("corrupted", "vestigial"):
             self.panel.pack(fill="x", padx=8, pady=6)
-            self._clear_panel("Select a unique to see which corrupted implicits sell for most."
+            self._clear_panel("Select a unique: every implicit a Vaal Orb can add, with the game's odds - "
+                              "Scan prices adds what corrupted copies sell for."
                               if self.view == "corrupted" else "Select a modifier to see every unique that has it.")
         else:
             self.graph.pack(fill="x", padx=2, pady=2)
@@ -379,11 +381,16 @@ class ItemsTab(tk.Frame):
         self._clear_panel()
         head = tk.Frame(self.panel, bg=T.GLASS2)
         head.pack(fill="x")
-        _lbl(head, f"Corrupted {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
-        Button(head, "Scan corruptions", lambda: self._scan(r), kind="gold", height=26, size=8).pack(side="right")
-        _lbl(self.panel, f"Reads the {SCAN_N} cheapest corrupted copies listed now (one trade search) and groups them by "
-                         "the implicit the corruption gave them.", T.DIM, 8, wraplength=540, justify="left"
-             ).pack(anchor="w", pady=(4, 0))
+        _lbl(head, f"Corrupting {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
+        Button(head, "Scan prices", lambda: self._scan(r), kind="gold", height=26, size=8).pack(side="right")
+        eng = self.app.engine
+        cached = eng.cached_corruptions(r["name"]) if eng and hasattr(eng, "cached_corruptions") else None
+        if cached and cached[0] is not None:
+            self._scan_done(r, *cached)
+            return
+        _lbl(self.panel, f"Scan prices reads the {SCAN_N} cheapest corrupted copies listed now (one trade search).",
+             T.DIM, 8, wraplength=540, justify="left").pack(anchor="w", pady=(2, 2))
+        self._odds_grid(r, None, None)
 
     def _scan(self, r, force=False):
         eng = self.app.engine
@@ -400,40 +407,80 @@ class ItemsTab(tk.Frame):
             _lbl(self.panel, f"Search failed: {rows}", T.CORAL, 9, wraplength=540, justify="left").pack(anchor="w")
             return
         head = tk.Frame(self.panel, bg=T.GLASS2)
-        head.pack(fill="x", pady=(0, 4))
-        _lbl(head, f"{res['total']:,} corrupted {r['name']} listed · {len(res['listings'])} read, spread over the "
-                   f"cheapest {min(res['total'], 100)}", T.MUTED, 8).pack(side="left")
+        head.pack(fill="x", pady=(0, 2))
+        _lbl(head, f"Corrupting {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
         if res.get("url"):
             link = _lbl(head, "open on trade site ↗", T.GOLD, 8, cursor="hand2")
             link.pack(side="right")
             link.bind("<Button-1>", lambda e: webbrowser.open(res["url"]))
-        if not rows:
-            _lbl(self.panel, "No corrupted copies listed right now.", T.DIM, 9).pack(anchor="w")
-            return
+        rows = rows or []
         plain_c = next((g for g in rows if g["implicit"] == "no new implicit"), None)
         if plain_c and plain_c["n"] >= 2:                          # same search, same variant mix: the fairest base
-            plain, ref = plain_c["floor"], "VS NO NEW IMPLICIT"
+            plain, ref = plain_c["floor"], f"corrupted copies that kept the normal implicit (from {_c(plain_c['floor'])})"
         else:
-            plain, ref = r["chaos"], "VS UNCORRUPTED"
-        _lbl(self.panel, ("Compared with corrupted copies that kept the normal implicit "
-                          f"(from {_c(plain)}) - prices mix all variants of the unique."
-                          if ref != "VS UNCORRUPTED" else
-                          f"Compared with poe.watch's uncorrupted price ({_c(plain)}) - a unique with variants "
-                          "can differ a lot."), T.DIM, 8, wraplength=540, justify="left").pack(anchor="w", pady=(0, 3))
+            plain, ref = r["chaos"], f"poe.watch's uncorrupted price ({_c(r['chaos'])})"
+        _lbl(self.panel, f"{res['total']:,} corrupted copies listed, {len(res['listings'])} read  ·  × = against {ref}; "
+                         "prices mix all variants of the unique", T.DIM, 8, wraplength=540, justify="left"
+             ).pack(anchor="w", pady=(0, 2))
+        if not rows:
+            _lbl(self.panel, "No corrupted copies listed right now.", T.DIM, 9).pack(anchor="w")
+        self._odds_grid(r, rows, plain)
+
+    def _odds_grid(self, r, rows, plain, limit=9):
+        """Every implicit a Vaal Orb can add to the unique's base: the game's odds, and once scanned how many are
+        listed, the cheapest, and that against the reference price. Listed implicits the game data does not have for
+        this base (older versions, double corruptions) follow at the end."""
+        from .. import corruptions
+        eng = self.app.engine
+        base = eng.unique_base(r["name"]) if eng and hasattr(eng, "unique_base") else None
+        tab = corruptions.table(base, r.get("ilvl") or None, rows or [], plain)
+        outs = list(tab["outcomes"])
+        if rows:
+            outs.sort(key=lambda o: (o["floor"] is None, -(o["floor"] or 0), -o["chance"]))
+        extra = [{"text": g["implicit"], "chance": None, "n": g["n"], "floor": g["floor"]}
+                 for g in tab["unmatched"]]
+        if not outs and not extra:
+            _lbl(self.panel, f"No corruption data for this base ({base or 'base unknown'}).", T.DIM, 8).pack(anchor="w")
+            return
         grid = tk.Frame(self.panel, bg=T.GLASS2)                  # one grid: headers and rows share the columns
         grid.pack(fill="x")
-        grid.columnconfigure(0, weight=1)
-        for i, px in ((1, 52), (2, 84), (3, 118)):
-            grid.columnconfigure(i, minsize=px)
-        for i, text in enumerate(("IMPLICIT FROM CORRUPTION", "LISTED", "FROM", ref)):
-            _lbl(grid, text, T.DIM, 7, True).grid(row=0, column=i, sticky="w" if i == 0 else "e")
-        for n, g in enumerate(rows[:8], start=1):
-            ratio = (g["floor"] / plain) if plain and g["floor"] else None
-            col = T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1 else T.TEXT)
-            _lbl(grid, g["implicit"], T.TEXT if g["implicit"] != "no new implicit" else T.DIM, 9, anchor="w",
-                 wraplength=330, justify="left").grid(row=n, column=0, sticky="w")
-            _lbl(grid, str(g["n"]), T.MUTED, 9).grid(row=n, column=1, sticky="e")
-            _lbl(grid, _c(g["floor"]), T.GOLD, 9, True).grid(row=n, column=2, sticky="e")
-            _lbl(grid, f"×{ratio:.1f}" if ratio else "-", col, 9, True).grid(row=n, column=3, sticky="e")
-        if len(rows) > 8:
-            _lbl(self.panel, f"+{len(rows) - 8} more implicits", T.DIM, 8).pack(anchor="w")
+        grid.columnconfigure(1, weight=1)
+        for c, text in enumerate(("ODDS", "IMPLICIT", "LISTED", "FROM", "×")):
+            _lbl(grid, text, T.DIM, 7, True).grid(row=0, column=c, sticky="w" if c < 2 else "e", padx=(0, 8))
+        allrows = outs + extra
+
+        made = []
+
+        def fill(n):
+            for i, o in enumerate(allrows[:n], start=1):
+                if i <= len(made) // 5:
+                    continue                                       # "all N": only the new rows are added
+                ratio = (o["floor"] / plain) if plain and o.get("floor") else None
+                col = T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1 else T.TEXT)
+                odds = f"{o['chance'] * 100:.1f}%" if o.get("chance") is not None else "-"
+                txt = o["text"] if len(o["text"]) <= 52 else o["text"][:51].rstrip() + "\u2026"
+                cells = (_lbl(grid, odds, T.MUTED, 8),
+                         _lbl(grid, txt, T.TEXT if o.get("chance") is not None else T.DIM, 8, anchor="w"),
+                         _lbl(grid, str(o["n"]) if o.get("n") else "-", T.MUTED, 8),
+                         _lbl(grid, _c(o["floor"]) if o.get("floor") else "-", T.GOLD if o.get("floor") else T.DIM, 8,
+                              bool(o.get("floor"))),
+                         _lbl(grid, f"×{ratio:.1f}" if ratio else "", col, 8, True))
+                for c, w in enumerate(cells):
+                    w.grid(row=i, column=c, sticky="w" if c < 2 else "e", padx=(0, 8) if c < 4 else 0)
+                made.extend(cells)
+        fill(limit)
+        foot = tk.Frame(self.panel, bg=T.GLASS2)
+        foot.pack(fill="x", pady=(2, 0))
+        note = (f"Odds: the game's spawn weights for {base}" + ("" if r.get("ilvl") else ", item level 84")
+                + ", given the Vaal Orb adds an implicit.")
+        if tab["value"] is not None:
+            note += f"  Odds-weighted value of a new implicit ≈ {_c(tab['value'])}."
+        _lbl(foot, note, T.DIM, 7, anchor="w", justify="left", wraplength=470).pack(side="left")
+        if len(allrows) > limit:
+            more = _lbl(foot, f"all {len(allrows)} ▾", T.GOLD, 8, True, cursor="hand2")
+            more.pack(side="right")
+
+            def show_all(_e=None):
+                fill(len(allrows))
+                more.destroy()
+            more.bind("<Button-1>", show_all)

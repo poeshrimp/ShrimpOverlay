@@ -20,7 +20,9 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   listed, unticked); `filters.py` which filters exist / are ticked by default (`empty_affix_rows` = open prefix / suffix slots from `itemtext` `affix_count`; `item_rules` = per item type: uniques, weapons vs DPS,
   white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation + bulk-exchange depth (`exchange_depth`) (catalogues refresh every 3 days); `engine.py` the pipeline
   (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
-  `icons.py`, `gameicons.py` (mechanic / map tier / special map -> static item art, none when no fitting item), `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
+  `icons.py` (`sprite(url, x, y, w, h)` = "url#crop=..." cropped from one cached sheet), `gameicons.py` (mechanic -> the atlas tree's
+  emblem (`ATLAS_EMBLEMS`, boxes in `assets/data/atlas_icons.json` by `tools/build_atlas_icons.py`), else static item art; map tier / special map
+  -> static art, special maps fall back to poe.ninja's icon; none when nothing fits), `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
   (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `trends.py` biggest movers (24h/7d from poe.ninja's daily series, thin markets left out) + per-mechanic
   loot index (price-weighted, never drops per hour); `watch.py` poe.watch (get2 uniques, bases, vestigial-mods; corrupted implicits come from our own trade search,
   `engine.scan_corruptions`); `dust.py` Thaumaturgic Dust per unique (our own table of the game's
@@ -31,7 +33,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   snapshots `historydb.market`, recorded by `engine.record_market` on each poe.ninja refresh; thin markets left out);
   `pace.py` sell speed (listing ages -> pace, last run's listing ids -> "gone", bait marks; `engine._pace`);
   `historydb.py` SQLite search history (`query_key` = hash of the exact query, so only the same search is
-  compared; `engine.search` reads the recap then records; 60-day retention); `corruptions.py` the Corruptions panel (implicits a Vaal Orb can add per base with the game's spawn weights, `assets/data/corruptions.json` by `tools/build_corruptions.py` from RePoE; joined with the scan by text without numbers; never named "Lab" in the UI); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
+  compared; `engine.search` reads the recap then records; 60-day retention); `corruptions.py` the Corruptions panels (price tab + Items › Corruptions `_odds_grid`; implicits a Vaal Orb can add per base with the game's spawn weights, `assets/data/corruptions.json` by `tools/build_corruptions.py` from RePoE; joined with the scan by text without numbers; never named "Lab" in the UI); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
   `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
   supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `atlastree.py` the atlas passive tree (`assets/data/atlas_tree.json` from GGG's atlastree-export via
@@ -50,10 +52,10 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
   glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `tab_atlas.py` Atlas tab (strategies, maps,
-  notes) + `atlas_panel.py` the tree beside it (`SidePanel.PREFER = "right"`), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
+  notes; pages kept per view/mechanic in `rebuild`, `invalidate()` when their data changes; cards after the first two drawn by `after`) + `atlas_panel.py` the tree beside it (`SidePanel.PREFER = "right"`), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
   `sidepanel.py` the slide-out window beside the overlay
   (`flyout.py` card art, `market_panel.py` the price check's listings + spread graph, `cfg["listings_side"]`),
-  `tab_*.py` the tabs, `app.py` shell, app icon: `assets/shrimp.ico` (exe / installer) + `shrimp_24.png` / `shrimp_48.png` (`gfx.logo_img`: title bar, window icon), `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
+  `tab_*.py` the tabs, `app.py` shell, app icon: `assets/shrimp.ico` (exe / installer) + `shrimp_24.png` / `shrimp_48.png` (`gfx.logo_img`: title bar, window icon; the taskbar / Task Manager icon of the overrideredirect window needs `winutil.set_window_icon`, WM_SETICON + class icon), `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
 * Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
   `tests/test_item_types.py` every item type (samples in `tests/samples_types.py`); `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_overlay_behaviour.py` close rules, listed items, learning; `tests/test_updater.py` the self-update.
 

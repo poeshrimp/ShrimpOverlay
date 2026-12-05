@@ -1,0 +1,1311 @@
+{
+"about": "Atlas tree node icons: GGG's sprite sheet urls (largest zoom) and each icon's box in them, from the atlas tree export.",
+"kinds": {
+"normalActive": {
+"sheet": "https://web.poecdn.com/image/passive-skill/atlas-skills-4.webp?5908a933",
+"icons": {
+"AbyssNode1": [
+0,
+0,
+34,
+34
+],
+"AlvaNode": [
+34,
+0,
+34,
+34
+],
+"AnarchyNode1": [
+68,
+0,
+34,
+34
+],
+"AscendancyNode": [
+102,
+0,
+34,
+34
+],
+"AtlasAnomalies": [
+136,
+0,
+34,
+34
+],
+"AtlasDivinationCards2": [
+170,
+0,
+34,
+34
+],
+"AtlasGold1": [
+204,
+0,
+34,
+34
+],
+"AtlasMagicmonstersNode": [
+238,
+0,
+34,
+34
+],
+"AtlasMemoriesNode": [
+272,
+0,
+34,
+34
+],
+"AtlasUniquemonstersNode": [
+306,
+0,
+34,
+34
+],
+"AzmeriForest": [
+340,
+0,
+34,
+34
+],
+"BestiaryNode1": [
+374,
+0,
+34,
+34
+],
+"BeyondNode1": [
+408,
+0,
+34,
+34
+],
+"BlightNode1": [
+442,
+0,
+34,
+34
+],
+"BossMapDrops": [
+476,
+0,
+34,
+34
+],
+"ConquerorNode1": [
+510,
+0,
+34,
+34
+],
+"DeliriumNode1": [
+544,
+0,
+34,
+34
+],
+"ElderShaperNode1": [
+578,
+0,
+34,
+34
+],
+"ElderShaperNotable3": [
+0,
+34,
+34,
+34
+],
+"EssenceNode2": [
+34,
+34,
+34,
+34
+],
+"ExpeditionNode1": [
+68,
+34,
+34,
+34
+],
+"HarvestNode": [
+102,
+34,
+34,
+34
+],
+"ItemQuantity": [
+136,
+34,
+34,
+34
+],
+"ItemQuantityandRarity": [
+170,
+34,
+34,
+34
+],
+"JunNode1": [
+204,
+34,
+34,
+34
+],
+"KalguurNode": [
+238,
+34,
+34,
+34
+],
+"LegionNode1": [
+272,
+34,
+34,
+34
+],
+"Mapnode": [
+306,
+34,
+34,
+34
+],
+"MercNode": [
+340,
+34,
+34,
+34
+],
+"MirageNode": [
+374,
+34,
+34,
+34
+],
+"ModifierTier": [
+408,
+34,
+34,
+34
+],
+"NewAtlasKeystone4": [
+442,
+34,
+34,
+34
+],
+"NewBreachNode": [
+476,
+34,
+34,
+34
+],
+"RareMonstersnode": [
+510,
+34,
+34,
+34
+],
+"RitualNode1": [
+544,
+34,
+34,
+34
+],
+"ScryingOrbNode": [
+578,
+34,
+34,
+34
+],
+"SentinelNode": [
+0,
+68,
+34,
+34
+],
+"ShrinesNode": [
+34,
+68,
+34,
+34
+],
+"StrongboxNode1": [
+68,
+68,
+34,
+34
+],
+"SynthesisNode1": [
+102,
+68,
+34,
+34
+],
+"TheCleansingFireNode": [
+136,
+68,
+34,
+34
+],
+"TheMavenNode": [
+170,
+68,
+34,
+34
+],
+"TheTangleNode": [
+204,
+68,
+34,
+34
+],
+"ThreadNode1": [
+238,
+68,
+34,
+34
+],
+"TormentNode1": [
+272,
+68,
+34,
+34
+],
+"UltimatumNode1": [
+306,
+68,
+34,
+34
+],
+"MasteryBlank": [
+340,
+68,
+34,
+34
+]
+}
+},
+"notableActive": {
+"sheet": "https://web.poecdn.com/image/passive-skill/atlas-skills-4.webp?5908a933",
+"icons": {
+"AbyssCrack": [
+0,
+102,
+49,
+49
+],
+"AbyssMonstersSpawn": [
+49,
+102,
+49,
+49
+],
+"AbyssNotable": [
+98,
+102,
+49,
+49
+],
+"AbyssNotable2": [
+147,
+102,
+49,
+49
+],
+"AbyssNotable3": [
+196,
+102,
+49,
+49
+],
+"AbyssNotable4": [
+245,
+102,
+49,
+49
+],
+"AbyssNotable5": [
+294,
+102,
+49,
+49
+],
+"AbyssNotable6": [
+343,
+102,
+49,
+49
+],
+"AlvaNode2": [
+392,
+102,
+49,
+49
+],
+"AlvaNotable1": [
+441,
+102,
+49,
+49
+],
+"AlvaNotable2": [
+490,
+102,
+49,
+49
+],
+"AlvaNotable3": [
+539,
+102,
+49,
+49
+],
+"AlvaNotable4": [
+588,
+102,
+49,
+49
+],
+"Anarchy4": [
+0,
+151,
+49,
+49
+],
+"Anarchy5": [
+49,
+151,
+49,
+49
+],
+"AnarchyNode1": [
+98,
+151,
+49,
+49
+],
+"AnarchyNotable1": [
+147,
+151,
+49,
+49
+],
+"AnarchyNotable2": [
+196,
+151,
+49,
+49
+],
+"AnarchyNotable3": [
+245,
+151,
+49,
+49
+],
+"Ascendancy": [
+294,
+151,
+49,
+49
+],
+"AtlasAnomalies": [
+343,
+151,
+49,
+49
+],
+"AtlasDifficultMonstersNotable": [
+392,
+151,
+49,
+49
+],
+"AtlasDivinationCards1": [
+441,
+151,
+49,
+49
+],
+"AtlasGold2": [
+490,
+151,
+49,
+49
+],
+"AtlasHarvestLifeforceDuplicated": [
+539,
+151,
+49,
+49
+],
+"AtlasMagicmonsters1": [
+588,
+151,
+49,
+49
+],
+"AtlasMagicmonsters2": [
+0,
+200,
+49,
+49
+],
+"AtlasMapModGenericNotable": [
+49,
+200,
+49,
+49
+],
+"AtlasMemoriesNotableAnger": [
+98,
+200,
+49,
+49
+],
+"AtlasMemoriesNotableBenevolence": [
+147,
+200,
+49,
+49
+],
+"AtlasMemoriesNotableIgnorance": [
+196,
+200,
+49,
+49
+],
+"AtlasMemoriesNotableMemoryTears": [
+245,
+200,
+49,
+49
+],
+"AtlasThreads1": [
+294,
+200,
+49,
+49
+],
+"AtlasThreads3": [
+343,
+200,
+49,
+49
+],
+"AtlasThreads4": [
+392,
+200,
+49,
+49
+],
+"AtlasUniquemonsters1": [
+441,
+200,
+49,
+49
+],
+"AtlasUniquemonsters2": [
+490,
+200,
+49,
+49
+],
+"AzmeriForestNotable1": [
+539,
+200,
+49,
+49
+],
+"AzmeriForestNotable2": [
+588,
+200,
+49,
+49
+],
+"BestiaryNotable1": [
+0,
+249,
+49,
+49
+],
+"BestiaryNotable2": [
+49,
+249,
+49,
+49
+],
+"BestiaryNotable3": [
+98,
+249,
+49,
+49
+],
+"BestiaryNotable4": [
+147,
+249,
+49,
+49
+],
+"BestiaryNotable5": [
+196,
+249,
+49,
+49
+],
+"BestiaryNotable6": [
+245,
+249,
+49,
+49
+],
+"Bestiarybosses1": [
+294,
+249,
+49,
+49
+],
+"Bestiarybosses2": [
+343,
+249,
+49,
+49
+],
+"BeyondNotable2": [
+392,
+249,
+49,
+49
+],
+"BeyondNotable3": [
+441,
+249,
+49,
+49
+],
+"BlightInfectedMap": [
+490,
+249,
+49,
+49
+],
+"BlightMapsEncounter": [
+539,
+249,
+49,
+49
+],
+"BlightNotable1": [
+588,
+249,
+49,
+49
+],
+"BlightNotable3": [
+0,
+298,
+49,
+49
+],
+"BlightNotable4": [
+49,
+298,
+49,
+49
+],
+"BlightNotable6": [
+98,
+298,
+49,
+49
+],
+"BlightedLands": [
+147,
+298,
+49,
+49
+],
+"ConquerorNotable3": [
+196,
+298,
+49,
+49
+],
+"DeliriumNotable1": [
+245,
+298,
+49,
+49
+],
+"DeliriumNotable4": [
+294,
+298,
+49,
+49
+],
+"DisableMerc": [
+343,
+298,
+49,
+49
+],
+"ElderShaperNotable1": [
+392,
+298,
+49,
+49
+],
+"ElderShaperNotable3": [
+441,
+298,
+49,
+49
+],
+"EssenceNode2": [
+490,
+298,
+49,
+49
+],
+"EssenceNotable1": [
+539,
+298,
+49,
+49
+],
+"EssenceNotable2": [
+588,
+298,
+49,
+49
+],
+"EssenceNotable3": [
+0,
+347,
+49,
+49
+],
+"ExpeditionNotable1": [
+49,
+347,
+49,
+49
+],
+"ExpeditionNotable2": [
+98,
+347,
+49,
+49
+],
+"ExpeditionNotable3": [
+147,
+347,
+49,
+49
+],
+"ExpeditionSpawnMissingLife": [
+196,
+347,
+49,
+49
+],
+"GreedShrinenoteble": [
+245,
+347,
+49,
+49
+],
+"HarvestNotable1": [
+294,
+347,
+49,
+49
+],
+"HarvestNotable2": [
+343,
+347,
+49,
+49
+],
+"HarvestNotable3": [
+392,
+347,
+49,
+49
+],
+"HarvestNotable4": [
+441,
+347,
+49,
+49
+],
+"HarvestNotable6": [
+490,
+347,
+49,
+49
+],
+"JunNode2": [
+539,
+347,
+49,
+49
+],
+"JunNotable1": [
+588,
+347,
+49,
+49
+],
+"JunNotable2": [
+0,
+396,
+49,
+49
+],
+"JunNotable3": [
+49,
+396,
+49,
+49
+],
+"JunNotable4": [
+98,
+396,
+49,
+49
+],
+"JunNotable5": [
+147,
+396,
+49,
+49
+],
+"JunNotable6": [
+196,
+396,
+49,
+49
+],
+"KalguurNode": [
+245,
+396,
+49,
+49
+],
+"KalguurNotable1": [
+294,
+396,
+49,
+49
+],
+"KalguurNotable2": [
+343,
+396,
+49,
+49
+],
+"KalguurNotable3": [
+392,
+396,
+49,
+49
+],
+"KalguurNotable4": [
+441,
+396,
+49,
+49
+],
+"KalguurNotable5": [
+490,
+396,
+49,
+49
+],
+"KalguurNotable6": [
+539,
+396,
+49,
+49
+],
+"KalguurNotable7": [
+588,
+396,
+49,
+49
+],
+"KalguurNotable8": [
+0,
+445,
+49,
+49
+],
+"LegionAdditionalReward": [
+49,
+445,
+49,
+49
+],
+"LegionNotable1": [
+98,
+445,
+49,
+49
+],
+"LegionNotable2": [
+147,
+445,
+49,
+49
+],
+"LegionNotable4": [
+196,
+445,
+49,
+49
+],
+"LegionNotable5": [
+245,
+445,
+49,
+49
+],
+"LegionNotable6": [
+294,
+445,
+49,
+49
+],
+"LegionPackSize": [
+343,
+445,
+49,
+49
+],
+"Mapnotable1": [
+392,
+445,
+49,
+49
+],
+"Mapnotable2": [
+441,
+445,
+49,
+49
+],
+"Mapnotable3": [
+490,
+445,
+49,
+49
+],
+"Mapnotable4": [
+539,
+445,
+49,
+49
+],
+"MercAppear": [
+588,
+445,
+49,
+49
+],
+"MercGold": [
+0,
+494,
+49,
+49
+],
+"MercInt": [
+49,
+494,
+49,
+49
+],
+"MercOnslaught": [
+98,
+494,
+49,
+49
+],
+"MercRandomShrine": [
+147,
+494,
+49,
+49
+],
+"MercRucksack": [
+196,
+494,
+49,
+49
+],
+"MercStrength": [
+245,
+494,
+49,
+49
+],
+"MercenaryFighting": [
+294,
+494,
+49,
+49
+],
+"MirageNotable1": [
+343,
+494,
+49,
+49
+],
+"MirageNotable2": [
+392,
+494,
+49,
+49
+],
+"MorePrimalWisps": [
+441,
+494,
+49,
+49
+],
+"NewBreachKeystoneUnstable": [
+490,
+494,
+49,
+49
+],
+"NewBreachNotable1": [
+539,
+494,
+49,
+49
+],
+"NewBreachNotable2": [
+588,
+494,
+49,
+49
+],
+"NewBreachNotable3": [
+0,
+543,
+49,
+49
+],
+"NewBreachNotable4": [
+49,
+543,
+49,
+49
+],
+"NewBreachNotable5": [
+98,
+543,
+49,
+49
+],
+"NewBreachNotable6": [
+147,
+543,
+49,
+49
+],
+"NewBreachNotable7": [
+196,
+543,
+49,
+49
+],
+"RareMonstersnode": [
+245,
+543,
+49,
+49
+],
+"RareMonstersnotable": [
+294,
+543,
+49,
+49
+],
+"Ritual": [
+343,
+543,
+49,
+49
+],
+"RitualChanceBloodFilledVessel": [
+392,
+543,
+49,
+49
+],
+"RitualNotable": [
+441,
+543,
+49,
+49
+],
+"RitualNotable1": [
+490,
+543,
+49,
+49
+],
+"RitualNotable2": [
+539,
+543,
+49,
+49
+],
+"RitualReduceRerollCost": [
+588,
+543,
+49,
+49
+],
+"RitualReducedCostDeferRewards": [
+0,
+592,
+49,
+49
+],
+"ScryingOrbNotable": [
+49,
+592,
+49,
+49
+],
+"SentinelNotable1": [
+98,
+592,
+49,
+49
+],
+"SentinelNotable2": [
+147,
+592,
+49,
+49
+],
+"Shrines": [
+196,
+592,
+49,
+49
+],
+"ShrinesNode": [
+245,
+592,
+49,
+49
+],
+"StrongboxCelestial": [
+294,
+592,
+49,
+49
+],
+"StrongboxCurrency": [
+343,
+592,
+49,
+49
+],
+"StrongboxDiviner": [
+392,
+592,
+49,
+49
+],
+"StrongboxNode1": [
+441,
+592,
+49,
+49
+],
+"StrongboxNotable1": [
+490,
+592,
+49,
+49
+],
+"StrongboxNotable2": [
+539,
+592,
+49,
+49
+],
+"StrongboxScarab": [
+588,
+592,
+49,
+49
+],
+"SynthesisNotable3": [
+0,
+641,
+49,
+49
+],
+"TempestNotable1": [
+49,
+641,
+49,
+49
+],
+"TempestNotable3": [
+98,
+641,
+49,
+49
+],
+"TheCleansingFire1": [
+147,
+641,
+49,
+49
+],
+"TheCleansingFire3": [
+196,
+641,
+49,
+49
+],
+"TheCleansingFire4": [
+245,
+641,
+49,
+49
+],
+"TheMaven1": [
+294,
+641,
+49,
+49
+],
+"TheTangle1": [
+343,
+641,
+49,
+49
+],
+"TheTangle3": [
+392,
+641,
+49,
+49
+],
+"TheTangle4": [
+441,
+641,
+49,
+49
+],
+"TormentNode1": [
+490,
+641,
+49,
+49
+],
+"TormentNotable1": [
+539,
+641,
+49,
+49
+],
+"TormentNotable2": [
+588,
+641,
+49,
+49
+],
+"TormentNotable3": [
+0,
+690,
+49,
+49
+],
+"UltimatumNotable1": [
+49,
+690,
+49,
+49
+],
+"UltimatumNotable2": [
+98,
+690,
+49,
+49
+],
+"UltimatumNotable3": [
+147,
+690,
+49,
+49
+],
+"UltimatumNotable4": [
+196,
+690,
+49,
+49
+],
+"UltimatumNotable5": [
+245,
+690,
+49,
+49
+],
+"UltimatumNotable6": [
+294,
+690,
+49,
+49
+],
+"UltimatumNotableMonsters1": [
+343,
+690,
+49,
+49
+],
+"UltimatumNotableMonsters2": [
+392,
+690,
+49,
+49
+],
+"WheelofDisablingDelirium": [
+441,
+690,
+49,
+49
+],
+"WheelofDisablingExpedition": [
+490,
+690,
+49,
+49
+],
+"WheelofDisablingOreDesposits": [
+539,
+690,
+49,
+49
+],
+"WheelofDisablingUltimatum": [
+588,
+690,
+49,
+49
+]
+}
+}
+}
+}

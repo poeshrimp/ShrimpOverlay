@@ -18,9 +18,24 @@ STATIC = {name: {"id": name.replace(" ", "-"), "image": f"/image/{i}.png"}
 class Lookups(unittest.TestCase):
     def test_mechanics(self):
         self.assertTrue(GI.mechanic(STATIC, "essence").startswith(CDN))
-        self.assertIsNone(GI.mechanic(STATIC, "strongbox"))           # no fitting item: no icon, not a made-up one
-        self.assertIsNone(GI.mechanic({}, "essence"))
-        self.assertIsNone(GI.mechanic(None, "essence"))
+        self.assertIn("#crop=", GI.mechanic(STATIC, "strongbox"))       # the atlas tree's own emblem (sprite sheet)
+        self.assertIsNone(GI.mechanic(STATIC, "no_such_mechanic"))    # unknown: no icon, not a made-up one
+        self.assertEqual(GI.mechanic({}, "essence"), GI.emblem("essence"))   # emblems need no trade data
+        self.assertIsNone(GI.mechanic(None, "no_such_mechanic"))
+
+    def test_every_atlas_mechanic_has_an_emblem(self):
+        for m in G.MECHANICS:
+            self.assertIsNotNone(GI.emblem(m["id"]), m["id"])
+        self.assertIsNotNone(GI.emblem("niche"))
+        self.assertEqual(len({GI.emblem(m["id"]) for m in G.MECHANICS}), len(G.MECHANICS))   # no two share one
+
+    def test_special_falls_back_to_ninja(self):
+        class Ninja:
+            def icon_for(self, name):
+                return "https://web.poecdn.com/gen/image/x/" + name.replace(" ", "")
+        self.assertIsNone(GI.special({}, "guardian"))
+        self.assertIn("ShaperGuardianMap", GI.special({}, "guardian", Ninja()))
+        self.assertIn("Blight-ravagedMap", GI.special({}, "ravaged", Ninja()))
 
     def test_every_trends_mechanic_has_an_item(self):
         self.assertEqual({k for k, _l, _s in trends.MECHANICS} - set(GI.MECHANIC_ITEMS), set())
@@ -85,7 +100,9 @@ class Tabs(unittest.TestCase):
     def test_atlas_asks_for_mechanic_and_map_icons(self):
         from shrimp.ui.tab_atlas import AtlasTab
         tab = AtlasTab(self.app, self.app.content)
+        tab.after = lambda ms, fn=None, *a: fn(*a) if fn else None     # the later cards render at once here
         tab.set_mech("essence")
+        tab.invalidate()                                                # the start page was built before the patch
         asked = set(self.app.icons.asked)
         self.assertIn(GI.mechanic(STATIC, "essence"), asked)
         self.assertIn(GI.map_tier(STATIC, 16), asked)                   # T16 strategies

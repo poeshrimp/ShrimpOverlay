@@ -565,7 +565,7 @@ MECHANICS = [
      "synergies": [{"with": "strongbox", "why": "Both are found on the way; Settlers guides add strongboxes."},
                    {"with": "bosses", "why": "Boss rushers stop for ore and Lost Shipments on the way."}]},
 
-    {"id": "mirage", "name": "Mirage / Wildwood", "pattern": r"Mirage|Viridian Wildwood",
+    {"id": "mirage", "name": "Mirage", "pattern": r"Mirage",
      "strategies": [
          S("mirage_second", "Mirage as a second pass", "mid",
            "Any mechanic in the map can repeat inside a Mirage; stack the three Mirage chance notables.",
@@ -573,6 +573,12 @@ MECHANICS = [
             "Enter the Mirage after the first pass."],
            MIRAGE + ["Blended Realities"],
            _m(_CLEAR), ["planner", "aoeah"], choices={"Outside Entities": "Mirage"}),
+     ],
+     "synergies": [{"with": "legion", "why": "Legion rewards spread inside the Mirage."},
+                   {"with": "strongbox", "why": "Strongboxes open again in the Mirage."}]},
+
+    {"id": "wildwood", "name": "Viridian Wildwood", "pattern": r"Viridian Wildwood|Wildwood|Wisp",
+     "strategies": [
          S("mirage_wildwood", "Viridian Wildwood", "mid",
            "The Wildwood notables on Viridian Wildwood: Blight / Abyss trees take it as their Outside Entities pick.",
            ["Outside Entities on Viridian Wildwood.", "Wisps empower monsters - more loot, more danger.",
@@ -580,8 +586,8 @@ MECHANICS = [
            ["Mystical Woods", "Twilit Hollow", "Merged Worlds", "Outside Entities"],
            _m(_OPEN), ["planner"], niche=True, choices={"Outside Entities": "Viridian Wildwood"}),
      ],
-     "synergies": [{"with": "legion", "why": "Legion rewards spread inside the Mirage."},
-                   {"with": "strongbox", "why": "Strongboxes open again in the Mirage."}]},
+     "synergies": [{"with": "blight", "why": "Blight trees take Viridian Wildwood as their Outside Entities pick."},
+                   {"with": "abyss", "why": "Abyss trees take it as their Outside Entities pick too."}]},
 
     {"id": "bosses", "name": "Map bosses", "pattern": r"Map Boss|Maven|Witness",
      "strategies": [
@@ -691,7 +697,24 @@ MECHANICS = [
 ]
 
 BY_ID = {m["id"]: m for m in MECHANICS}
+# what a mechanic's name is in a strategy's option picks ("Outside Entities": "Mirage")
+CHOICE_NAMES = {"mirage": ("Mirage",), "wildwood": ("Viridian Wildwood",)}
 STRATEGIES = {s["id"]: dict(s, mechanic=m["id"]) for m in MECHANICS for s in m["strategies"]}
+
+def related(mid):
+    """Strategies of other mechanics that also use this one: they pick it on a notable with options
+    (CHOICE_NAMES) or say so in their name."""
+    names = CHOICE_NAMES.get(mid, ())
+    me = BY_ID.get(mid, {}).get("name", "")
+    out = []
+    for sid, st in STRATEGIES.items():
+        if st["mechanic"] == mid:
+            continue
+        picks = set((st.get("choices") or {}).values())
+        if any(n in picks for n in names) or (me and me.lower() in st["name"].lower()):
+            out.append(st)
+    return out
+
 
 # Which maps a strategy runs, where its own text says so: (lowest tier, highest tier, special map key or "").
 # Everything else is a T16 strategy. Special keys are gameicons.SPECIAL_MAPS'.

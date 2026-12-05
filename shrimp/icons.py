@@ -20,6 +20,20 @@ CACHE_DIR = os.path.join(TMP, "icons")
 os.makedirs(CACHE_DIR, exist_ok=True)
 
 
+def sprite(url, x, y, w, h):
+    """An icon inside a sprite sheet: the sheet's url with the box in the fragment (photo() crops it)."""
+    return f"{url}#crop={int(x)},{int(y)},{int(w)},{int(h)}"
+
+
+def sheet_url(url):
+    return url.split("#crop=", 1)[0] if url else url
+
+
+def crop_box(url):
+    m = re.search(r"#crop=(\d+),(\d+),(\d+),(\d+)$", url or "")
+    return tuple(int(v) for v in m.groups()) if m else None
+
+
 def normalize(u):
     """Absolute https URL from the many shapes the APIs use ('/gen/image/..', '//host/..', full URL)."""
     if not u or not isinstance(u, str):
@@ -106,11 +120,11 @@ class IconStore:
 
     def failed(self, url) -> bool:
         """True when downloading this icon failed recently (the UI then shows a fallback instead of a blank)."""
-        u = normalize(url)
+        u = sheet_url(normalize(url))
         return bool(u) and time.time() - self._bad.get(u, 0) < 600
 
     def has(self, url) -> bool:
-        return bool(url) and os.path.exists(self.path_for(normalize(url)))
+        return bool(url) and os.path.exists(self.path_for(sheet_url(normalize(url))))
 
     # -- public --------------------------------------------------------------------------------------------
     def photo(self, url, size=28, on_ready=None, cover=False, lazy=False):
@@ -125,6 +139,7 @@ class IconStore:
         ph = self._mem.get(key)
         if ph is not None:
             return ph
+        url = sheet_url(url)                   # a sprite ("...#crop=x,y,w,h"): the sheet is downloaded once
         path = self.path_for(url)
         if os.path.exists(path):
             if lazy and on_ready:
@@ -144,6 +159,10 @@ class IconStore:
         """Decode and scale a cached file (plain PIL: safe on any thread)."""
         from PIL import Image
         img = Image.open(path).convert("RGBA")
+        box = crop_box(key[0])
+        if box:
+            x, y, cw, ch = box
+            img = img.crop((x, y, x + cw, y + ch))
         w, h = key[1]
         if len(key) > 2 and key[2] == "cover":
             r = max(w / img.width, h / img.height)
@@ -214,6 +233,11 @@ class IconStore:
                 if r.status_code == 200 and r.content[:4] == b"\x89PNG":
                     with open(self.path_for(url), "wb") as f:
                         f.write(r.content)
+                    ok = True
+                    break
+                if r.status_code == 200 and r.content[:4] == b"RIFF" and r.content[8:12] == b"WEBP":
+                    from PIL import Image                  # sprite sheets (atlas tree art) come as WebP
+                    Image.open(io.BytesIO(r.content)).save(self.path_for(url), "PNG")
                     ok = True
                     break
                 if r.status_code in (403, 404):

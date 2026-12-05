@@ -238,6 +238,47 @@ class Tab(unittest.TestCase):
         p.reset()
         self.assertEqual(p.alloc, before)
 
+    def test_tree_fits_by_itself_until_zoomed(self):
+        mech = G.BY_ID["essence"]
+        self.tab.open_tree(mech, mech["strategies"][0])
+        p = self.app.__dict__["atlas_panel"]
+        self.assertTrue(p._auto)                                    # opened: fitted to the view
+        p.zoom_at(1.2)
+        self.assertFalse(p._auto)                                   # the user's zoom stays
+        p.fit_button()
+        self.assertTrue(p._auto)
+
+    def test_pages_are_kept_between_mechanics(self):
+        self.tab.set_mech("essence")
+        first = self.tab.page
+        self.tab.set_mech("breach")
+        self.assertIsNot(self.tab.page, first)
+        self.tab.set_mech("essence")
+        self.assertIs(self.tab.page, first)                         # shown again, not rebuilt
+        self.tab.invalidate()
+        self.assertIsNot(self.tab.page, first)
+        for m in G.MECHANICS:                                       # never more than PAGES kept
+            self.tab.set_mech(m["id"])
+        self.assertLessEqual(len(self.tab._pages), self.tab.PAGES)
+
+    def test_picks_saved_label_updates_on_kept_pages(self):
+        lb = type("L", (), {"configure": lambda s, **k: setattr(s, "text", k.get("text"))})()
+        self.tab.__dict__.setdefault("_pick_labels", {})["boss_rush"] = [lb]
+        self.tab.save_alloc("boss_rush", [1, 2])
+        self.assertEqual(lb.text, "your picks saved")
+
+
+class MirageWildwood(unittest.TestCase):
+    def test_split_mechanics(self):
+        self.assertEqual([s["id"] for s in G.BY_ID["mirage"]["strategies"]], ["mirage_second"])
+        self.assertIn("mirage_wildwood", [s["id"] for s in G.BY_ID["wildwood"]["strategies"]])
+
+    def test_related_finds_strategies_that_use_it(self):
+        rel = {s["id"] for s in G.related("wildwood")}
+        self.assertTrue(rel)
+        self.assertTrue(all(G.STRATEGIES[i]["mechanic"] != "wildwood" for i in rel))
+        self.assertGreaterEqual(len(G.related("mirage")), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

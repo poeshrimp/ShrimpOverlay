@@ -49,7 +49,7 @@ class AtlasPanel(SidePanel):
         x = _lbl(top, "✕", T.MUTED, 11, True, cursor="hand2")
         x.pack(side="right")
         x.bind("<Button-1>", lambda e: self.collapse_quietly())
-        Button(top, "Fit", self.fit, kind="glass", height=22, size=8, width=40).pack(side="right", padx=4)
+        Button(top, "Fit", self.fit_button, kind="glass", height=22, size=8, width=40).pack(side="right", padx=4)
         Button(top, "Guide picks", self.reset, kind="glass", height=22, size=8).pack(side="right")
         self.points = _lbl(self.body, "", T.MUTED, 8, anchor="w")
         self.points.pack(fill="x", padx=10)
@@ -62,7 +62,8 @@ class AtlasPanel(SidePanel):
         c.bind("<B1-Motion>", self._move)
         c.bind("<ButtonRelease-1>", self._release)
         c.bind("<Motion>", self._hover)
-        c.bind("<Configure>", lambda e: self.redraw())
+        c.bind("<Configure>", self._resized)
+        self._auto = True                                 # fit to the view until the user zooms or pans
 
     # -- model -------------------------------------------------------------------------------------------------
     def show_strategy(self, strategy, mechanic, alloc=None):
@@ -73,7 +74,23 @@ class AtlasPanel(SidePanel):
         self.alloc = set(alloc) if alloc else G.tree_for(dict(strategy, mechanic=mechanic["id"]), self.tree)
         self.title.configure(text=f"{mechanic['name']} - {strategy['name']}")
         self._show_choices()
+        self._auto = True
         self.fit()
+        try:
+            self.canvas.after(60, self._refit)            # the panel slides open: fit again at its real size
+            self.canvas.after(400, self._refit)
+        except (tk.TclError, AttributeError):
+            pass
+
+    def _refit(self):
+        if self._auto:
+            self.fit()
+
+    def _resized(self, _e=None):
+        if self._auto:
+            self.fit()
+        else:
+            self.redraw()
 
     def _show_choices(self):
         ch = G.choices_for(dict(self.strategy, mechanic=self.mechanic["id"]), self.alloc, self.tree)             if self.strategy else {}
@@ -104,6 +121,10 @@ class AtlasPanel(SidePanel):
             self.on_change(self.strategy["id"], sorted(self.alloc))
 
     # -- view --------------------------------------------------------------------------------------------------
+    def fit_button(self):
+        self._auto = True
+        self.fit()
+
     def fit(self):
         """Zoom to the allocated and highlighted nodes (the whole tree when nothing is picked)."""
         nodes = self.tree["nodes"]
@@ -118,6 +139,7 @@ class AtlasPanel(SidePanel):
         self.redraw()
 
     def zoom_at(self, f, px=None, py=None):
+        self._auto = False
         c = self.canvas
         if px is None:
             px = c.winfo_pointerx() - c.winfo_rootx()
@@ -181,6 +203,7 @@ class AtlasPanel(SidePanel):
         x0, y0, ox, oy, moved = self._drag
         if moved or abs(e.x - x0) + abs(e.y - y0) > 4:
             self._drag = (x0, y0, ox, oy, True)
+            self._auto = False
             self.ox, self.oy = ox - (e.x - x0) / self.scale, oy - (e.y - y0) / self.scale
             self.redraw()
 

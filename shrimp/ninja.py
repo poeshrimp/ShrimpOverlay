@@ -35,7 +35,7 @@ STASH_CURRENCY = ("Currency", "Fragment")       # exchange first, stash-currency
 EXCHANGE_TYPES = ("DivinationCard", "Thread", "Essence", "Fossil", "Resonator", "Oil", "DeliriumOrb",
                   "Omen", "Tattoo", "Artifact", "Astrolabe", "AllflameEmber", "Runegraft", "DjinnCoin")
 STASH_ITEM = ("UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask", "UniqueJewel", "SkillGem",
-              "Map", "BlightedMap", "UniqueMap", "ClusterJewel", "Invitation", "Memory", "Vial", "Beast",
+              "Map", "BlightedMap", "BlightRavagedMap", "UniqueMap", "ClusterJewel", "Invitation", "Memory", "Vial", "Beast",
               "Incubator")
 ALL_TYPES = STASH_CURRENCY + EXCHANGE_TYPES + STASH_ITEM
 TYPE_LABELS = {"Currency": "Currency", "Fragment": "Fragments", "DivinationCard": "Divination Cards",
@@ -44,6 +44,7 @@ TYPE_LABELS = {"Currency": "Currency", "Fragment": "Fragments", "DivinationCard"
                "Omen": "Omens", "Invitation": "Invitations", "Vial": "Vials", "Tattoo": "Tattoos",
                "Artifact": "Artifacts", "Astrolabe": "Astrolabes", "AllflameEmber": "Allflame Embers",
                "Runegraft": "Runegrafts", "DjinnCoin": "Djinn Coins", "BlightedMap": "Blighted Maps",
+               "BlightRavagedMap": "Blight-ravaged Maps",
                "UniqueMap": "Unique Maps", "Memory": "Memories", "Beast": "Beasts", "Incubator": "Incubators",
                "UniqueWeapon": "Unique Weapons", "UniqueArmour": "Unique Armour",
                "UniqueAccessory": "Unique Jewellery", "UniqueFlask": "Unique Flasks",
@@ -59,7 +60,8 @@ API_NAMES = {"Thread": THREAD_API_NAMES}
 # Categories that may legitimately not exist in a league: an empty answer is normal, never reported as an error,
 # and the category is hidden from the Economy list until the next refresh finds data.
 OPTIONAL_TYPES = frozenset({"Thread", "Resonator", "Astrolabe", "Runegraft", "DjinnCoin", "Artifact", "Omen",
-                            "Tattoo", "AllflameEmber", "Invitation", "Memory", "Vial", "Beast", "Incubator"})
+                            "Tattoo", "AllflameEmber", "Invitation", "Memory", "Vial", "Beast", "Incubator",
+                            "BlightRavagedMap"})
 EMPTY_RETRY = 30 * 60           # seconds before an empty category is asked for again
 
 # trade currency id -> ninja display name (fallback when currencyDetails lacks tradeId)
