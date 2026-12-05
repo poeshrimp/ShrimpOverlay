@@ -122,7 +122,7 @@ class AppIcon(unittest.TestCase):
 
     def test_exe_icon_has_the_windows_sizes(self):
         ico = Image.open(gfx.asset_path("shrimp.ico"))
-        self.assertTrue({(16, 16), (24, 24), (32, 32), (48, 48)} <= set(ico.info["sizes"]))
+        self.assertTrue({(16, 16), (24, 24), (32, 32), (48, 48), (256, 256)} <= set(ico.info["sizes"]))
 
 
 if __name__ == "__main__":
