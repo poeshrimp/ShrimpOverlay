@@ -1,5 +1,5 @@
 """Headless checks of the UI plumbing (queue bridge, safe quit, tab bar) with a stub Tk."""
-import os, sys, threading, time, unittest
+import os, sys, threading, time, types, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import _isolate  # noqa: F401,E402  (must run before any shrimp import)
@@ -52,23 +52,51 @@ class Plumbing(unittest.TestCase):
         finally:
             A.os._exit = real
 
-    def test_tabbar_underline_glides_to_the_selected_tab_and_stops(self):
+    def test_title_bar_icon_buttons_select_tabs(self):
         app = self.make()
-        tb = app.tabbar
-        tb._layout()
-        self.assertTrue(tb._W > 0)
-        tb.select("economy")
-        self.assertEqual(tb.current, "economy")
-        tx0, tx1 = tb._target()
+        hb = app.header
+        self.assertIs(app.tabbar, hb)
+        hb._layout()
+        picked = []
+        hb.on_select = picked.append
+        c = hb._centers()
+        self.assertEqual([z for z in c if z.startswith("tab:")][::-1],
+                         ["tab:price", "tab:economy", "tab:cards", "tab:history", "tab:settings"])
+        self.assertLess(c["tab:settings"], c["hide"])                   # window buttons stay right-most
+        y = hb.H / 2
+        self.assertEqual(hb._zone(c["tab:economy"], y), "tab:economy")
+        self.assertIsNone(hb._zone(40, y))                               # the brand area drags the window
+        hb._click(types.SimpleNamespace(x=c["tab:economy"], y=y))
+        self.assertEqual((hb.current, picked), ("economy", ["economy"]))
+        closed = []
+        hb.on_close = lambda: closed.append(1)
+        hb._click(types.SimpleNamespace(x=c["close"], y=y))
+        self.assertEqual(closed, [1])
+
+    def test_hover_shows_the_tab_name_and_sweeps_once(self):
+        app = self.make()
+        hb = app.header
+        hb._layout()
+        hb.select("price", notify=False)
+        self.assertEqual(hb._label_text()[0], "PRICE CHECK")
+        hb._set_hover("tab:history")
+        self.assertEqual(hb._label_text()[0], "HISTORY")
         n = 0
-        while tb._run and n < 400:
-            tb._glide_step()
+        while hb._sheen_run and n < 50:
+            hb._sheen_step()
             n += 1
-        self.assertFalse(tb._run)                         # the timer stops by itself
-        self.assertAlmostEqual(tb._ind_x, tx0, delta=1.0)
-        self.assertAlmostEqual(tb._ind_w, tx1, delta=1.0)
-        tb.cursor_moved(0.4, 240, 1.0, True)              # kept as no-op hooks
-        tb.shine_passed(0.3)
+        self.assertFalse(hb._sheen_run)                                  # the sweep stops by itself
+        hb._set_hover(None)
+        self.assertEqual(hb._label_text()[0], "PRICE CHECK")
+
+    def test_clicking_a_header_button_does_not_drag_or_pin(self):
+        app = self.make()
+        app.header._layout()
+        app.set_locked(False)
+        c = app.header._centers()
+        app._drag_start(types.SimpleNamespace(x=c["tab:cards"], y=app.header.H / 2, x_root=0, y_root=0))
+        self.assertIsNone(app._drag)
+        self.assertFalse(app.locked)
 
     def test_header_shine_reports_progress(self):
         app = self.make()

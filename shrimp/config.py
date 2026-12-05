@@ -63,7 +63,8 @@ DEFAULT_CONFIG = {
     "listed_within": "",
     "learn_filters": "normal",   # tick filters the way you usually do (Scalpel-style): normal / careful / off         # "" = any time, else 1day / 3days / 1week / 2weeks / 1month / 2months
     "ninja_refresh_minutes": 60,
-    "scry_min_card_value": 5,    # chaos; cheaper cards are ignored in Scry
+    "cards_view": "map",         # Div cards tab: "map" (value per map) or "card" (price list)
+    "card_flags": {},            # card key -> "out" | "in": manual outlier choices in the Div cards explorer
     "layout_grades": {},         # your own map layout grades {"Strand": "A"}
     "last_tab": "price",
     "leave_margin": 70,          # px the cursor may stray before a transient window closes

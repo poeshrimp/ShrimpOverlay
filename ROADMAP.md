@@ -30,7 +30,7 @@ start - free, local, no accounts.
 
 ## Medium
 7. **Regex for stash search**: from the item's modifiers, build the string you paste into the stash search box.
-8. **Divination-card EV for a map**: weights x live prices (Scry already ranks maps by card value).
+8. ~~Divination-card EV for a map~~: done (Div cards > By map). Next there: scarab / Thread-juiced pools, a "my atlas" filter.
 9. **Map info**: danger / rating of map modifiers from the copied text.
 10. **Saved searches with alerts** (live trade search) for items you are hunting.
 11. **Stash helper**: highlight items worth more than N chaos (needs reading the stash; the hardest item here).

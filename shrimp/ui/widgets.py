@@ -398,6 +398,201 @@ class GlassHeader(tk.Canvas):
             self.create_text(x, 22, text=glyph, fill=col, font=(T.FONT, 10))
 
 
+# -- title bar with the tab buttons (one row, like Scalpel; drawn as golden glass) ------------------------------------------
+class NavHeader(GlassHeader):
+    """Brand on the left, one square glass icon button per tab on the right (the selected one is lit golden glass), then
+    hide / close. The selected tab's name sits in small gold caps left of the buttons; hovering a button shows its name
+    there instead. Also plays the tab bar's role: `select(key)`, `current`."""
+    H = 50
+    BTN, GAP, EDGE_PAD = 30, 6, 10
+    TAB_ICONS = {"price": "price", "economy": "economy", "cards": "cards", "history": "history",
+                 "settings": "settings"}
+
+    def __init__(self, master, animator, title, subtitle, tabs, on_select, on_hide, on_close, on_shine=None,
+                 glide=True):
+        self.tabs, self.on_select, self.fx = list(tabs), on_select, glide
+        self.current = self.tabs[0][0]
+        self._hover_zone = None
+        self._sheen = None
+        self._sheen_run = False
+        self._photos = {}
+        super().__init__(master, animator, title, subtitle, on_hide, on_close, on_shine)
+        self.bind("<Leave>", lambda e: self._set_hover(None))
+
+    # -- geometry -------------------------------------------------------------------------------------------------
+    def _centers(self):
+        """zone -> x centre of its button, right to left: close, hide, then the tabs."""
+        w = max(self.winfo_width(), 300)
+        out, x = {}, w - self.EDGE_PAD - self.BTN / 2
+        for z in ("close", "hide"):
+            out[z] = x
+            x -= self.BTN - 4
+        x -= 14                                               # a little air between window buttons and tabs
+        for key, _ in reversed(self.tabs):
+            out["tab:" + key] = x
+            x -= self.BTN + self.GAP
+        return out
+
+    def _zone(self, x, y):
+        cy = self.H / 2
+        if abs(y - cy) > self.BTN / 2 + 2:
+            return None
+        for z, cx in self._centers().items():
+            half = (self.BTN - 6) / 2 if z in ("close", "hide") else self.BTN / 2
+            if abs(x - cx) <= half + 1:
+                return z
+        return None
+
+    # -- drawing --------------------------------------------------------------------------------------------------
+    def _photo(self, key, make):
+        ph = self._photos.get(key)
+        if ph is None:
+            ph = fx.cached_photo(key, make)
+            self._photos[key] = ph
+        return ph
+
+    def _button_photo(self, zone):
+        if zone in ("close", "hide"):
+            state, glyph = "ghost", zone
+        else:
+            key = zone[4:]
+            state, glyph = ("active" if key == self.current else "idle"), self.TAB_ICONS.get(key, "price")
+        hov = 1.0 if zone == self._hover_zone and state != "active" else 0.0
+        sheen = self._sheen if hov and state == "idle" else None
+        sheen = None if sheen is None else round(sheen * 6) / 6
+        if zone == "close" and hov:
+            col = T.blend(T.TEXT, T.CORAL, 0.6)
+        elif state == "active":
+            col = T.BG
+        else:
+            col = T.TEXT if hov else T.MUTED
+
+        def make():
+            from PIL import Image
+            b = gfx.nav_button_img(self.BTN, state, hov) if sheen is None else self._sheen_button(sheen)
+            ic = gfx.nav_icon(glyph, 16, col)
+            o = (b.width - 16) // 2
+            b = b.copy()
+            b.alpha_composite(ic, (o, o))
+            return b
+        return self._photo(("navbtn", zone if zone in ("close", "hide") else glyph, state, hov, sheen, col), make)
+
+    def _sheen_button(self, sheen):
+        from PIL import Image
+        img = Image.new("RGBA", (self.BTN + 2 * gfx.GLOW_PAD,) * 2, (0, 0, 0, 0))
+        b = gfx.button_img(self.BTN, self.BTN, "glass", hover=1.0, radius=self.BTN / 3.2, sheen=sheen)
+        img.paste(b, (gfx.GLOW_PAD, gfx.GLOW_PAD), b)
+        return img
+
+    def _label_text(self):
+        z = self._hover_zone
+        if z and z.startswith("tab:"):
+            key = z[4:]
+            return dict(self.tabs).get(key, "").upper(), (T.GOLD_HI if key == self.current else T.TEXT)
+        return dict(self.tabs).get(self.current, "").upper(), T.GOLD
+
+    def _draw_buttons(self):
+        if not self._built_w:
+            return
+        self.delete("navbtn")
+        cy = self.H / 2
+        for z, cx in self._centers().items():
+            ph = self._button_photo(z)
+            if ph is not None:
+                self.create_image(cx, cy, image=ph, tags=("navbtn", "nb:" + z))
+        text, col = self._label_text()
+        first = min(cx for z, cx in self._centers().items() if z.startswith("tab:"))
+        self.create_text(first - self.BTN / 2 - 10, cy, text=text, fill=col, font=(T.DISPLAY, 10, "bold"),
+                         anchor="e", tags="navbtn")
+
+    def _layout(self):
+        w = max(self.winfo_width(), 200)
+        if w == self._built_w:
+            return
+        self._built_w = w
+        self.delete("all")
+        h = self.H
+        self._bg_photo = fx.to_photo(gfx.header_img(w, h))
+        if self._bg_photo is not None:
+            self.create_image(0, 0, anchor="nw", image=self._bg_photo)
+        if self._shine_photo is None:
+            self._shine_photo = fx.to_photo(gfx.shine_img(self.SHINE_W, h))
+        self.create_image(-200, 0, anchor="nw", image=self._shine_photo, tags="shine", state="hidden")
+        self.create_text(17, h / 2, text="\u25c6", fill=T.GOLD, font=(T.FONT, 12), anchor="w")
+        self.create_text(36, h / 2 - 8, text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
+        self.create_text(36, h / 2 + 10, text=self._sub_text(), fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
+        self._draw_buttons()
+
+    def _sub_text(self):
+        return self.subtitle + (f"  \u00b7  {self.league}" if self.league else "")
+
+    def set_status(self, text, color=None):          # the footer shows status; the header stays calm
+        self.status, self.status_color = text, color or T.MUTED
+
+    def set_league(self, league):
+        self.league = league
+        if self._built_w:
+            self.itemconfigure("sub", text=self._sub_text())
+
+    # -- interaction ----------------------------------------------------------------------------------------------
+    def _click(self, e):
+        z = self._zone(e.x, e.y)
+        if z == "close":
+            self.on_close()
+        elif z == "hide":
+            self.on_hide()
+        elif z and z.startswith("tab:"):
+            self.select(z[4:])
+
+    def _motion(self, e):
+        self._set_hover(self._zone(e.x, e.y))
+
+    def _hover(self, zone):                           # GlassHeader's <Leave> hook
+        self._set_hover(zone)
+
+    def _set_hover(self, zone):
+        if zone == getattr(self, "_hover_zone", None):
+            return
+        self._hover_zone = zone
+        self.configure(cursor="hand2" if zone else "")
+        self._sheen = None
+        if zone and zone.startswith("tab:") and zone[4:] != self.current and self.fx and self.anim.enabled:
+            self._sheen = 0.0                         # a quick light sweep over the glass under the cursor
+            if not self._sheen_run:
+                self._sheen_run = True
+                self.after(30, self._sheen_step)
+        self._draw_buttons()
+
+    def _sheen_step(self):
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        if self._sheen is None:
+            self._sheen_run = False
+            return
+        self._sheen += 0.17
+        if self._sheen > 1.0:
+            self._sheen = None
+            self._sheen_run = False
+        self._draw_buttons()
+        if self._sheen_run:
+            self.after(30, self._sheen_step)
+
+    def select(self, key, notify=True):
+        self.current = key
+        self._draw_buttons()
+        if notify:
+            self.on_select(key)
+
+    def cursor_moved(self, *a, **k):
+        pass
+
+    def shine_passed(self, *a, **k):
+        pass
+
+
 # -- tab bar: a pill of glowing golden glass glides to the selected tab -----------------------------------------------------
 class TabBar(tk.Canvas):
     H = 44

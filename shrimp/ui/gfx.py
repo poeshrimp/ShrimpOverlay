@@ -558,3 +558,90 @@ def dot_sprite(color, pulse=0.0, size=44):
 def graph_base_img(w, h, pts, base_y, color, grid_ys, bg, shine=None, phase=0.0):
     """Graph without the leading dot (the dot is a separate sprite that can pulse cheaply)."""
     return graph_img(w, h, pts, base_y, color, grid_ys, bg, tip=None, shine=shine, phase=phase)
+
+
+# -- navigation glyphs (two-tone line icons: a stroke in `color`, a faint fill behind it) -----------------------------
+NAV_GLYPHS = ("price", "economy", "cards", "history", "settings", "hide", "close", "search", "map", "flag", "pin")
+
+
+def nav_icon(kind, size, color=TEXT, fill_alpha=46):
+    """Line icon for the title-bar buttons and small UI marks. `kind` is one of NAV_GLYPHS."""
+    W = size * S
+    col = rgb(color)
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    lw = max(int(W * 0.085), S)
+    st = (*col, 255)
+    fl = (*col, fill_alpha)
+    u = W / 24.0                                        # a 24-unit grid, like the usual icon sets
+
+    def P(*pts):
+        return [(x * u, y * u) for x, y in pts]
+
+    if kind == "price":                                 # a price tag with a hole and a coin
+        poly = P((3, 12.5), (11.5, 4), (20, 4), (20, 12.5), (11.5, 21))
+        d.polygon(poly, fill=fl)
+        d.line(poly + [poly[0]], fill=st, width=lw, joint="curve")
+        d.ellipse([15 * u - 1.6 * u, 8.5 * u - 1.6 * u, 15 * u + 1.6 * u, 8.5 * u + 1.6 * u], outline=st, width=lw)
+    elif kind == "economy":                             # rising line in a framed chart
+        d.rounded_rectangle([3 * u, 3 * u, 21 * u, 21 * u], radius=int(3 * u), fill=fl, outline=st, width=lw)
+        d.line(P((6.5, 16.5), (10.5, 12), (13.5, 14.5), (18, 8.5)), fill=st, width=lw, joint="curve")
+        d.line(P((15, 8.5), (18, 8.5), (18, 11.5)), fill=st, width=lw, joint="curve")
+    elif kind == "cards":                               # two stacked cards
+        d.rounded_rectangle([8 * u, 2.5 * u, 20.5 * u, 18.5 * u], radius=int(2 * u), outline=(*col, 150), width=lw)
+        d.rounded_rectangle([3.5 * u, 5.5 * u, 16 * u, 21.5 * u], radius=int(2 * u), fill=(*mix(col, PANEL, 0.82), 255),
+                            outline=st, width=lw)
+        d.rectangle([6.5 * u, 8.5 * u, 13 * u, 13.5 * u], fill=fl)
+        d.line(P((6.5, 17), (13, 17)), fill=st, width=lw)
+    elif kind == "history":                             # a clock with a back-arrow
+        d.ellipse([3.5 * u, 3.5 * u, 20.5 * u, 20.5 * u], fill=fl, outline=st, width=lw)
+        d.line(P((12, 7.5), (12, 12), (15.5, 14)), fill=st, width=lw, joint="curve")
+    elif kind == "settings":                            # a gear
+        c, ro, ri = 12 * u, 9.6 * u, 7.0 * u
+        pts = []
+        for i in range(32):
+            a = i / 32 * 2 * math.pi
+            r_ = ro if (i // 2) % 2 == 0 else ri
+            pts.append((c + r_ * math.cos(a), c + r_ * math.sin(a)))
+        d.polygon(pts, fill=fl)
+        d.line(pts + [pts[0]], fill=st, width=lw, joint="curve")
+        d.ellipse([c - 3 * u, c - 3 * u, c + 3 * u, c + 3 * u], outline=st, width=lw)
+    elif kind == "hide":
+        d.line(P((6, 12.5), (18, 12.5)), fill=st, width=lw)
+    elif kind == "close":
+        d.line(P((6.5, 6.5), (17.5, 17.5)), fill=st, width=lw)
+        d.line(P((17.5, 6.5), (6.5, 17.5)), fill=st, width=lw)
+    elif kind == "search":
+        d.ellipse([4 * u, 4 * u, 16 * u, 16 * u], fill=fl, outline=st, width=lw)
+        d.line(P((14.5, 14.5), (20, 20)), fill=st, width=lw)
+    elif kind == "map":                                 # a folded map
+        poly = P((3, 6), (9, 3.5), (15, 6), (21, 3.5), (21, 18), (15, 20.5), (9, 18), (3, 20.5))
+        d.polygon(poly, fill=fl)
+        d.line(poly + [poly[0]], fill=st, width=lw, joint="curve")
+        d.line(P((9, 3.5), (9, 18)), fill=st, width=lw)
+        d.line(P((15, 6), (15, 20.5)), fill=st, width=lw)
+    elif kind == "flag":
+        d.polygon(P((6, 4), (19, 7.5), (6, 11.5)), fill=fl, outline=None)
+        d.line(P((6, 4), (19, 7.5), (6, 11.5)), fill=st, width=lw, joint="curve")
+        d.line(P((6, 3.5), (6, 21)), fill=st, width=lw)
+    elif kind == "pin":
+        d.ellipse([7 * u, 3 * u, 17 * u, 13 * u], fill=fl, outline=st, width=lw)
+        d.line(P((12, 13), (12, 21)), fill=st, width=lw)
+    else:
+        raise ValueError(kind)
+    return _down(img, size, size)
+
+
+def nav_button_img(size, state="idle", hover=0.0):
+    """Square title-bar button. 'active' = glowing golden glass (with its bloom: size + 2*GLOW_PAD); 'idle' = faint glass
+    that warms with `hover`; 'ghost' = clear until hovered (close / hide)."""
+    if state == "active":
+        return glass_glow_img(size, size, radius=size / 3.2, strength=1.0)
+    img = Image.new("RGBA", (size + 2 * GLOW_PAD, size + 2 * GLOW_PAD), (0, 0, 0, 0))
+    if state == "ghost" and hover <= 0:
+        return img
+    b = button_img(size, size, "glass", hover=hover, radius=size / 3.2)
+    if state == "ghost":
+        b = _scale_alpha(b, min(1.0, hover * 1.2))
+    img.paste(b, (GLOW_PAD, GLOW_PAD), b)
+    return img

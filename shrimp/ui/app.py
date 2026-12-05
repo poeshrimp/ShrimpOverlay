@@ -18,10 +18,10 @@ from ..config import APP_NAME, DISPLAY_VERSION, log, save_config
 from ..icons import IconStore
 from . import fonts, leave, theme as T
 from .flyout import Flyout
-from .widgets import Animator, GlassHeader, TabBar
+from .widgets import Animator, NavHeader
 
-TABS = [("price", "Price"), ("economy", "Economy"), ("cards", "Cards"), ("scry", "Scry"),
-        ("history", "History"), ("settings", "Settings")]
+TABS = [("price", "Price check"), ("economy", "Economy"), ("cards", "Div cards"), ("history", "History"),
+        ("settings", "Settings")]
 LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUTED}
 
 
@@ -95,14 +95,14 @@ class App:
     def _build_shell(self):
         self.shell = tk.Frame(self.root, bg=T.GLASS)
         self.shell.pack(fill="both", expand=True, padx=1, pady=1)
-        self.header = GlassHeader(self.shell, self.anim, APP_NAME, DISPLAY_VERSION,
-                                  on_hide=lambda: self.hide(), on_close=self.quit, on_shine=self._on_shine)
+        self.header = NavHeader(self.shell, self.anim, APP_NAME, DISPLAY_VERSION, TABS, self.show_tab,
+                                on_hide=lambda: self.hide(), on_close=self.quit, on_shine=self._on_shine,
+                                glide=bool(self.cfg.get("animations", True)))
         self.header.pack(fill="x")
         self.header.bind("<ButtonPress-1>", self._drag_start, add="+")
         self.header.bind("<B1-Motion>", self._drag_move, add="+")
-        self.tabbar = TabBar(self.shell, self.anim, TABS, self.show_tab,
-                             glide=bool(self.cfg.get("animations", True)))
-        self.tabbar.pack(fill="x")
+        self.tabbar = self.header                      # the header holds the tab buttons
+        tk.Frame(self.shell, bg=T.EDGE, height=1).pack(fill="x")
         self.content = tk.Frame(self.shell, bg=T.GLASS)
         self.content.pack(fill="both", expand=True)
         tk.Frame(self.shell, bg=T.EDGE, height=1).pack(fill="x", side="bottom")
@@ -364,8 +364,8 @@ class App:
 
     # -- drag / resize ----------------------------------------------------------------------------------------------
     def _drag_start(self, e):
-        w = self.header.winfo_width()
-        self._drag = None if e.x >= w - 70 else (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
+        on_button = self.header._zone(e.x, e.y) is not None
+        self._drag = None if on_button else (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
         if self._drag:
             self.set_locked(True)                       # you moved it by hand: it should stay
 

@@ -99,5 +99,19 @@ class Renders(unittest.TestCase):
         self.assertLess(slider_ms, 30)
 
 
+class NavGlyphs(unittest.TestCase):
+    def test_every_glyph_and_button_state_renders(self):
+        from shrimp.ui import gfx
+        for k in gfx.NAV_GLYPHS:
+            im = gfx.nav_icon(k, 16)
+            self.assertEqual(im.size, (16, 16))
+            self.assertIsNotNone(im.getbbox(), k)
+        for st in ("idle", "active", "ghost"):
+            self.assertEqual(gfx.nav_button_img(30, st, 1.0).size, (30 + 2 * gfx.GLOW_PAD,) * 2)
+        self.assertIsNone(gfx.nav_button_img(30, "ghost", 0.0).getbbox())      # ghost buttons are clear at rest
+        with self.assertRaises(ValueError):
+            gfx.nav_icon("nope", 16)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -31,7 +31,7 @@ class UIFlow(unittest.TestCase):
         from shrimp.ui.tab_market import MarketTab
         from shrimp.ui.tab_misc import HistoryTab, SettingsTab
         from shrimp.ui.tab_price import PriceTab
-        from shrimp.ui.tab_scry import ScryTab
+        from shrimp.ui.tab_cards import DivCardTab
         self.app = App(dict(load_config()))
         self.app.icons = FakeIcons()
         self.app.post = lambda fn, *a: fn(*a)
@@ -58,7 +58,7 @@ class UIFlow(unittest.TestCase):
         self.eng.drops = {"The Doctor": {"areas": ["Strand"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None}}
         host = self.app.content
         self.tabs = {"price": PriceTab(self.app, host), "economy": MarketTab(self.app, host, "economy"),
-                     "cards": MarketTab(self.app, host, "cards"), "scry": ScryTab(self.app, host),
+                     "cards": DivCardTab(self.app, host),
                      "history": HistoryTab(self.app, host), "settings": SettingsTab(self.app, host)}
         for k, t in self.tabs.items():
             self.app.add_tab(k, t)
@@ -116,16 +116,18 @@ class UIFlow(unittest.TestCase):
         self.assertIn(("https://web.poecdn.com/divine.png", 16), self.app.icons.asked)
 
     def test_card_prices_in_chaos_and_divine_with_comma_formatting(self):
-        t = self.tabs["cards"]
-        t.on_show()
+        self.tabs["cards"].set_view("card")
+        self.tabs["cards"].on_show()
+        t = self.tabs["cards"].card_view
         doc = next(r for r in t.table.rows if r["name"] == "The Doctor")
         self.assertEqual(doc["chaos_m"][0], "162,000")
         self.assertEqual(doc["div_m"][0], "771")                    # 162000 / 210
         self.assertEqual(doc["icon"], "https://web.poecdn.com/gen/image/doc.png")
 
     def test_selecting_a_card_slides_the_panel_out_and_arrow_collapses_it(self):
-        t = self.tabs["cards"]
-        t.on_show()
+        self.tabs["cards"].set_view("card")
+        self.tabs["cards"].on_show()
+        t = self.tabs["cards"].card_view
         t._selected(0, t.table.rows[0])
         fl = self.app.flyout
         self.assertEqual(fl.card["name"], "The Doctor")
@@ -241,10 +243,9 @@ class UIFlow(unittest.TestCase):
 
     def test_card_rows_fall_back_to_the_card_inventory_icon(self):
         from shrimp import icons
-        for key in ("cards", "scry"):
-            t = self.tabs[key]
-            t.on_show()
-        cards = self.tabs["cards"]
+        self.tabs["cards"].set_view("card")
+        self.tabs["cards"].on_show()
+        cards = self.tabs["cards"].card_view
         humility = next(r for r in cards.table.rows if r["name"] == "Humility")
         self.assertFalse(humility["icon"])                                        # the feed had none ...
         self.assertEqual(humility["icon_fallback"], icons.card_icon())            # ... so the card icon is used
@@ -299,7 +300,7 @@ class UIFlow(unittest.TestCase):
         self.assertEqual(pt._hotkey(), "ctrl+q")
 
     def test_every_tab_renders_and_settings_has_no_ocr(self):
-        for k in ("price", "economy", "cards", "scry", "history", "settings"):
+        for k in ("price", "economy", "cards", "history", "settings"):
             self.app.show_tab(k)
         s = self.tabs["settings"]
         self.assertIn("check_locked", s.hk)
@@ -308,13 +309,56 @@ class UIFlow(unittest.TestCase):
         self.app.engine.last_text = S.UNIQUE
         s.show_clipboard()
 
-    def test_scry_tab_uses_card_art_flyout(self):
-        t = self.tabs["scry"]
+    def _explorer_model(self):
+        from shrimp import divcards
+        maps = [{"name": "Burial Chambers Map", "type": "map", "ids": ["MapWorldsBurialChambers"], "levels": [75, 83],
+                 "rating": {"layout": 7, "density": 6, "boss": 5}}]
+        cards = [{"name": "The Doctor", "weight": 12, "stack": 8, "reward": "Headhunter",
+                  "drop": {"areas": ["MapWorldsBurialChambers"]}},
+                 {"name": "Humility", "weight": 2500, "stack": 9, "drop": {"areas": ["MapWorldsBurialChambers"]}}]
+        return divcards.build(cards, maps, {"droppool_weight": 8_000_000})
+
+    def test_div_card_explorer_ranks_maps_and_opens_cards(self):
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        self.eng.load_divcards_async = lambda force=False: None
+        self.eng.load_drops_async = lambda force=False: None
+        t.set_view("map")
         t.on_show()
-        self.assertTrue(t.maps_table.rows)
-        t._pick_map(0, t.maps_table.rows[0])
-        t._pick_card(0, t.cards_table.rows[0])
+        m = t.result["maps"][0]
+        self.assertEqual((m["name"], [c["name"] for c in m["card_rows"]]), ("Burial Chambers", ["The Doctor", "Humility"]))
+        self.assertAlmostEqual(m["ev"], 162000 * 12 / 8e6 * 1000 + 12 * 2500 / 8e6 * 1000)
+        t._open_card("The Doctor")
         self.assertEqual(self.app.flyout.card["name"], "The Doctor")
+        doctor = m["card_rows"][0]
+        t._toggle_flag(doctor)                                   # take the chase card out by hand
+        self.assertEqual(self.app.cfg["card_flags"], {doctor["key"]: "out"})
+        self.assertAlmostEqual(t.result["maps"][0]["ev"], 12 * 2500 / 8e6 * 1000)
+        t._toggle_flag(t.result["maps"][0]["card_rows"][0])      # and back in
+        self.assertEqual(self.app.cfg["card_flags"], {})
+
+    def test_explorer_search_matches_maps_and_cards(self):
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        t.set_view("map")
+        t.result = __import__("shrimp.divcards", fromlist=["x"]).explore(self.eng.divcards, t._prices())
+        t.query = "doctor"
+        self.assertEqual([m["name"] for m in t._visible_maps()], ["Burial Chambers"])
+        t.query = "strand"
+        self.assertEqual(t._visible_maps(), [])
+
+    def test_by_card_view_says_where_a_card_drops(self):
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        self.assertEqual(t._card_drop_info("The Doctor"), ["drops in Burial Chambers", "weight 12 (reference)"])
+        self.assertEqual(t._card_drop_info("Unknown Card"), [])
+
+    def test_explorer_waits_politely_without_data(self):
+        t = self.tabs["cards"]
+        self.eng.divcards, self.eng.divcards_error = None, "no network"
+        t.set_view("map")
+        t.rebuild()
+        self.assertIn("unavailable", t.map_note.cget("text"))
 
 
 if __name__ == "__main__":

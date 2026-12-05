@@ -19,9 +19,11 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; rules after Awakened's `filters/pseudo`; folded mods stay
   listed, unticked); `filters.py` which filters exist / are ticked by default + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building + search/fetch + valuation; `engine.py` the pipeline
   (state building, `_search`, history snapshots); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
-  `icons.py`, `gamedata.py`, `scry.py`; `updater.py` self-update.
+  `icons.py`, `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
+  (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `updater.py` self-update.
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
-  `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` header/tab bar/table/helpers,
+  `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
+  glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card),
   `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
 * Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
   `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_overlay_behaviour.py` close rules, listed items, learning; `tests/test_updater.py` the self-update.

@@ -45,6 +45,7 @@ class Engine:
         self.timings = {}
         self.drops = {}                  # card -> sources (poewiki)
         self.drops_error = None
+        self.divcards, self.divcards_error = None, None   # explorer model (divcards.py)
         self._drops_busy = False
         self.drops_error = None
 
@@ -456,6 +457,24 @@ class Engine:
                 self._drops_busy = False
                 self.ui.post(self.ui.economy_updated)
         threading.Thread(target=run, daemon=True, name="drops").start()
+
+    def load_divcards_async(self, force=False):
+        """Card drop weights and map pools for the Div card explorer (cached for two days)."""
+        if (getattr(self, "divcards", None) and not force) or getattr(self, "_divcards_busy", False):
+            return
+        self._divcards_busy = True
+
+        def run():
+            try:
+                from . import divcards
+                model, err = divcards.load(force)
+                if model:
+                    self.divcards = model
+                self.divcards_error = err
+            finally:
+                self._divcards_busy = False
+                self.ui.post(self.ui.economy_updated)
+        threading.Thread(target=run, daemon=True, name="divcards").start()
 
     # -- history -------------------------------------------------------------------------------------------------------
     @staticmethod

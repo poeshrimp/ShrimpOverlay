@@ -97,9 +97,11 @@ class Ticker(tk.Canvas):
 
 
 class MarketTab(tk.Frame):
-    def __init__(self, app, parent, mode="economy"):
+    def __init__(self, app, parent, mode="economy", info_extra=None, search_var=None):
+        """info_extra(name) -> [text]: more facts for the line under the table (the Div cards tab adds drop maps).
+        search_var: a search box owned by the parent (the Div cards tab shares one box between its views)."""
         super().__init__(parent, bg=T.GLASS)
-        self.app, self.mode = app, mode
+        self.app, self.mode, self.info_extra = app, mode, info_extra
         self.type = "DivinationCard" if mode == "cards" else "Currency"
         self.min_value = 0.0
         self.query = ""
@@ -124,18 +126,21 @@ class MarketTab(tk.Frame):
                 c.bind("<Button-1>", lambda e, v=v, c=c: self._set_min(v, c))
                 c.pack(side="left", padx=2)
                 self.chips.append(c)
-        self.search = tk.StringVar()
-        ent = make_entry(bar, self.search, width=14)
-        ent.configure(bg=T.GLASS2)
-        ent.pack(side="right", ipady=3)
-        app.bind_entry(ent)
-        _lbl(bar, "\u2315", T.MUTED, 11).pack(side="right", padx=(0, 4))
+        if search_var is not None:
+            self.search = search_var
+        else:
+            self.search = tk.StringVar()
+            ent = make_entry(bar, self.search, width=14)
+            ent.configure(bg=T.GLASS2)
+            ent.pack(side="right", ipady=3)
+            app.bind_entry(ent)
+            _lbl(bar, "⌕", T.MUTED, 11).pack(side="right", padx=(0, 4))
+            refresh = tk.Label(bar, text="↻", fg=T.MUTED, bg=T.GLASS, font=(T.FONT, 12), cursor="hand2")
+            refresh.bind("<Enter>", lambda e: refresh.configure(fg=T.GOLD_HI))
+            refresh.bind("<Leave>", lambda e: refresh.configure(fg=T.MUTED))
+            refresh.pack(side="right", padx=8)
+            refresh.bind("<Button-1>", lambda e: self.force_refresh())
         self.search.trace_add("write", lambda *a: self._filter_changed())
-        refresh = tk.Label(bar, text="\u21bb", fg=T.MUTED, bg=T.GLASS, font=(T.FONT, 12), cursor="hand2")
-        refresh.bind("<Enter>", lambda e: refresh.configure(fg=T.GOLD_HI))
-        refresh.bind("<Leave>", lambda e: refresh.configure(fg=T.MUTED))
-        refresh.pack(side="right", padx=8)
-        refresh.bind("<Button-1>", lambda e: self.force_refresh())
         if mode == "cards":
             self.panel_btn = Button(bar, "\u2039 panel", self._toggle_panel, kind="glass", height=26,
                                     size=8, color=T.GOLD)
@@ -310,6 +315,8 @@ class MarketTab(tk.Frame):
             bits.append(f"{it['listings']:,.0f} listed")
         if it.get("reward") and not self._is_cards():
             bits.append(it["reward"][:120])
+        if self.info_extra:
+            bits += self.info_extra(it["name"])
         self.info.configure(text="  \u00b7  ".join(bits))
         if it.get("series"):
             self.graph.set_data(it["series"], ("7 days ago", "now"), title=f"{it['name']} \u00b7 poe.ninja", kind="trend")

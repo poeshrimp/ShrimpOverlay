@@ -98,6 +98,21 @@ def mock_ninja(eng):
     n.updated_at = time.time()
     n._update_rates(cur)
     n._reindex()
+    from shrimp import divcards                       # a small explorer model (real map / card names)
+    mk = lambda name, ids, lv, r: {"name": name + " Map", "type": "map", "ids": [ids], "levels": lv, "rating": r}
+    maps = [mk("Burial Chambers", "BC", [75, 83], {"layout": 7, "density": 6, "boss": 5}),
+            mk("Crimson Temple", "CT", [76, 83], {"layout": 4, "density": 8, "boss": 3}),
+            mk("Cemetery", "CE", [73, 83], {"layout": 8, "density": 5, "boss": 6}),
+            mk("Dunes", "DU", [70, 83], {"layout": 9, "density": 7, "boss": 8}),
+            mk("Academy", "AC", [72, 83], {"layout": 4, "density": 7, "boss": 6})]
+    cd = lambda name, w, areas: {"name": name, "weight": w, "stack": 8, "drop": {"areas": areas}}
+    dcards = [cd("The Doctor", 12, ["BC"]), cd("The Apothecary", 3, ["CT"]), cd("The Nurse", 60, ["BC", "CE"]),
+              cd("House of Mirrors", 1, ["DU"]), cd("Humility", 2500, ["DU", "AC", "CE"]),
+              cd("The Hoarder", 250, ["AC"]), cd("Unrequited Love", 30, ["CT", "AC"]), cd("The Fiend", 8, ["CE"]),
+              cd("Rain of Chaos", 120000, [])]
+    eng.divcards = divcards.build(dcards, maps, {"droppool_weight": 8_000_000},
+                                  [{"name": "Humility", "community_estimated_weight": 2400}], {"name": "Covens"})
+    eng.load_divcards_async = lambda force=False: None
 
 
 def grab(path, root):
@@ -127,7 +142,7 @@ def main(out):
     from shrimp.ui.tab_market import MarketTab
     from shrimp.ui.tab_misc import HistoryTab, SettingsTab
     from shrimp.ui.tab_price import PriceTab
-    from shrimp.ui.tab_scry import ScryTab
+    from shrimp.ui.tab_cards import DivCardTab
     cfg = load_config()
     cfg["animations"] = False
     cfg["window_alpha"] = 1.0                      # no compositor under Xvfb: alpha would render black
@@ -139,7 +154,7 @@ def main(out):
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
-                     ("cards", lambda: MarketTab(app, host, "cards")), ("scry", lambda: ScryTab(app, host)),
+                     ("cards", lambda: DivCardTab(app, host)),
                      ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
@@ -162,9 +177,20 @@ def main(out):
         app.tabs["price"]._show_idle()
     except ImportError:
         pass
-    for key in ("price", "economy", "cards", "scry", "history", "settings"):
+    for key in ("price", "economy", "cards", "history", "settings"):
         app.show_tab(key)
+        if key == "cards":
+            app.tabs["cards"].set_view("map")
+            app.root.update()
+            for w in app.tabs["cards"].list.body.winfo_children():       # open the best map
+                if hasattr(w, "toggle_detail"):
+                    w.toggle_detail()
+                    break
         grab(os.path.join(out, f"{key}.png"), app.root)
+        if key == "cards":
+            app.tabs["cards"].set_view("card")
+            grab(os.path.join(out, "cards_by_card.png"), app.root)
+            app.tabs["cards"].set_view("map")
     scroll_to(app.tabs["settings"], 0.55)
     grab(os.path.join(out, "settings_lower.png"), app.root)
     app.root.destroy()

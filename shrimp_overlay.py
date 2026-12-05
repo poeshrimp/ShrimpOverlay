@@ -34,7 +34,7 @@ def main():
     from shrimp.ui.tab_market import MarketTab
     from shrimp.ui.tab_misc import HistoryTab, SettingsTab
     from shrimp.ui.tab_price import PriceTab
-    from shrimp.ui.tab_scry import ScryTab
+    from shrimp.ui.tab_cards import DivCardTab
 
     app = App(cfg)
     engine = Engine(cfg, app)
@@ -42,8 +42,7 @@ def main():
     host = app.content
     app.add_tab("price", PriceTab(app, host))
     app.add_tab("economy", MarketTab(app, host, "economy"))
-    app.add_tab("cards", MarketTab(app, host, "cards"))
-    app.add_tab("scry", ScryTab(app, host))
+    app.add_tab("cards", DivCardTab(app, host))
     app.add_tab("history", HistoryTab(app, host))
     app.add_tab("settings", SettingsTab(app, host))
     app.start()
