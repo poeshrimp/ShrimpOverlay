@@ -223,6 +223,8 @@ class PriceTab(tk.Frame):
         self.open_btn = Button(lh, "Open on trade site ↗", self.open_web, kind="glass", height=24, size=8,
                                color=T.CYAN)
         self.open_btn.pack(side="right")
+        self.live_btn = Button(lh, "Live ↗", self.open_live, kind="glass", height=24, size=8, color=T.EMERALD)
+        self.live_btn.pack(side="right", padx=(0, 6))
         self.results = tk.Frame(mp, bg=T.GLASS)
         # how fast this market moves (listing ages) and what went since your last run of the same search (pace.py)
         self.pace_line = _lbl(mp, "", T.MUTED, 8, False, anchor="w", justify="left", wraplength=self._wrap + 20)
@@ -1173,6 +1175,22 @@ class PriceTab(tk.Frame):
         for r in st["rows"]:
             r["min"], r["max"] = r.get("min_default"), None
         self._build_filters(st)
+
+    def open_live(self):
+        """This exact search as a live search (Live tab), with a maximum price under what it is worth now, so only
+        the cheaper-than-usual new listings show up; opened in the browser."""
+        st = self.state or {}
+        res = st.get("result") or {}
+        live = self.app.tabs.get("live")
+        if not res.get("body") or live is None:
+            self.app.status("Search first - then Live keeps that search", "info")
+            return
+        from .. import livesearch
+        val = res.get("valuation") or {}
+        mx = livesearch.suggest_max(val.get("realistic"), 0.85)
+        live.add_from_price_check(st.get("display_name") or "Price check", res["body"],
+                                  self._scope_text(st, res)[:120], mx)
+        self.app.status("Live search opened in the browser - kept in Live search > Saved", "info")
 
     def open_web(self):
         import webbrowser

@@ -2,6 +2,16 @@
  "about": "Path of Exile map modifier lines (game data, RePoE export); token = shortest text fragment unique to that line among map modifier lines and map text, for the in-game search box.",
  "families": [
   {
+   "id": "to_monster_level_of_area",
+   "text": "# to Monster Level of Area",
+   "kind": "implicit",
+   "t17": false,
+   "token": "l o",
+   "mods": [
+    "MapAreaLevel"
+   ]
+  },
+  {
    "id": "chance_for_rare_monsters_to_fracture_on_death",
    "text": "#% chance for Rare Monsters to Fracture on death",
    "kind": "suffix",
@@ -9,6 +19,16 @@
    "token": "r r",
    "mods": [
     "MapUberModRareFracture"
+   ]
+  },
+  {
+   "id": "increased_magic_monsters",
+   "text": "#% increased Magic Monsters",
+   "kind": "suffix",
+   "t17": false,
+   "token": "c m",
+   "mods": [
+    "MapBloodlinesModOnMagicsMapWorlds"
    ]
   },
   {
@@ -67,9 +87,10 @@
    "id": "increased_number_of_rare_monsters",
    "text": "#% increased number of Rare Monsters",
    "kind": "prefix",
-   "t17": true,
+   "t17": false,
    "token": "num",
    "mods": [
+    "MapNemesisModOnRaresMapWorlds",
     "MapUberModRareMonsters"
    ]
   },
@@ -116,7 +137,7 @@
    "text": "#% Monster Physical Damage Reduction",
    "kind": "prefix",
    "t17": false,
-   "token": "uct",
+   "token": "e r",
    "mods": [
     "MapMonsterPhysicalResistance2MapWorlds",
     "MapMonsterPhysicalResistance3MapWorlds_",
@@ -174,6 +195,170 @@
    ]
   },
   {
+   "id": "all_monster_damage_from_hits_always_ignites",
+   "text": "All Monster Damage from Hits always Ignites",
+   "kind": "prefix",
+   "t17": false,
+   "token": "m h",
+   "mods": [
+    "MapMonstersAllDamageAlwaysIgnitesMapWorlds_"
+   ]
+  },
+  {
+   "id": "area_contains_additional_abysses",
+   "text": "Area contains # additional Abysses",
+   "kind": "implicit",
+   "t17": false,
+   "token": "l ab",
+   "mods": [
+    "MapAreaContainsAbysses"
+   ]
+  },
+  {
+   "id": "area_contains_additional_imprisoned_monsters",
+   "text": "Area contains # additional Imprisoned Monsters",
+   "kind": "implicit",
+   "t17": false,
+   "token": "mpr",
+   "mods": [
+    "MapAreaContainsEssences"
+   ]
+  },
+  {
+   "id": "area_contains_additional_packs_of_corrupted_vaal_monsters",
+   "text": "Area contains # additional packs of Corrupted Vaal Monsters",
+   "kind": "implicit",
+   "t17": false,
+   "token": "d v",
+   "mods": [
+    "MapCorruptedSideAreaImplicit"
+   ]
+  },
+  {
+   "id": "area_contains_additional_unstable_breaches",
+   "text": "Area contains # additional unstable Breaches",
+   "kind": "implicit",
+   "t17": false,
+   "token": "l u",
+   "mods": [
+    "MapAreaContainsBreaches_"
+   ]
+  },
+  {
+   "id": "area_contains_a_blight_encounter",
+   "text": "Area contains a Blight Encounter",
+   "kind": "implicit",
+   "t17": false,
+   "token": "a bl",
+   "mods": [
+    "MapBlightLeagueCrafted_"
+   ]
+  },
+  {
+   "id": "area_contains_a_buried_apex_sentinel",
+   "text": "Area contains a buried Apex Sentinel",
+   "kind": "rare only",
+   "t17": false,
+   "token": "pex",
+   "mods": []
+  },
+  {
+   "id": "area_contains_a_buried_pandemonium_sentinel",
+   "text": "Area contains a buried Pandemonium Sentinel",
+   "kind": "rare only",
+   "t17": false,
+   "token": "oni",
+   "mods": []
+  },
+  {
+   "id": "area_contains_a_buried_stalker_sentinel",
+   "text": "Area contains a buried Stalker Sentinel",
+   "kind": "rare only",
+   "t17": false,
+   "token": "alk",
+   "mods": []
+  },
+  {
+   "id": "area_contains_a_mirage",
+   "text": "Area contains a Mirage",
+   "kind": "rare only",
+   "t17": false,
+   "token": "ira",
+   "mods": []
+  },
+  {
+   "id": "area_contains_a_mirror_of_delirium",
+   "text": "Area contains a Mirror of Delirium",
+   "kind": "rare only",
+   "t17": false,
+   "token": "irr",
+   "mods": []
+  },
+  {
+   "id": "area_contains_an_additional_guarded_exquisite_vaal_vessel",
+   "text": "Area contains an additional guarded Exquisite Vaal Vessel",
+   "kind": "implicit",
+   "t17": false,
+   "token": "rde",
+   "mods": [
+    "MapCorruptionVaalVessel"
+   ]
+  },
+  {
+   "id": "area_contains_an_additional_legion_encounter",
+   "text": "Area contains an additional Legion Encounter",
+   "kind": "implicit",
+   "t17": false,
+   "token": "leg",
+   "mods": [
+    "MapAreaContainsLegionMonoliths"
+   ]
+  },
+  {
+   "id": "area_contains_an_additional_smuggler_s_cache",
+   "text": "Area contains an additional Smuggler's Cache",
+   "kind": "implicit",
+   "t17": false,
+   "token": "smu",
+   "mods": [
+    "MapAreaContainsHeistCaches"
+   ]
+  },
+  {
+   "id": "area_contains_an_evocator_of_beidat",
+   "text": "Area contains an Evocator of Beidat",
+   "kind": "rare only",
+   "t17": false,
+   "token": "bei",
+   "mods": []
+  },
+  {
+   "id": "area_contains_an_evocator_of_ghorr",
+   "text": "Area contains an Evocator of Ghorr",
+   "kind": "rare only",
+   "t17": false,
+   "token": "f g",
+   "mods": []
+  },
+  {
+   "id": "area_contains_an_evocator_of_k_tash",
+   "text": "Area contains an Evocator of K'Tash",
+   "kind": "rare only",
+   "t17": false,
+   "token": "k't",
+   "mods": []
+  },
+  {
+   "id": "area_contains_an_expedition_encounter",
+   "text": "Area contains an Expedition Encounter",
+   "kind": "implicit",
+   "t17": false,
+   "token": "xpe",
+   "mods": [
+    "MapAreaContainsExpeditions____"
+   ]
+  },
+  {
    "id": "area_contains_drowning_orbs",
    "text": "Area contains Drowning Orbs",
    "kind": "prefix",
@@ -188,9 +373,19 @@
    "text": "Area contains Labyrinth Hazards",
    "kind": "prefix",
    "t17": true,
-   "token": "lab",
+   "token": "haz",
    "mods": [
     "MapUberModLabyrinthHazards"
+   ]
+  },
+  {
+   "id": "area_contains_many_totems",
+   "text": "Area contains many Totems",
+   "kind": "prefix",
+   "t17": false,
+   "token": "any",
+   "mods": [
+    "MapTotemsMapWorlds"
    ]
   },
   {
@@ -214,6 +409,34 @@
    ]
   },
   {
+   "id": "area_contains_the_sacred_grove",
+   "text": "Area contains The Sacred Grove",
+   "kind": "implicit",
+   "t17": false,
+   "token": "sac",
+   "mods": [
+    "MapAreaContainsHarvest"
+   ]
+  },
+  {
+   "id": "area_contains_the_viridian_wildwood",
+   "text": "Area contains the Viridian Wildwood",
+   "kind": "rare only",
+   "t17": false,
+   "token": "vir",
+   "mods": []
+  },
+  {
+   "id": "area_contains_two_unique_bosses",
+   "text": "Area contains two Unique Bosses",
+   "kind": "prefix",
+   "t17": false,
+   "token": "two",
+   "mods": [
+    "MapTwoBossesMapWorlds"
+   ]
+  },
+  {
    "id": "area_contains_unstable_tentacle_fiends",
    "text": "Area contains Unstable Tentacle Fiends",
    "kind": "suffix",
@@ -224,11 +447,31 @@
    ]
   },
   {
+   "id": "area_has_additional_random_scarab_effects",
+   "text": "Area has # additional random Scarab effects",
+   "kind": "implicit",
+   "t17": false,
+   "token": "b e",
+   "mods": [
+    "MapCorruptionRandomScarab"
+   ]
+  },
+  {
+   "id": "area_has_increased_monster_variety",
+   "text": "Area has increased monster variety",
+   "kind": "prefix",
+   "t17": false,
+   "token": "var",
+   "mods": [
+    "MapMoreMonsterPackVarietyMapWorlds_"
+   ]
+  },
+  {
    "id": "area_has_patches_of_burning_ground",
    "text": "Area has patches of Burning Ground",
    "kind": "suffix",
    "t17": false,
-   "token": "f b",
+   "token": "urn",
    "mods": [
     "MapBurningGround1MapWorlds_",
     "MapBurningGround2MapWorlds",
@@ -264,7 +507,7 @@
    "text": "Area has patches of desecrated ground",
    "kind": "suffix",
    "t17": false,
-   "token": "f d",
+   "token": "ese",
    "mods": [
     "MapDesecratedGround1MapWorlds",
     "MapDesecratedGround2MapWorlds__",
@@ -284,11 +527,227 @@
    ]
   },
   {
+   "id": "area_is_affected_by_additional_random_unallocated_notable_at",
+   "text": "Area is affected by # additional random Unallocated Notable Atlas Passives",
+   "kind": "implicit",
+   "t17": false,
+   "token": "cte",
+   "mods": [
+    "MapCorruptionRandomAtlasNotables"
+   ]
+  },
+  {
+   "id": "area_is_haunted_by_additional_tormented_spirits",
+   "text": "Area is haunted by # additional Tormented Spirits",
+   "kind": "implicit",
+   "t17": false,
+   "token": "rme",
+   "mods": [
+    "MapAreaContainsHarbingers",
+    "MapAreaContainsTormentedSpirits"
+   ]
+  },
+  {
+   "id": "area_is_influenced_by_the_elder",
+   "text": "Area is influenced by The Elder",
+   "kind": "implicit",
+   "t17": false,
+   "token": "lde",
+   "mods": [
+    "MapElderContainsBoss1",
+    "MapElderContainsBoss2",
+    "MapElderContainsBoss3",
+    "MapElderContainsBoss4_",
+    "MapElderContainsBossAny___",
+    "MapElderInfluence_"
+   ]
+  },
+  {
+   "id": "area_is_influenced_by_the_originator_s_memories",
+   "text": "Area is Influenced by the Originator's Memories",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ori",
+   "mods": [
+    "MapZanaInfluenced"
+   ]
+  },
+  {
+   "id": "area_is_influenced_by_the_shaper",
+   "text": "Area is influenced by The Shaper",
+   "kind": "implicit",
+   "t17": false,
+   "token": "he sh",
+   "mods": [
+    "MapShaperInfluence"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_abominations",
+   "text": "Area is inhabited by Abominations",
+   "kind": "prefix",
+   "t17": false,
+   "token": "abo",
+   "mods": [
+    "MapMonsterPacksAbominationMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_animals",
+   "text": "Area is inhabited by Animals",
+   "kind": "prefix",
+   "t17": false,
+   "token": "nim",
+   "mods": [
+    "MapMonsterPacksAnimalsMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_cultists_of_kitava",
+   "text": "Area is inhabited by Cultists of Kitava",
+   "kind": "prefix",
+   "t17": false,
+   "token": "cul",
+   "mods": [
+    "MapMonsterPacksKitavaMapWorlds_"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_demons",
+   "text": "Area is inhabited by Demons",
+   "kind": "prefix",
+   "t17": false,
+   "token": "y d",
+   "mods": [
+    "MapMonsterPacksDemonsMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_ghosts",
+   "text": "Area is inhabited by Ghosts",
+   "kind": "prefix",
+   "t17": false,
+   "token": "hos",
+   "mods": [
+    "MapMonsterPacksGhostsMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_goatmen",
+   "text": "Area is inhabited by Goatmen",
+   "kind": "prefix",
+   "t17": false,
+   "token": "goa",
+   "mods": [
+    "MapMonsterPacksGoatmenMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_humanoids",
+   "text": "Area is inhabited by Humanoids",
+   "kind": "prefix",
+   "t17": false,
+   "token": "y h",
+   "mods": [
+    "MapMonsterPacksHumanoidsMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_lunaris_fanatics",
+   "text": "Area is inhabited by Lunaris fanatics",
+   "kind": "prefix",
+   "t17": false,
+   "token": "y l",
+   "mods": [
+    "MapMonsterPacksLunarisMapWorlds_"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_ranged_monsters",
+   "text": "Area is inhabited by ranged monsters",
+   "kind": "prefix",
+   "t17": false,
+   "token": "ang",
+   "mods": [
+    "MapMonsterPacksRangedMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_sea_witches_and_their_spawn",
+   "text": "Area is inhabited by Sea Witches and their Spawn",
+   "kind": "prefix",
+   "t17": false,
+   "token": "a w",
+   "mods": [
+    "MapMonsterPacksSpawnsSeaWitchesMapWorlds"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_skeletons",
+   "text": "Area is inhabited by Skeletons",
+   "kind": "prefix",
+   "t17": false,
+   "token": "ske",
+   "mods": [
+    "MapMonsterPacksSkeletonsMapWorlds_"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_solaris_fanatics",
+   "text": "Area is inhabited by Solaris fanatics",
+   "kind": "prefix",
+   "t17": false,
+   "token": "sol",
+   "mods": [
+    "MapMonsterPacksSolarisMapWorlds_"
+   ]
+  },
+  {
+   "id": "area_is_inhabited_by_undead",
+   "text": "Area is inhabited by Undead",
+   "kind": "prefix",
+   "t17": false,
+   "token": "y un",
+   "mods": [
+    "MapMonsterPacksUndeadMapWorlds_"
+   ]
+  },
+  {
+   "id": "areas_contain_an_ultimatum_encounter",
+   "text": "Areas contain an Ultimatum Encounter",
+   "kind": "implicit",
+   "t17": false,
+   "token": "n u",
+   "mods": [
+    "MapAreaContainsMetamorphs_"
+   ]
+  },
+  {
+   "id": "areas_contain_ritual_altars",
+   "text": "Areas contain Ritual Altars",
+   "kind": "implicit",
+   "t17": false,
+   "token": "tua",
+   "mods": [
+    "MapAreaContainsRituals_"
+   ]
+  },
+  {
+   "id": "atlas_passives_have_increased_effect_on_area",
+   "text": "Atlas Passives have #% increased Effect on Area",
+   "kind": "implicit",
+   "t17": false,
+   "token": "es h",
+   "mods": [
+    "MapCorruptionAtlasEffect"
+   ]
+  },
+  {
    "id": "auras_from_player_skills_which_affect_allies_also_affect_ene",
    "text": "Auras from Player Skills which affect Allies also affect Enemies",
    "kind": "suffix",
    "t17": true,
-   "token": "h a",
+   "token": "lso",
    "mods": [
     "MapUberModAurasAffectMonsters"
    ]
@@ -317,6 +776,167 @@
    ]
   },
   {
+   "id": "delirium_reward_type_abyss_items",
+   "text": "Delirium Reward Type: Abyss Items",
+   "kind": "delirium",
+   "t17": false,
+   "token": "s it",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_armour",
+   "text": "Delirium Reward Type: Armour",
+   "kind": "delirium",
+   "t17": false,
+   "token": "del.*arm",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_blight_items",
+   "text": "Delirium Reward Type: Blight Items",
+   "kind": "delirium",
+   "t17": false,
+   "token": "ht i",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_catalysts",
+   "text": "Delirium Reward Type: Catalysts",
+   "kind": "delirium",
+   "t17": false,
+   "token": "ata",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_currency",
+   "text": "Delirium Reward Type: Currency",
+   "kind": "delirium",
+   "t17": false,
+   "token": "del.*cur",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_divination_cards",
+   "text": "Delirium Reward Type: Divination Cards",
+   "kind": "delirium",
+   "t17": false,
+   "token": "del.*div",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_essences",
+   "text": "Delirium Reward Type: Essences",
+   "kind": "delirium",
+   "t17": false,
+   "token": "ssen",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_fossils",
+   "text": "Delirium Reward Type: Fossils",
+   "kind": "delirium",
+   "t17": false,
+   "token": "fos",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_gems",
+   "text": "Delirium Reward Type: Gems",
+   "kind": "delirium",
+   "t17": false,
+   "token": "gem",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_jewellery",
+   "text": "Delirium Reward Type: Jewellery",
+   "kind": "delirium",
+   "t17": false,
+   "token": "jew",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_labyrinth_items",
+   "text": "Delirium Reward Type: Labyrinth Items",
+   "kind": "delirium",
+   "t17": false,
+   "token": "th i",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_map_items",
+   "text": "Delirium Reward Type: Map Items",
+   "kind": "delirium",
+   "t17": false,
+   "token": "p it",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_threads",
+   "text": "Delirium Reward Type: Threads",
+   "kind": "delirium",
+   "t17": false,
+   "token": "del.*thr",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_unique_items",
+   "text": "Delirium Reward Type: Unique Items",
+   "kind": "delirium",
+   "t17": false,
+   "token": "ue i",
+   "mods": []
+  },
+  {
+   "id": "delirium_reward_type_weapons",
+   "text": "Delirium Reward Type: Weapons",
+   "kind": "delirium",
+   "t17": false,
+   "token": "eap",
+   "mods": []
+  },
+  {
+   "id": "item_quantity_increases_amount_of_rewards_al_hezmin_drops_by",
+   "text": "Item Quantity increases amount of Rewards Al-Hezmin drops by #% of its value",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ds a",
+   "mods": [
+    "MapConquerorContainsBoss3_"
+   ]
+  },
+  {
+   "id": "item_quantity_increases_amount_of_rewards_baran_drops_by_of_",
+   "text": "Item Quantity increases amount of Rewards Baran drops by #% of its value",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ds b",
+   "mods": [
+    "MapConquerorContainsBoss1_"
+   ]
+  },
+  {
+   "id": "item_quantity_increases_amount_of_rewards_drox_drops_by_of_i",
+   "text": "Item Quantity increases amount of Rewards Drox drops by #% of its value",
+   "kind": "implicit",
+   "t17": false,
+   "token": "x d",
+   "mods": [
+    "MapConquerorContainsBoss4",
+    "MapConquerorContainsBossAny"
+   ]
+  },
+  {
+   "id": "item_quantity_increases_amount_of_rewards_veritania_drops_by",
+   "text": "Item Quantity increases amount of Rewards Veritania drops by #% of its value",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ds v",
+   "mods": [
+    "MapConquerorContainsBoss2"
+   ]
+  },
+  {
    "id": "map_boss_is_accompanied_by_a_synthesis_boss",
    "text": "Map Boss is accompanied by a Synthesis Boss",
    "kind": "prefix",
@@ -324,6 +944,98 @@
    "token": "cco",
    "mods": [
     "MapUberModSynthMiniboss"
+   ]
+  },
+  {
+   "id": "map_contains_al_hezmin_s_citadel",
+   "text": "Map contains Al-Hezmin's Citadel",
+   "kind": "implicit",
+   "t17": false,
+   "token": "in'",
+   "mods": [
+    "MapConquerorContainsBoss3_"
+   ]
+  },
+  {
+   "id": "map_contains_baran_s_citadel",
+   "text": "Map contains Baran's Citadel",
+   "kind": "implicit",
+   "t17": false,
+   "token": "an'",
+   "mods": [
+    "MapConquerorContainsBoss1_"
+   ]
+  },
+  {
+   "id": "map_contains_drox_s_citadel",
+   "text": "Map contains Drox's Citadel",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ox'",
+   "mods": [
+    "MapConquerorContainsBoss4",
+    "MapConquerorContainsBossAny"
+   ]
+  },
+  {
+   "id": "map_contains_veritania_s_citadel",
+   "text": "Map contains Veritania's Citadel",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ia'",
+   "mods": [
+    "MapConquerorContainsBoss2"
+   ]
+  },
+  {
+   "id": "map_crafting_options_for_this_map_have_no_cost",
+   "text": "Map Crafting options for this Map have no cost",
+   "kind": "implicit",
+   "t17": false,
+   "token": "raf",
+   "mods": [
+    "MapCorruptionFreeCraft"
+   ]
+  },
+  {
+   "id": "map_is_occupied_by_the_constrictor",
+   "text": "Map is occupied by The Constrictor",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ric",
+   "mods": [
+    "MapElderContainsBoss3"
+   ]
+  },
+  {
+   "id": "map_is_occupied_by_the_enslaver",
+   "text": "Map is occupied by The Enslaver",
+   "kind": "implicit",
+   "t17": false,
+   "token": "ens",
+   "mods": [
+    "MapElderContainsBoss1"
+   ]
+  },
+  {
+   "id": "map_is_occupied_by_the_eradicator",
+   "text": "Map is occupied by The Eradicator",
+   "kind": "implicit",
+   "t17": false,
+   "token": "rad",
+   "mods": [
+    "MapElderContainsBoss2"
+   ]
+  },
+  {
+   "id": "map_is_occupied_by_the_purifier",
+   "text": "Map is occupied by The Purifier",
+   "kind": "implicit",
+   "t17": false,
+   "token": "pur",
+   "mods": [
+    "MapElderContainsBoss4_",
+    "MapElderContainsBossAny___"
    ]
   },
   {
@@ -347,6 +1059,16 @@
    ]
   },
   {
+   "id": "monsters_blind_on_hit",
+   "text": "Monsters Blind on Hit",
+   "kind": "suffix",
+   "t17": false,
+   "token": "lin",
+   "mods": [
+    "MapMonstersBlindOnHitMapWorlds"
+   ]
+  },
+  {
    "id": "monsters_cannot_be_leeched_from",
    "text": "Monsters cannot be Leeched from",
    "kind": "suffix",
@@ -367,6 +1089,16 @@
     "MapMonsterCannotBeStunned3MapWorlds_",
     "MapMonsterCannotBeStunnedMapWorlds_",
     "MapUberModJuggernaut"
+   ]
+  },
+  {
+   "id": "monsters_cannot_be_taunted",
+   "text": "Monsters cannot be Taunted",
+   "kind": "prefix",
+   "t17": false,
+   "token": "tau",
+   "mods": [
+    "MapMonstersCantBeSlowedOrTauntedMapWorlds_"
    ]
   },
   {
@@ -454,9 +1186,10 @@
    "id": "monsters_gain_a_frenzy_charge_on_hit",
    "text": "Monsters gain a Frenzy Charge on Hit",
    "kind": "suffix",
-   "t17": true,
+   "t17": false,
    "token": "a fr",
    "mods": [
+    "MapMonstersFrenzyChargeOnHitMapWorlds",
     "MapUberModFrenzyCharges"
    ]
   },
@@ -464,10 +1197,21 @@
    "id": "monsters_gain_a_power_charge_on_hit",
    "text": "Monsters gain a Power Charge on Hit",
    "kind": "suffix",
-   "t17": true,
+   "t17": false,
    "token": "a po",
    "mods": [
+    "MapMonstersPowerChargeOnHitMapWorlds",
     "MapUberModPowerCharges"
+   ]
+  },
+  {
+   "id": "monsters_gain_an_endurance_charge_on_hit",
+   "text": "Monsters gain an Endurance Charge on Hit",
+   "kind": "suffix",
+   "t17": false,
+   "token": "e charge o",
+   "mods": [
+    "MapMonstersEnduranceChargeOnHitMapWorlds"
    ]
   },
   {
@@ -617,11 +1361,21 @@
    ]
   },
   {
+   "id": "monsters_hinder_on_hit_with_spells",
+   "text": "Monsters Hinder on Hit with Spells",
+   "kind": "suffix",
+   "t17": false,
+   "token": "hin",
+   "mods": [
+    "MapMonstersHinderOnHitMapWorlds"
+   ]
+  },
+  {
    "id": "monsters_ignite_freeze_and_shock_on_hit",
    "text": "Monsters Ignite, Freeze and Shock on Hit",
    "kind": "prefix",
    "t17": true,
-   "token": "s ig",
+   "token": "rs ig",
    "mods": [
     "MapUberModMonsterAilments"
    ]
@@ -641,20 +1395,41 @@
    "text": "Monsters Inflict Withered for # seconds on Hit",
    "kind": "prefix",
    "t17": false,
-   "token": "t w",
+   "token": "her",
    "mods": [
     "MapMonsterChaosDamage2MapWorlds",
     "MapMonsterChaosDamage3MapWorlds"
    ]
   },
   {
+   "id": "monsters_maim_on_hit_with_attacks",
+   "text": "Monsters Maim on Hit with Attacks",
+   "kind": "suffix",
+   "t17": false,
+   "token": "mai",
+   "mods": [
+    "MapMonstersMaimOnHitMapWorlds"
+   ]
+  },
+  {
    "id": "monsters_poison_on_hit",
    "text": "Monsters Poison on Hit",
    "kind": "suffix",
-   "t17": true,
+   "t17": false,
    "token": "rs p",
    "mods": [
+    "MapPoisoningMapWorlds",
     "MapUberModPoison"
+   ]
+  },
+  {
+   "id": "monsters_steal_power_frenzy_and_endurance_charges_on_hit",
+   "text": "Monsters steal Power, Frenzy and Endurance charges on Hit",
+   "kind": "suffix",
+   "t17": false,
+   "token": "rs s",
+   "mods": [
+    "MapMonstersStealChargesOnHitMapWorlds"
    ]
   },
   {
@@ -673,10 +1448,11 @@
   {
    "id": "monsters_action_speed_cannot_be_modified_to_below_base_value",
    "text": "Monsters' Action Speed cannot be modified to below Base Value",
-   "kind": "suffix",
-   "t17": true,
+   "kind": "prefix/suffix",
+   "t17": false,
    "token": "n s",
    "mods": [
+    "MapMonstersCantBeSlowedOrTauntedMapWorlds_",
     "MapUberModJuggernaut"
    ]
   },
@@ -695,10 +1471,11 @@
   {
    "id": "monsters_movement_speed_cannot_be_modified_to_below_base_val",
    "text": "Monsters' Movement Speed cannot be modified to below Base Value",
-   "kind": "suffix",
-   "t17": true,
+   "kind": "prefix/suffix",
+   "t17": false,
    "token": "' m",
    "mods": [
+    "MapMonstersCantBeSlowedOrTauntedMapWorlds_",
     "MapUberModJuggernaut"
    ]
   },
@@ -716,9 +1493,10 @@
    "id": "monsters_skills_chain_additional_times",
    "text": "Monsters' skills Chain # additional times",
    "kind": "prefix",
-   "t17": true,
+   "t17": false,
    "token": "' s",
    "mods": [
+    "MapMonsterChainMapWorlds",
     "MapUberModChain"
    ]
   },
@@ -790,6 +1568,16 @@
    ]
   },
   {
+   "id": "players_cannot_inflict_exposure",
+   "text": "Players cannot inflict Exposure",
+   "kind": "suffix",
+   "t17": false,
+   "token": "xpo",
+   "mods": [
+    "MapPlayerElementalEquilibriumMapWorlds"
+   ]
+  },
+  {
    "id": "players_cannot_regenerate_life_mana_or_energy_shield",
    "text": "Players cannot Regenerate Life, Mana or Energy Shield",
    "kind": "suffix",
@@ -841,7 +1629,7 @@
    "text": "Players have #% less Armour",
    "kind": "suffix",
    "t17": false,
-   "token": "arm",
+   "token": "s arm",
    "mods": [
     "MapPlayersBlockAndArmour2MapWorlds",
     "MapPlayersBlockAndArmour3MapWorlds",
@@ -943,11 +1731,41 @@
    "text": "Players have #% to amount of Suppressed Spell Damage Prevented",
    "kind": "suffix",
    "t17": false,
-   "token": "amo",
+   "token": "o am",
    "mods": [
     "MapPlayersEvasionAndUnluckyDodge1MapWorlds",
     "MapPlayersEvasionAndUnluckyDodge2MapWorlds",
     "MapPlayersEvasionAndUnluckyDodge3MapWorlds"
+   ]
+  },
+  {
+   "id": "players_in_area_are_delirious",
+   "text": "Players in Area are #% Delirious",
+   "kind": "implicit",
+   "t17": false,
+   "token": "rio",
+   "mods": [
+    "AfflictionMapDeliriumStacks"
+   ]
+  },
+  {
+   "id": "players_vaal_skills_do_not_apply_soul_gain_prevention",
+   "text": "Players' Vaal Skills do not apply Soul Gain Prevention",
+   "kind": "implicit",
+   "t17": false,
+   "token": "' v",
+   "mods": [
+    "MapCorruptionSoulGainPrevention"
+   ]
+  },
+  {
+   "id": "quality_applies_to_pack_size_instead_of_item_quantity",
+   "text": "Quality applies to Pack Size instead of Item Quantity",
+   "kind": "implicit",
+   "t17": false,
+   "token": "o p",
+   "mods": [
+    "MapCorruptionQualityToPackSize"
    ]
   },
   {
@@ -1027,6 +1845,16 @@
    ]
   },
   {
+   "id": "threads_dropped_in_area_have_increased_chance_to_be_blight_t",
+   "text": "Threads dropped in Area have #% increased chance to be Blight Threads",
+   "kind": "implicit",
+   "t17": false,
+   "token": "opp",
+   "mods": [
+    "MapBlightLeagueCrafted_"
+   ]
+  },
+  {
    "id": "unique_boss_deals_increased_damage",
    "text": "Unique Boss deals #% increased Damage",
    "kind": "prefix",
@@ -1078,10 +1906,21 @@
    "id": "unique_bosses_are_possessed",
    "text": "Unique Bosses are Possessed",
    "kind": "prefix",
-   "t17": true,
-   "token": "pos",
+   "t17": false,
+   "token": "re p",
    "mods": [
+    "MapBossPossessedMapWorlds",
     "MapUberModPossessedBoss"
+   ]
+  },
+  {
+   "id": "unique_monsters_drop_corrupted_items",
+   "text": "Unique Monsters drop Corrupted Items",
+   "kind": "implicit",
+   "t17": false,
+   "token": "op c",
+   "mods": [
+    "MapCorruptionBossCorruption"
    ]
   },
   {
@@ -1089,7 +1928,7 @@
    "text": "Unique Monsters have a random Shrine Buff",
    "kind": "suffix",
    "t17": true,
-   "token": "m sh",
+   "token": "shr",
    "mods": [
     "MapUberModShrineBuff"
    ]

@@ -492,7 +492,7 @@ class NavHeader(GlassHeader):
     H = 50
     BTN, GAP, EDGE_PAD = 30, 6, 10
     TAB_ICONS = {"price": "price", "economy": "economy", "trends": "trends", "items": "items", "cards": "cards", "regex": "regex", "history": "history",
-                 "settings": "settings"}
+                 "live": "search", "settings": "settings"}
 
     def __init__(self, master, animator, title, subtitle, tabs, on_select, on_hide, on_close, on_shine=None,
                  glide=True):

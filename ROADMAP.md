@@ -34,6 +34,12 @@ start - free, local, no accounts.
 * **Sell speed** (`pace.py`): market pace from listing ages, "gone since your last check" from the trade site's listing
   ids (`historydb.previous`), bait marks (far under the next listing and old / seller away, or a stale cheapest).
 * **Tier pills**: T1 / T2 / T3+ on filter rows and listed items (P / S for prefix / suffix).
+* **Live search** (`livesearch.py`, `ui/tab_live.py`): maps / warrants / jewels / saved, and Live ↗ from a price check;
+  the search is posted once and opened in the browser at its "/live" page (the logged-in browser streams it; the
+  session cookie never enters the overlay).
+* **Map regex data**: map implicits, default-tagged map mods (Nemesis rare / Bloodlines magic monsters ...), the nine
+  3.30 rare-only suffixes, Delirium reward types and the 3.30 rewordings (`RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES` in
+  `tools/build_map_mods.py` until the RePoE export has them); Delirious min / max (`mapregex.at_most`).
 
 ## In 1.9
 * **Themes**: Liquid gold (default), Frost, Ember, Silver - the accent, surfaces tinted toward it, the frosted

@@ -204,6 +204,8 @@ def main(out):
     from shrimp.ui.tab_price import PriceTab
     from shrimp.ui.tab_cards import DivCardTab
     from shrimp.ui.tab_regex import RegexTab
+    from shrimp.ui.tab_live import LiveTab
+    from shrimp import livesearch as LS
     from shrimp.ui.tab_trends import TrendsTab
     cfg = load_config()
     cfg["animations"] = False
@@ -217,7 +219,7 @@ def main(out):
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
                      ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("regex", lambda: RegexTab(app, host)),
-                     ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
+                     ("live", lambda: LiveTab(app, host, LS.Store(os.path.join(out, "live.json")))), ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
     app.wake_manual()                                  # locked: the leave-poll must not hide it
@@ -248,7 +250,7 @@ def main(out):
         quick_bubble(app, out)
     except ImportError:
         pass
-    for key in ("price", "economy", "trends", "items", "cards", "regex", "history", "settings"):
+    for key in ("price", "economy", "trends", "items", "cards", "regex", "live", "history", "settings"):
         app.show_tab(key)
         if key == "regex":
             rt = app.tabs["regex"]

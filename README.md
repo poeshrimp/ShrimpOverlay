@@ -113,7 +113,16 @@ Each kind of item starts with the filters that decide its price:
 * **Map regex** - click map modifiers red (never run it) or green (want it), set minimum quantity / rarity / pack
   size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
   250-character limit, and picks can be saved as presets. Each modifier gets the shortest piece of its text that no
-  other map modifier or map implicit contains, so a short string still hits only the lines you picked.
+  other map modifier or map implicit contains, so a short string still hits only the lines you picked. Map implicits
+  (Originator's Memories for the "T16.5" maps, Delirious, influence, area contents), the 3.30 rare-only suffixes
+  (buried Sentinels, Mirage, Viridian Wildwood, Evocators, Mirror of Delirium) and Delirium reward types are in the
+  list, and a **Delirious** range (min and max) handles the random share a Delirium Orb rolls.
+* **Live search** - build a trade search here and open it live on the trade site in your browser, where new listings
+  that match show up (and chime) as they are listed. Maps: tier, quantity / rarity / pack size, atlas drops, a
+  Delirious range and reward type, Originator / Nightmare maps, blighted, corrupted, and the Map regex tab's picks.
+  Also mercenary warrants (per mercenary), jewels with modifier minimums, and **Live ↗** on any price check to watch
+  that exact search. A maximum price under the usual one catches bulk sellers' cheap listings. Searches you keep are
+  in *Saved*. Opening one costs one search request; the overlay never touches your login, buys or whispers.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
 * **Settings** - hotkeys, chat macros, trade companion, league, trade-search options, updates, animations, diagnostics.
 

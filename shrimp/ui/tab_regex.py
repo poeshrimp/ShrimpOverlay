@@ -31,7 +31,9 @@ class _Row(tk.Frame):
         self.text = _lbl(self, fam["text"], anchor="w", justify="left")
         self.text.pack(side="left", fill="x", expand=True, pady=3)
         tag = "T17" if fam.get("t17") else fam.get("kind", "").upper().replace("/", " · ")
-        self.tag = _lbl(self, tag, T.CYAN if fam.get("t17") else T.DIM, 7, True)
+        # rare-only suffixes show in their own colour in the game too
+        col = T.CYAN if fam.get("t17") else T.GOLD if fam.get("kind") == "rare only" else T.DIM
+        self.tag = _lbl(self, tag, col, 7, True)
         self.tag.pack(side="right", padx=8)
         for w in (self, self.mark, self.text, self.tag):
             w.bind("<Button-1>", lambda e: on_click(self, None))
@@ -90,6 +92,17 @@ class RegexTab(tk.Frame):
             e.pack(side="left", padx=(4, 1), ipady=2)
             app.bind_entry(e)
             _lbl(opts, "%", T.DIM, 8).pack(side="left", padx=(0, 10))
+            v.trace_add("write", lambda *a, k=key, var=v: self._min_changed(k, var))
+            self.min_vars[key] = v
+        opts = tk.Frame(self, bg=T.GLASS)
+        opts.pack(fill="x", padx=12, pady=(2, 2))
+        for key, label in mapregex.DELIRIOUS:                 # a Delirium Orb's share is random: give a range
+            _lbl(opts, label, T.MUTED, 8).pack(side="left")
+            v = tk.StringVar(value=str(self.sel.mins.get(key, "")))
+            e = make_entry(opts, v, width=4, justify="center")
+            e.pack(side="left", padx=(4, 1), ipady=2)
+            app.bind_entry(e)
+            _lbl(opts, "%", T.DIM, 8).pack(side="left", padx=(0, 6))
             v.trace_add("write", lambda *a, k=key, var=v: self._min_changed(k, var))
             self.min_vars[key] = v
         self.all_chip = Chip(opts, "Need every green", self.sel.want_all, self._want_all, T.EMERALD)

@@ -24,7 +24,7 @@ class Data(unittest.TestCase):
         for f in FAMS.values():
             self.assertTrue(hits(f["token"], f["text"]), f["text"])
             for other in texts + list(M.NOISE):
-                if other != f["text"]:
+                if other.lower() != f["text"].lower():          # the same line, other case = same line
                     self.assertFalse(hits(f["token"], other), (f["token"], f["text"], other))
 
     def test_tokens_work_on_real_numbers_too(self):
@@ -90,6 +90,51 @@ class Build(unittest.TestCase):
         self.assertTrue(game(good))
         self.assertFalse(game(bad))
         self.assertFalse(game(low_q))
+
+
+class Patch330(unittest.TestCase):
+    """3.30 map lines the older game-data export lacks (rare-only suffixes, Delirium reward types, rewordings)."""
+
+    def test_rare_only_suffixes_are_offered(self):
+        texts = {f["text"]: f for f in FAMS.values()}
+        for t in ("Area contains a buried Pandemonium Sentinel", "Area contains a buried Apex Sentinel",
+                  "Area contains a buried Stalker Sentinel", "Area contains a Mirage",
+                  "Area contains the Viridian Wildwood", "Area contains an Evocator of Beidat",
+                  "Area contains an Evocator of K'Tash", "Area contains an Evocator of Ghorr",
+                  "Area contains a Mirror of Delirium"):
+            self.assertEqual(texts[t]["kind"], "rare only", t)
+        self.assertIn("Delirium Reward Type: Currency", texts)
+        self.assertIn("Area is Influenced by the Originator's Memories", texts)        # the "T16.5" maps
+
+    def test_old_wordings_are_gone(self):
+        texts = {f["text"] for f in FAMS.values()}
+        self.assertNotIn("Area contains an Empowered Mirage which covers the entire Map", texts)
+        self.assertNotIn("Contains a Vaal Side Area", texts)
+        self.assertIn("Threads dropped in Area have #% increased chance to be Blight Threads", texts)
+
+
+class Delirious(unittest.TestCase):
+    def test_at_most_every_value(self):
+        for n in range(0, 160):
+            r = re.compile("are " + M.at_most(n) + "%")
+            for v in range(0, 260):
+                self.assertEqual(bool(r.search(f"are {v}% Delirious")), v <= n, (n, v, M.at_most(n)))
+
+    def test_range_terms(self):
+        rx, problems = M.build({}, mins={"deli_min": 20, "deli_max": 40})
+        terms = [re.compile(t.strip('"'), re.I) for t in rx.split('" "')]
+        for v, ok in ((19, False), (20, True), (33, True), (40, True), (41, False)):
+            line = f"Players in Area are {v}% Delirious"
+            self.assertEqual(all(t.search(line) for t in terms), ok, v)
+        self.assertEqual(problems, [])
+        self.assertTrue(M.build({}, mins={"deli_min": 40, "deli_max": 20})[1])        # min above max is said
+
+    def test_range_is_kept_in_presets(self):
+        sel = M.Selection(FAMS)
+        sel.set_min("deli_min", "15")
+        sel.set_min("deli_max", "35%")
+        again = M.Selection(FAMS).from_cfg(sel.to_cfg())
+        self.assertEqual(again.mins, {"deli_min": 15, "deli_max": 35})
 
 
 class Saved(unittest.TestCase):

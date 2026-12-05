@@ -20,7 +20,7 @@ ALLOWED = re.compile(r"^[a-z' ]+$")
 # other lines a map's text contains - a token must not hit these either
 NOISE = ("Rarity: Rare", "Rarity: Magic", "Rarity: Normal", "Rarity: Unique", "Item Class: Maps", "Map Tier:",
          "Item Quantity:", "Item Rarity:", "Monster Pack Size:", "Quality:", "More Scarabs:", "More Currency:",
-         "More Maps:", "More Divination Cards:", "Item Level:", "Corrupted", "Unidentified", "Delirium Reward Type",
+         "More Maps:", "More Divination Cards:", "Item Level:", "Corrupted", "Unidentified",
          "Area is influenced by the Originator's Memories", "Area is influenced by the Shaper",
          "Area is influenced by the Elder", "Area is haunted by Maven", "(augmented)",
          "Travel to this Map by using it in a personal Map Device. Maps can only be used once.",
@@ -124,8 +124,34 @@ def at_least(n):
     return "(" + "|".join(parts) + ")"
 
 
+def at_most(n):
+    r"""Regex for a whole number 0..n (0..999), meant right after a fixed anchor: at_most(34) -> '(\d|[12]\d|3[0-4])'."""
+    n = max(0, min(999, int(n)))
+    s = str(n)
+    if len(s) == 1:
+        return f"[0-{n}]" if n else "0"
+    parts = [r"\d"]
+    if len(s) == 2:
+        t, u = int(s[0]), int(s[1])
+        if t > 1:
+            parts.append(rf"[1-{t - 1}]\d" if t > 2 else r"1\d")
+        parts.append(f"{t}[0-{u}]" if u else f"{t}0")
+    else:
+        h, t, u = int(s[0]), int(s[1]), int(s[2])
+        parts.append(r"[1-9]\d")
+        if h > 1:
+            parts.append(rf"[1-{h - 1}]\d\d" if h > 2 else r"1\d\d")
+        if t:
+            parts.append(rf"{h}[0-{t - 1}]\d" if t > 1 else rf"{h}0\d")
+        parts.append(f"{h}{t}[0-{u}]" if u else f"{h}{t}0")
+    return "(" + "|".join(parts) + ")"
+
+
 # property thresholds: label, the fragment that starts the property line, how the value is written
 PROPERTIES = (("quantity", "Item Quantity", "m q"), ("rarity", "Item Rarity", "m r"), ("pack", "Monster Pack Size", "ze:"))
+# "Players in Area are 34% Delirious": a Delirium Orb rolls the share (5-50% per orb in 3.30), so a range is useful
+DELIRIOUS = (("deli_min", "Delirious ≥"), ("deli_max", "≤"))
+MIN_KEYS = tuple(p[0] for p in PROPERTIES) + tuple(d[0] for d in DELIRIOUS)
 
 
 def build(families, avoid=(), want=(), want_all=False, mins=None):
@@ -146,6 +172,13 @@ def build(families, avoid=(), want=(), want_all=False, mins=None):
         v = (mins or {}).get(key)
         if v:
             terms.append(f'"{frag}.*{at_least(v)}%"')
+    lo, hi = (mins or {}).get("deli_min"), (mins or {}).get("deli_max")
+    if lo:
+        terms.append(f'"are {at_least(lo)}% d"')
+    if hi:
+        terms.append(f'"are {at_most(hi)}% d"')
+    if lo and hi and lo > hi:
+        problems.append(f"Delirious {lo}% - {hi}%: the minimum is above the maximum")
     out = " ".join(terms)
     if len(out) > MAX_LEN:
         problems.append(f"{len(out)} characters - the game takes {MAX_LEN}; drop a few modifiers")
@@ -224,7 +257,7 @@ class Selection:
         self.marks = {i: "avoid" for i in d.get("avoid", ()) if i in self.fams}
         self.marks.update({i: "want" for i in d.get("want", ()) if i in self.fams})
         self.want_all = bool(d.get("want_all"))
-        self.mins = {k: int(v) for k, v in (d.get("mins") or {}).items() if k in dict((p[0], 1) for p in PROPERTIES)
+        self.mins = {k: int(v) for k, v in (d.get("mins") or {}).items() if k in MIN_KEYS
                      and str(v).isdigit() and int(v) > 0}
         return self
 

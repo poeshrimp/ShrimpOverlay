@@ -61,7 +61,7 @@ class Plumbing(unittest.TestCase):
         hb.on_select = picked.append
         c = hb._centers()
         self.assertEqual([z for z in c if z.startswith("tab:")][::-1],
-                         ["tab:price", "tab:economy", "tab:trends", "tab:items", "tab:cards", "tab:regex", "tab:history", "tab:settings"])
+                         ["tab:price", "tab:economy", "tab:trends", "tab:items", "tab:cards", "tab:regex", "tab:live", "tab:history", "tab:settings"])
         self.assertLess(c["tab:settings"], c["hide"])                   # window buttons stay right-most
         y = hb.H / 2
         self.assertEqual(hb._zone(c["tab:economy"], y), "tab:economy")

@@ -33,7 +33,10 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   `historydb.py` SQLite search history (`query_key` = hash of the exact query, so only the same search is
   compared; `engine.search` reads the recap then records; 60-day retention); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
-  `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets, `ui/tab_regex.py`); `updater.py` self-update; `whispers.py` trade companion
+  `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
+  supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `livesearch.py` live searches (query builders for maps /
+  warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page;
+  shown by `ui/tab_live.py`); `updater.py` self-update; `whispers.py` trade companion
   (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
@@ -74,6 +77,9 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   checked against RePoE text, not in the game.
 * The Windows release workflow and the silent update hand-over have not run end to end yet (the hand-over command itself was checked
   on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
+* Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself.
+  Delirium reward types as explicit map stats (`explicit.delirium_reward_*`) are taken from the trade stat list, not seen on a map yet.
+  Strongbox-filled and calcified special maps are not in the regex data: their exact item text is still unknown.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
 
 ## Other tools

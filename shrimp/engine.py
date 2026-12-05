@@ -534,6 +534,7 @@ class Engine:
         try:
             res = trade.search_and_fetch(league, body, n_fetch)
             res["query_key"] = historydb.query_key(body)
+            res["body"] = body                            # the exact search, e.g. for "Live" (livesearch.py)
             return res
         except trade.TradeError as exc:
             if exc.status == 400 and chips and any(c["enabled"] for c in chips):
@@ -541,6 +542,7 @@ class Engine:
                 body = trade.build_query(item, rows, [], league, opts, rarity, state["corrupted"])
                 res = trade.search_and_fetch(league, body, n_fetch)
                 res["query_key"] = historydb.query_key(body)
+                res["body"] = body
                 res["chips_dropped"] = True
                 return res
             raise

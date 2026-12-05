@@ -52,6 +52,8 @@ def main():
     app.add_tab("items", ItemsTab(app, host))
     app.add_tab("cards", DivCardTab(app, host))
     app.add_tab("regex", RegexTab(app, host))
+    from shrimp.ui.tab_live import LiveTab
+    app.add_tab("live", LiveTab(app, host))
     app.add_tab("history", HistoryTab(app, host))
     app.add_tab("settings", SettingsTab(app, host))
     app.start()
