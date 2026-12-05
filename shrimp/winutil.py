@@ -55,10 +55,10 @@ def single_instance(name="ShrimpOverlayPOE1", wait: float = 0.0) -> bool:
             _mutex_handle = k.CreateMutexW(None, False, name)
             if ctypes.get_last_error() != 183:                                  # 183 = ERROR_ALREADY_EXISTS
                 return True
-            if time.time() >= end:
-                return False
             k.CloseHandle(_mutex_handle)                                        # our handle would keep it alive
             _mutex_handle = None
+            if time.time() >= end:
+                return False
             time.sleep(0.25)
     except Exception:
         return True
