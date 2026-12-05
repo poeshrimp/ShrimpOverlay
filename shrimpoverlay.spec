@@ -1,6 +1,6 @@
 # PyInstaller spec for Shrimp Overlay.  Builds a FOLDER (dist/ShrimpOverlay) - the installer packs that folder.
 # A folder build starts faster and triggers far fewer antivirus false positives than a single-file exe.
-a = Analysis(["shrimp_overlay.py"], pathex=["."], binaries=[], datas=[("assets/fonts", "assets/fonts"), ("assets/data", "assets/data"), ("assets/shrimp_24.png", "assets"), ("assets/shrimp_48.png", "assets")],
+a = Analysis(["shrimp_overlay.py"], pathex=["."], binaries=[], datas=[("assets/fonts", "assets/fonts"), ("assets/data", "assets/data"), ("assets/shrimp_24.png", "assets"), ("assets/shrimp_48.png", "assets"), ("assets/shrimp.ico", "assets")],
              hiddenimports=["pystray._win32", "keyboard", "PIL.ImageTk"], hookspath=[], runtime_hooks=[],
              excludes=["scipy", "matplotlib", "pandas", "numpy", "tkinter.test"], noarchive=False)
 pyz = PYZ(a.pure)

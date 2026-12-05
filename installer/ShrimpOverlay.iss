@@ -26,6 +26,8 @@ OutputDir=..\dist-installer
 OutputBaseFilename=ShrimpOverlay-Setup-{#AppVersion}
 SetupIconFile=..\assets\shrimp.ico
 UninstallDisplayIcon={app}\{#AppExe}
+; tells Explorer to refresh its icon cache after install / update, so shortcuts show a changed app icon
+ChangesAssociations=yes
 UninstallDisplayName={#AppName}
 Compression=lzma2/max
 SolidCompression=yes

@@ -94,13 +94,18 @@ class App:
     # -- shell ---------------------------------------------------------------------------
 
     def _set_window_icon(self):
-        """The shrimp for the taskbar / Alt+Tab when run from source (the built exe carries assets/shrimp.ico)."""
+        """The shrimp as the window icon (taskbar, Alt+Tab); the exe file itself carries assets/shrimp.ico too."""
         from . import fx, gfx
         imgs = [fx.to_photo(gfx.logo_img(n)) for n in (48, 24)]
         self._icon_photos = [p for p in imgs if p is not None]
         if self._icon_photos:
             try:
                 self.root.iconphoto(True, *self._icon_photos)
+            except tk.TclError:
+                pass
+        if winutil.IS_WIN:                                  # Windows picks the taskbar's sizes from the .ico itself
+            try:
+                self.root.iconbitmap(default=gfx.asset_path("shrimp.ico"))
             except tk.TclError:
                 pass
     def _setup_ttk(self):
