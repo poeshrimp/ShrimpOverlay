@@ -399,7 +399,7 @@ def parse_listing(ent):
     item = ent.get("item") or {}
     status = "online" if lst.get("fee") is not None else (
         ((acc.get("online") or {}).get("status") or "online") if acc.get("online") else "offline")
-    return {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"),
+    return {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"), "lid": ent.get("id"),
             "account": acc.get("name", ""), "whisper": lst.get("whisper", ""), "status": status,
             "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon"),
             "item": item_details(item)}

@@ -30,6 +30,11 @@ start - free, local, no accounts.
 * **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
   among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
 
+## In 1.10
+* **Sell speed** (`pace.py`): market pace from listing ages, "gone since your last check" from the trade site's listing
+  ids (`historydb.previous`), bait marks (far under the next listing and old / seller away, or a stale cheapest).
+* **Tier pills**: T1 / T2 / T3+ on filter rows and listed items (P / S for prefix / suffix).
+
 ## In 1.9
 * **Themes**: Liquid gold (default), Frost, Ember, Silver - the accent, surfaces tinted toward it, the frosted
   backdrop's tint and the light in drawn controls; shared colours a theme would collide with move aside.

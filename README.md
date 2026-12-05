@@ -61,6 +61,10 @@ Each kind of item starts with the filters that decide its price:
   (labelled); a line under the listings always says what was searched. Fewer than 3 matches is flagged as a guess.
 * **Click a seller** to see the item they listed: name, base, item level, sockets, influences and every modifier, with a ✓ on the
   modifiers your ticked filters searched for - so you can see why it costs what it costs.
+* **How fast it sells**: under the listings, the market's pace from the listing ages ("fast market: 7 of the 10
+  cheapest listed in the last day") and, when you check the same thing again, how many of last time's listings are
+  gone and at what prices. A cheap listing far under the next ones that is old or from an away seller is marked
+  **bait?** with the reason. All from your own searches - no extra requests. Modifier tiers show as **T1 / T4** pills.
 * **It learns how you price**: when you keep ticking or unticking the same filter on the same kind of
   item, it starts doing that for you after 2 checks (or 5, or never - Settings > Trade search). A learned tick has a small bulb next to
   it and is counted in the line under the listings. **Minimums too**: if you always search, say, 30% under the roll

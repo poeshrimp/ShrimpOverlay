@@ -4,7 +4,8 @@ the SAME search can say "searched 4x in 14 days, asking fell 20% since Tuesday".
 A search is identified by its exact query (`query_key`: a hash of the trade query body, or the bulk-exchange item id),
 so a price is only ever compared with the same search - never a looser or different one. Only what the user's own
 searches returned is stored (GGG's rules: no background crawling); rows older than KEEP_DAYS are dropped.
-Listings have no stable id in the API, so a listing is recognised by seller + price + listed time.
+A listing is recognised by the trade site's listing id when the result has one (`lid`), else by seller + price +
+listed time; `previous` hands the last run's listings to pace.gone ("gone since your last check").
 """
 from __future__ import annotations
 
@@ -48,6 +49,10 @@ class HistoryDB:
                 CREATE TABLE IF NOT EXISTS market (ts REAL, league TEXT, type TEXT, item TEXT, chaos REAL, listings REAL);
                 CREATE INDEX IF NOT EXISTS market_l ON market (league, ts);
             """)
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(listings)")}
+            if "lid" not in cols:                                  # databases from before 2.0
+                self.db.execute("ALTER TABLE listings ADD COLUMN lid TEXT")
+                self.db.execute("ALTER TABLE listings ADD COLUMN indexed TEXT")
             cut = self.now() - KEEP_DAYS * DAY
             self.db.execute("DELETE FROM listings WHERE search_id IN (SELECT id FROM searches WHERE ts < ?)", (cut,))
             self.db.execute("DELETE FROM searches WHERE ts < ?", (cut,))
@@ -72,9 +77,25 @@ class HistoryDB:
             for l in (res.get("listings") or [])[:40]:
                 c = to_chaos(l)
                 if c is not None:
-                    rows.append((sid, listing_ident(l), float(c)))
-            self.db.executemany("INSERT INTO listings (search_id, ident, chaos) VALUES (?,?,?)", rows)
+                    rows.append((sid, listing_ident(l), float(c), l.get("lid"), l.get("indexed")))
+            self.db.executemany("INSERT INTO listings (search_id, ident, chaos, lid, indexed) VALUES (?,?,?,?,?)", rows)
         return sid
+
+    def previous(self, league, qkey, min_age=600.0, days=WINDOW_DAYS):
+        """The last earlier run of this exact search (at least `min_age` seconds ago, so a quick re-search does not
+        count): (ts, [(lid, chaos, indexed)]) or (None, [])."""
+        if not qkey:
+            return None, []
+        now = self.now()
+        with self.lock:
+            row = self.db.execute("SELECT id, ts FROM searches WHERE league=? AND qkey=? AND ts<=? AND ts>=? "
+                                  "ORDER BY ts DESC LIMIT 1",
+                                  (league or "", qkey, now - min_age, now - days * DAY)).fetchone()
+            if not row:
+                return None, []
+            ls = self.db.execute("SELECT lid, chaos, indexed FROM listings WHERE search_id=? AND lid IS NOT NULL",
+                                 (row[0],)).fetchall()
+        return row[1], [tuple(x) for x in ls]
 
     # -- poe.ninja snapshots (listing counts are only "now" on poe.ninja: keeping them shows them shrink or swell) --
     def record_market(self, league, rows):

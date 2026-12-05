@@ -77,7 +77,19 @@ def price_rare(app, eng):
                          "icon": None} for i, (a, c) in enumerate(((6, "chaos"), (8, "chaos"), (1, "divine"), (12, "chaos")))],
            "total": 118, "url": "http://x", "stage": "all filters", "div_rate": 122.0, "icon": None}
     res["listings"][0]["item"] = trade.item_details({'name': 'Rune Grip', 'typeLine': "Apothecary's Gloves", 'frameType': 2, 'ilvl': 84, 'identified': True, 'influences': {'hunter': True}, 'note': '~price 6 chaos', 'sockets': [{'group': 0, 'sColour': 'B'}, {'group': 0, 'sColour': 'G'}, {'group': 1, 'sColour': 'B'}, {'group': 1, 'sColour': 'R'}], 'properties': [{'name': 'Quality', 'values': [['+20%', 1]]}, {'name': 'Armour', 'values': [['232', 1]]}, {'name': 'Energy Shield', 'values': [['88', 1]]}], 'implicitMods': [{'description': '+18% to Chaos Damage over Time Multiplier', 'domain': 'implicit', 'mods': [{'magnitudes': [{'min': '14', 'max': '18'}]}]}], 'explicitMods': [{'description': '+38 to Dexterity', 'domain': 'explicit', 'mods': [{'name': 'of the Falcon', 'tier': 'S4', 'magnitudes': [{'min': '33', 'max': '37'}]}]}, {'description': '+71 to maximum Life', 'domain': 'explicit', 'mods': [{'name': 'Rotund', 'tier': 'P3', 'magnitudes': [{'min': '70', 'max': '79'}]}]}, {'description': '+44% to Lightning Resistance', 'domain': 'explicit', 'mods': [{'name': 'of Ephij', 'tier': 'S1', 'magnitudes': [{'min': '46', 'max': '48'}]}]}, {'description': '+21% to Chaos Resistance', 'domain': 'explicit', 'mods': [{'name': 'of the Lost', 'tier': 'S4', 'magnitudes': [{'min': '21', 'max': '25'}]}]}, {'description': '+16% to Cold Resistance', 'domain': 'crafted', 'flags': {'crafted': True}, 'mods': [{'name': 'Upgraded', 'tier': 'R3', 'magnitudes': [{'min': '16', 'max': '20'}]}]}]})
-    res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 122.0})
+    import time as _t
+    from shrimp import pace
+    now = _t.time()
+    for l, h in zip(res["listings"], (30 * 24, 5, 2, 20)):          # sample ages: the cheapest one sat for a month
+        l["indexed"] = _t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(now - h * 3600))
+    res["listings"].insert(0, dict(res["listings"][0], amount=2, item=None, account="LongGone#1", status="afk",
+                                   indexed=_t.strftime("%Y-%m-%dT%H:%M:%SZ", _t.gmtime(now - 26 * 86400))))
+    rates = {"chaos": 1, "divine": 122.0}
+    for i, why in pace.bait(res["listings"], lambda l: trade.to_chaos(l, rates)).items():
+        res["listings"][i]["bait"] = why
+    res["pace"] = pace.pace(res["listings"])
+    res["gone"], res["gone_since"] = {"seen": 7, "gone": [6.0, 7.0, 9.0]}, now - 2 * 86400
+    res["valuation"] = trade.valuation(res["listings"], rates)
     for r in st["rows"]:                           # one filter ticked by the user's habits (bulb)
         if r["kind"] == "stat" and r["text"] == "+# to maximum Energy Shield":
             r["enabled"], r["learned"] = True, True

@@ -11,7 +11,7 @@ import os
 import threading
 import time
 
-from . import clipboard, historydb, itemtext, items, learning, trade, winutil
+from . import clipboard, historydb, itemtext, items, learning, pace, trade, winutil
 from .config import TMP, log
 from .filters import build_chips, build_filters, compute_equipment_filters, item_rules, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
@@ -401,6 +401,7 @@ class Engine:
                 res["recap"] = db.recap(state["league"], res.get("query_key"))
             except Exception:
                 log.exception("search history read failed")
+        self._pace(state, res, db)
         self.ui.post(self.ui.price_show_results, state, res)
         self._remember(state, res)
         if db:
@@ -409,6 +410,28 @@ class Engine:
                           lambda l: trade.to_chaos(l, self.ninja.rates))
             except Exception:
                 log.exception("search history write failed")
+
+    def _pace(self, state, res, db):
+        """Market pace, bait marks and 'gone since your last check' (pace.py) - from this result and the last run of
+        the same search; nothing extra is requested."""
+        listings = res.get("listings") or []
+        if not listings or res.get("stage") == "bulk exchange":
+            return
+        to_c = lambda l: trade.to_chaos(l, self.ninja.rates)      # noqa: E731
+        try:
+            res["pace"] = pace.pace(listings)
+            for i, why in pace.bait(listings, to_c).items():
+                listings[i]["bait"] = why
+            if db:
+                prev_ts, prev = db.previous(state["league"], res.get("query_key"))
+                prices = [c for c in map(to_c, listings) if c is not None]
+                every = res.get("total", 0) <= len(listings)       # the whole market was returned
+                cmax = float("inf") if every else (max(prices) if prices else None)
+                g = pace.gone(prev, [l.get("lid") for l in listings], cmax)
+                if g:
+                    res["gone"], res["gone_since"] = g, prev_ts
+        except Exception:
+            log.exception("market pace failed")
 
     def record_market(self):
         """Keep an hourly copy of poe.ninja's listing counts (Market Radar sees supply shrink or swell from it)."""

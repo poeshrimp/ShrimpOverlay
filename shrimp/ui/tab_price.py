@@ -88,9 +88,33 @@ def roll_label(row):
     return f"{pct}%"
 
 
+def tier_code(code):
+    """The trade site's 'P3' / 'S1' (prefix / suffix tier) -> (3, 'P'); anything else -> (None, code)."""
+    code = (code or "").strip()
+    if len(code) >= 2 and code[0] in "PS" and code[1:].isdigit():
+        return int(code[1:]), code[0]
+    return None, code
+
+
+def tier_colors(n, bg):
+    """(fg, bg) of a tier pill: T1 bright accent, T2 accent, T3+ quiet (in PoE tier 1 is the best)."""
+    if n == 1:
+        return T.GOLD_HI, T.blend(T.GOLD, bg, 0.72)
+    if n == 2:
+        return T.GOLD, T.blend(T.GOLD, bg, 0.84)
+    return T.MUTED, T.blend(T.MUTED, bg, 0.88)
+
+
+def tier_pill(parent, n, bg, text=None):
+    fg, pill = tier_colors(n, bg)
+    return tk.Label(parent, text=text or f"T{n}", fg=fg, bg=pill, font=(T.FONT, 7, "bold"), padx=4, bd=0)
+
+
 def tier_label(row):
-    """'T4 "Hale" 70-79': the tier and the range that tier rolls in (from the item text)."""
+    """'"Hale" 70-79': the tier's name and the range that tier rolls in (the tier number itself is the pill)."""
     text = row.get("tier_text") or ""
+    if row.get("tier") and text.startswith(f"T{row['tier']}"):
+        text = text[len(f"T{row['tier']}"):].strip()
     rng = row.get("range")
     if rng:
         def f(x):
@@ -112,6 +136,18 @@ def age_text(iso):
     if s < 86400:
         return f"{int(s // 3600)}h"
     return f"{int(s // 86400)}d"
+
+
+PACE_COLOR = {"fast": T.EMERALD, "steady": T.MUTED, "slow": T.AMBER}
+
+
+def pace_text(res, money=lambda c: f"{c:g}c"):
+    """(pace, colour, gone) for the lines under LISTINGS: the market's pace from listing ages, and what went since
+    your last run of this same search. Both say what they are measured from - neither is a sale."""
+    from .. import pace
+    p = res.get("pace")
+    g = pace.gone_text(res.get("gone"), res.get("gone_since"), fmt=money)
+    return (p["text"] if p else ""), PACE_COLOR.get((p or {}).get("label"), T.MUTED), g[:1].upper() + g[1:]
 
 
 LISTINGS_SHOWN = 6                        # listing rows shown before "Show N more"
@@ -188,12 +224,18 @@ class PriceTab(tk.Frame):
                                color=T.CYAN)
         self.open_btn.pack(side="right")
         self.results = tk.Frame(mp, bg=T.GLASS)
+        # how fast this market moves (listing ages) and what went since your last run of the same search (pace.py)
+        self.pace_line = _lbl(mp, "", T.MUTED, 8, False, anchor="w", justify="left", wraplength=self._wrap + 20)
+        self.gone_line = _lbl(mp, "", T.MUTED, 8, False, anchor="w", justify="left", wraplength=self._wrap + 20)
         self.note = _lbl(mp, "", T.DIM, 8, False, anchor="w", justify="left", wraplength=self._wrap + 20)
         gwrap = card(mp)
         self.graph = TrendGraph(gwrap, app.anim, width=(side.W - 24) if side is not None else 560,
                                 height=118 if (side is not None or app.cfg.get("listings_first", True)) else 150)
         self.graph.pack(fill="x", padx=2, pady=2)
-        market = [(lh, dict(fill="x", pady=(4, 2), **mpad)), (self.results, dict(fill="x", **mpad)),
+        market = [(lh, dict(fill="x", pady=(4, 2), **mpad)),
+                  (self.pace_line, dict(fill="x", padx=mpad["padx"] + 2)),
+                  (self.gone_line, dict(fill="x", padx=mpad["padx"] + 2, pady=(0, 2))),
+                  (self.results, dict(fill="x", **mpad)),
                   (self.note, dict(fill="x", padx=mpad["padx"] + 2, pady=(2, 6))),
                   (gwrap, dict(fill="x", pady=(4, 8), **mpad))]
 
@@ -320,6 +362,9 @@ class PriceTab(tk.Frame):
         self.price_alt.set([])
         self.price_sub.configure(text="")
         self.memory.configure(text="")
+        if self.__dict__.get("pace_line") is not None:          # _show_idle runs before the market side is built
+            self.pace_line.configure(text="")
+            self.gone_line.configure(text="")
         self.ninja_line.set([])
         self._clear(self.props)
         self._clear(self.flags)
@@ -340,6 +385,9 @@ class PriceTab(tk.Frame):
         self.price_alt.set([])
         self.price_sub.configure(text="")
         self.memory.configure(text="")
+        if self.__dict__.get("pace_line") is not None:          # _show_idle runs before the market side is built
+            self.pace_line.configure(text="")
+            self.gone_line.configure(text="")
         self.ninja_line.set([])
         self._pv_ref = None
         self.preview.configure(image="", text="", width=1, height=1)
@@ -361,6 +409,9 @@ class PriceTab(tk.Frame):
         self.price_alt.set([])
         self.price_sub.configure(text="")
         self.memory.configure(text="")
+        if self.__dict__.get("pace_line") is not None:          # _show_idle runs before the market side is built
+            self.pace_line.configure(text="")
+            self.gone_line.configure(text="")
         self.ninja_line.set([])
         self._update_preview(state)
         self._show_filter_chip(state)
@@ -649,6 +700,9 @@ class PriceTab(tk.Frame):
                     self._listing_row(l, wanted)
             more.bind("<Button-1>", show_rest)
         self.note.configure(text=self._scope_text(state, res))
+        text, col, gone = pace_text(res, lambda c: self._money_text(c, div))
+        self.pace_line.configure(text=text, fg=col)
+        self.gone_line.configure(text=gone)
 
     def _scope_text(self, state, res):
         """What was actually searched - so a price can never be mistaken for another search's price."""
@@ -718,10 +772,17 @@ class PriceTab(tk.Frame):
         info = l.get("item")
         seller = _lbl(f, l.get("account", "")[:24] + ("  ▾" if info else ""), T.MUTED, 8, False, T.GLASS2)
         seller.pack(side="left", padx=(6, 0))
+        if l.get("bait"):
+            tag = tk.Label(f, text="bait?", fg=T.CORAL, bg=T.blend(T.CORAL, T.GLASS2, 0.85), font=(T.FONT, 7, "bold"),
+                           padx=4)
+            tag.pack(side="left", padx=(6, 0))
         btn = tk.Label(f, text="⧉ whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
         btn.pack(side="right", padx=10)
         btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
         _lbl(f, age_text(l.get("indexed", "")), T.DIM, 8, False, T.GLASS2).pack(side="right", padx=4)
+        if l.get("bait"):
+            _lbl(outer, l["bait"], T.CORAL, 7, False, anchor="w", justify="left",
+                 wraplength=self._wrap - 10).pack(fill="x", padx=(16, 4))
         if not info:
             return outer
         detail = {"frame": None}
@@ -797,8 +858,15 @@ class PriceTab(tk.Frame):
             row.pack(fill="x", padx=10)
             hit = norm_stat(mod["text"]) in wanted
             _lbl(row, "✓" if hit else "", T.GOLD, 8, True, width=2).pack(side="left")
-            _lbl(row, mod.get("tier") or "", T.GOLD if (mod.get("tier") or "")[1:] in ("1", "2") else T.DIM, 7,
-                 False, width=4, anchor="w").pack(side="left")
+            n, side = tier_code(mod.get("tier"))
+            cell = tk.Frame(row, bg=T.GLASS, width=38, height=16)     # fixed column: the mod texts line up
+            cell.pack_propagate(False)
+            cell.pack(side="left")
+            if n:
+                _lbl(cell, side, T.DIM, 7).pack(side="left")
+                tier_pill(cell, n, T.GLASS).pack(side="left", padx=(2, 0))
+            elif side:
+                _lbl(cell, side, T.DIM, 7).pack(side="left")
             if mod.get("ranges"):
                 _lbl(row, f"({mod['ranges']})", T.DIM, 8).pack(side="right")
             _lbl(row, mod["text"], T.MOD_COLORS.get(mod["kind"], T.TEXT), 8, False, anchor="w", justify="left",
@@ -970,6 +1038,8 @@ class PriceTab(tk.Frame):
         if row.get("roll_pct") is not None and (row["roll_pct"] or row.get("roll_src") == "tier"):
             rc = T.EMERALD if row["roll_pct"] >= 80 else (T.GOLD if row["roll_pct"] >= 50 else T.MUTED)
             _lbl(line, roll_label(row), rc, 8, True).pack(side="left", padx=4)
+        if row.get("tier"):
+            tier_pill(line, row["tier"], line.cget("bg")).pack(side="left", padx=(4, 0))
         tier = tier_label(row)
         if tier:
             tc = T.GOLD_LO if (row.get("tier") or 99) <= 2 else T.DIM
