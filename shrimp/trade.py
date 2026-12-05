@@ -141,15 +141,32 @@ def _json_or_error(r, what):
 
 
 # -- catalogues -----------------------------------------------------------------------
+CATALOGUE_AGE = 3 * 86400      # the trade site's item / stat / filter lists change with patches and leagues
+
+
+def _read_json(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+
 def _cached(path, loader, force=False, max_age=None):
-    if not force and os.path.exists(path):
-        if max_age is None or time.time() - os.path.getmtime(path) < max_age:
-            try:
-                with open(path, encoding="utf-8") as f:
-                    return json.load(f)
-            except Exception:
-                pass
-    data = loader()
+    """The cached copy while it is fresh; else load again - and if that fails, the stale copy beats nothing."""
+    have = os.path.exists(path)
+    if not force and have and (max_age is None or time.time() - os.path.getmtime(path) < max_age):
+        data = _read_json(path)
+        if data is not None:
+            return data
+    try:
+        data = loader()
+    except Exception as exc:
+        stale = _read_json(path) if have else None
+        if stale is None:
+            raise
+        log.info("refreshing %s failed (%s) - using the older copy", os.path.basename(path), exc)
+        return stale
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f)
     return data
@@ -165,7 +182,7 @@ def load_stat_db(force=False):
                 if e.get("id") and e.get("text"):
                     out.append({"id": e["id"], "text": e["text"], "group": label})
         return out
-    return _cached(STATS_PATH, fetch, force, max_age=14 * 86400)
+    return _cached(STATS_PATH, fetch, force, max_age=CATALOGUE_AGE)
 
 
 def pseudo_lookup(stat_db):
@@ -183,7 +200,7 @@ def load_filter_ids(force=False) -> set:
             for f in grp.get("filters", []):
                 ids.append(f.get("id"))
         return [i for i in ids if i]
-    return set(_cached(FILTERS_PATH, fetch, force, max_age=14 * 86400))
+    return set(_cached(FILTERS_PATH, fetch, force, max_age=CATALOGUE_AGE))
 
 
 def load_static(force=False) -> dict:
@@ -196,7 +213,7 @@ def load_static(force=False) -> dict:
                 if e.get("id") and e.get("text"):
                     out[e["text"].lower()] = {"id": e["id"], "image": e.get("image")}
         return out
-    data = _cached(STATIC_PATH, fetch, force, max_age=14 * 86400)
+    data = _cached(STATIC_PATH, fetch, force, max_age=CATALOGUE_AGE)
     if data and not isinstance(next(iter(data.values())), dict):       # cache from an older version
         data = _cached(STATIC_PATH, fetch, True)
     return data
@@ -222,6 +239,15 @@ def list_leagues() -> list[str]:
 
 
 # -- query building --------------------------------------------------------------------
+def stat_filter(sid, val):
+    """One stat filter. Option stats come as 'id|option' (an anoint 'Allocates Whispers of Doom', a cluster jewel's
+    'Added Small Passive Skills grant: ...'): the trade site wants {"id": id, "value": {"option": option}}."""
+    if "|" in sid:
+        sid, opt = sid.split("|", 1)
+        return {"id": sid, "value": {"option": int(opt) if opt.isdigit() else opt}, "disabled": False}
+    return {"id": sid, "value": val, "disabled": False}
+
+
 def build_query(item, rows, chips, league, opts, rarity=None, corrupted=None):
     """rows: active filter rows (dicts with min/max already chosen by the UI).
 
@@ -269,13 +295,16 @@ def build_query(item, rows, chips, league, opts, rarity=None, corrupted=None):
         elif r.get("any_of"):
             # one modifier, several acceptable forms (explicit / fractured / crafted): at least one must be there
             groups.append({"type": "count", "value": {"min": 1},
-                           "filters": [{"id": i, "value": dict(val), "disabled": False} for i in r["any_of"]]})
+                           "filters": [stat_filter(i, dict(val)) for i in r["any_of"]]})
         else:
-            stat_filters.append({"id": r["id"], "value": val, "disabled": False})
+            stat_filters.append(stat_filter(r["id"], val))
+    for c in chips:
+        if c.get("enabled") and c.get("stat"):                # "Has Crusader Influence" and friends
+            stat_filters.append({"id": c["fid"], "value": {}, "disabled": False})
     if stat_filters or groups:
         query["stats"] = ([{"type": "and", "filters": stat_filters}] if stat_filters else []) + groups
     for c in chips:
-        if c.get("enabled"):
+        if c.get("enabled") and not c.get("stat"):
             query["filters"].setdefault(c["group"], {"filters": {}})["filters"][c["fid"]] = c["value"]
     trade_f = query["filters"].setdefault("trade_filters", {"filters": {}})["filters"]
     if opts.get("collapse"):
@@ -461,7 +490,7 @@ def item_details(item):
             "affixes": affixes if seen_affix else None, "note": item.get("note") or ""}
 
 
-# -- bulk exchange (currency, cards, scarabs, fragments ...) ----------------------------
+# -- bulk exchange (currency, cards, Threads, fragments ...) ----------------------------
 def exchange_prices(league, want_id, have=("chaos", "divine")):
     """Cheapest bulk offers for `want_id`. -> dict like search_and_fetch."""
     body = {"query": {"status": {"option": "online"}, "have": list(have), "want": [want_id]},

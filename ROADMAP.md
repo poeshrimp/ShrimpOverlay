@@ -22,7 +22,7 @@ start - free, local, no accounts.
 
 ## Next (small, high value)
 1. ~~**Tiers and roll ranges**~~: in (from the item text itself: the game copies tiers and ranges since 3.29), see Phase 2.
-2. **Empty affix filter** ("# Empty Prefix / Suffix Modifiers", like Awakened) and cluster-jewel passive-count rules.
+2. **Empty affix filter** ("# Empty Prefix / Suffix Modifiers"; the trade site has the pseudo stats). Cluster jewels: done in 1.5.
 3. **Quick price**: a tiny result bubble (no window) for fast checks while mapping; the full window stays for deeper work.
 4. **Remember how you price** - filters: done (`learning.py`, bulb). Still open: the roll position you prefer per item class.
 5. **UI scale and theme** (the palette is already centralised in `shrimp/ui/theme.py`).
@@ -34,6 +34,18 @@ start - free, local, no accounts.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
 * **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
   among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
+
+## In 1.5 (every kind of item)
+* **Tiers and roll ranges** drive the default ticks (see Phase 2). **Unidentified uniques** picker.
+* **Every item type checked** against the live trade data (`tests/samples_types.py`, `tests/test_item_types.py`): maps
+  by tier (the renamed "Map (Tier N)", blighted / not, plain maps on the exchange), transfigured gems as their own item
+  (the cached item list had lost the discriminators), Foulborn uniques by name, influence as "Has X Influence" stats,
+  Searing Exarch / Eater of Worlds / twice corrupted chips with the current ids, anoints and cluster enchants sent as
+  options, hybrid modifiers added into one row, logbook / contract area level, Threads on poe.ninja.
+* **Per-type defaults** (`filters.item_rules`): uniques line by line (fixed lines unticked), weapons by DPS, white bases
+  by base + item level, cluster jewels (enchant, passive count, sockets, notables), timeless seed exact, Watcher's Eye.
+* Trade catalogues refresh every 3 days (a stale copy is used when the trade site is down).
+* Still open: the Logbook faction, tincture modifiers, heist contract job level.
 
 ## GGG's rules (checked December 2026, pathofexile.com/developer/docs#policy) - every feature must keep these
 * A macro is invoked manually, has one fixed function and performs **one action that touches the game** per key press /

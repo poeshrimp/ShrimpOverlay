@@ -497,8 +497,12 @@ class NinjaStore:
                 names.append(item[k])
         if not names:
             return None
+        if cat == "maps" and ctx.get("map_tier") and item.get("type") == "Map":
+            names.insert(0, f"Map (Tier {ctx['map_tier']})")      # how poe.ninja lists the renamed maps
         t = self.type_for_category(cat, bool(item.get("unique")))
         types = [t] if t else []
+        if (ctx.get("item_class") or "").lower() in ("map fragments", "misc map items"):
+            types = ["Fragment", "Thread", "Invitation"]          # not maps: fragments, Threads, invitations
         if cat in ("currency", "cards") or not types:
             types += [x for x in STASH_CURRENCY + EXCHANGE_TYPES if x not in types]
         for typ in (types if cat == "currency" else types[:3]):

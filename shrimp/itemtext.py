@@ -1,7 +1,7 @@
 """Parser for the text the game copies with Ctrl+C (and Ctrl+Alt+C "advanced" text).
 
 Handles every item the game can copy: weapons, armour, jewellery, jewels (cluster / abyss / timeless),
-flasks, tinctures, gems (incl. alternate quality), currency, fragments, scarabs, divination cards, maps,
+flasks, tinctures, gems (incl. alternate quality), currency, fragments, Threads, divination cards, maps,
 contracts / logbooks, essences, fossils, oils, beasts, and anything unknown (name + base only).
 
 parse(text) -> dict with
@@ -27,7 +27,7 @@ FLAG_LINES = {
     "synthesised": r"synthesised item", "fractured": r"fractured item", "shaper": r"shaper item",
     "elder": r"elder item", "crusader": r"crusader item", "redeemer": r"redeemer item",
     "hunter": r"hunter item", "warlord": r"warlord item", "exarch": r"searing exarch item",
-    "eater": r"eater of worlds item", "veiled": r"veiled (prefix|suffix)",
+    "eater": r"eater of worlds item", "veiled": r"veiled (prefix|suffix)", "twice": r"twice corrupted",
 }
 _NON_MOD = re.compile(
     r"^(right click|shift click|ctrl click|place into|can be used|travel to|this item|note:|~(b/o|price)|"
@@ -39,7 +39,8 @@ _PROP_KEYS = {
     "level", "cost", "reservation", "cast time", "attack time", "radius", "limited to", "charges", "map tier",
     "item quantity", "item rarity", "monster pack size", "more maps", "more currency", "more scarabs",
     "more divination cards", "stack size", "item level", "experience", "str", "dex", "int", "class",
-    "lasts", "reservation override", "cooldown time", "critical strike chance",
+    "lasts", "reservation override", "cooldown time", "critical strike chance", "chance to block", "area level",
+    "client", "heist target", "memory strands",
 }
 
 
@@ -87,7 +88,7 @@ def parse(text: str) -> dict:
     out = {"ok": False, "error": "", "item_class": "", "rarity": "", "name": None, "base": None,
            "unidentified": False, "advanced": False, "props": {}, "prop_lines": [], "requirements": {},
            "sockets": "", "links": 0, "socket_count": 0, "item_level": None, "quality": None,
-           "gem_level": None, "map_tier": None, "stack": None, "stack_max": None, "flags": set(),
+           "gem_level": None, "map_tier": None, "area_level": None, "stack": None, "stack_max": None, "flags": set(),
            "mods": [], "other_lines": [], "is_weapon": False, "is_armour": False, "raw": text or ""}
     if not text or not text.strip():
         out["error"] = "empty clipboard"
@@ -179,6 +180,8 @@ def parse(text: str) -> dict:
                     continue
                 if klow == "map tier":
                     out["map_tier"] = _int(val)
+                if klow == "area level":
+                    out["area_level"] = _int(val)
                 if klow == "level" and out["gem_level"] is None:
                     out["gem_level"] = _int(val)
                 if klow == "quality":
@@ -213,8 +216,29 @@ def parse(text: str) -> dict:
     out["is_armour"] = (not out["is_weapon"]) and any(k in p for k in ("armour", "evasion rating", "energy shield", "ward"))
     if out["quality"] is None and "quality" in p:
         out["quality"] = _int(p["quality"])
+    if "twice" in out["flags"]:
+        out["flags"].add("corrupted")
     out["unidentified"] = "unidentified" in out["flags"]
+    _name_flags(out)
     return out
+
+
+MAP_TIER_NAME = re.compile(r"\s*\(Tier (\d+)\)$")
+
+
+def _name_flags(out):
+    """What the name line itself says: 'Map (Tier 16)' (the tier), 'Blighted Map', 'Foulborn Headhunter'."""
+    base, rar = out.get("base") or "", (out.get("rarity") or "").lower()
+    m = MAP_TIER_NAME.search(base)
+    if m and out["map_tier"] is None:
+        out["map_tier"] = int(m.group(1))
+    if (out.get("item_class") or "").lower() == "maps":
+        if base.startswith("Blight-ravaged "):
+            out["flags"].add("uberblighted")
+        elif base.startswith("Blighted "):
+            out["flags"].add("blighted")
+    if rar == "unique" and (out.get("name") or "").startswith("Foulborn "):
+        out["flags"].add("foulborn")
 
 
 def _int(s):
@@ -227,7 +251,8 @@ def to_ctx(p: dict) -> dict:
     return {"flags": set(p["flags"]), "item_level": p["item_level"], "quality": p["quality"],
             "gem_level": p["gem_level"], "map_tier": p["map_tier"], "stack": p["stack"],
             "stack_max": p["stack_max"], "is_weapon": p["is_weapon"], "is_armour": p["is_armour"],
-            "links": p["links"], "sockets": p["socket_count"], "item_class": p["item_class"]}
+            "links": p["links"], "sockets": p["socket_count"], "item_class": p["item_class"],
+            "rarity": (p.get("rarity") or "").lower(), "area_level": p.get("area_level")}
 
 
 def display_props(p: dict, limit: int = 8):

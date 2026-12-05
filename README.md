@@ -26,14 +26,24 @@ All keys can be changed in Settings. The game has to share the clipboard with Wi
 clients that do not forward the clipboard cannot be read.
 
 ## What it prices
-Everything the game can copy: rare, magic, normal and unique gear, jewellery, jewels (cluster, abyss), flasks, gems (level, quality,
-alternate quality), currency, fragments, Threads, divination cards, maps, essences, fossils, oils - with links, corruption,
-influences, fractured / synthesised, implicit / crafted / enchant modifiers, item level, quality and stack size.
+Everything the game can copy: rare, magic, normal and unique gear, jewellery, jewels (cluster, abyss, timeless, Watcher's Eye),
+flasks, tinctures, gems (level, quality, transfigured, Vaal, corrupted), currency, fragments, Threads, divination cards, maps
+(tier, blighted), essences, fossils, oils, heist contracts / blueprints and logbooks (area level) - with links, corruption
+(twice corrupted too), influences, Searing Exarch / Eater of Worlds, fractured / synthesised, Foulborn, anoints, implicit /
+crafted / enchant modifiers, item level, quality and stack size.
+
+Each kind of item starts with the filters that decide its price:
+* **Rares / magic**: top-tier modifiers and combined totals; on a weapon its DPS (the local damage, speed and crit lines
+  are already inside it). **White bases**: the exact base with its item level and links, no modifiers.
+* **Uniques**: the lines that roll, each on its own (lines that are the same on every copy are listed but not ticked).
+* **Cluster jewels**: the enchant, passive count (fewer is better), jewel sockets and the notables.
+* **Timeless jewels**: the exact seed and its conqueror. **Watcher's Eye**: its aura modifiers.
+* **Maps**: tier, not blighted (plain white / magic maps go to the bulk exchange). **Logbooks / contracts**: area level.
+* **Gems**: level, quality, uncorrupted unless the gem is; transfigured gems are their own item.
 
 ## How a price is decided
 * **Uniques** are searched by name with every modifier you leave ticked (a roll is a minimum, 10% below the item's).
-* **Everything else** is searched by *item category* with the "non-unique" rarity (like Awakened PoE Trade and Scalpel) plus every
-  ticked modifier. **Exact base** pins the base type. Magic items start with all their modifiers ticked.
+* **Everything else** is searched by *item category* with the "non-unique" rarity plus every ticked modifier. **Exact base** pins the base type. Magic items start with all their modifiers ticked.
 * **Combined stats**: resistances, attributes, life and mana (Strength / Intelligence included), energy shield, speed, crit, damage
   types, regeneration and leech are added up into the trade site's totals, so any item with the same total matches. The single
   modifiers stay listed ("in total") with their tier.
@@ -48,7 +58,7 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
   (labelled); a line under the listings always says what was searched. Fewer than 3 matches is flagged as a guess.
 * **Click a seller** to see the item they listed: name, base, item level, sockets, influences and every modifier, with a ✓ on the
   modifiers your ticked filters searched for - so you can see why it costs what it costs.
-* **It learns how you price** (like Scalpel's adaptive defaults): when you keep ticking or unticking the same filter on the same kind of
+* **It learns how you price**: when you keep ticking or unticking the same filter on the same kind of
   item, it starts doing that for you after 2 checks (or 5, or never - Settings > Trade search). A learned tick has a small bulb next to
   it and is counted in the line under the listings. Old habits fade over a few weeks; "Forget my habits" clears them. Stored only on
   your PC.

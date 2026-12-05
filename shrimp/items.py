@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 
 import requests
 
@@ -36,30 +37,51 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", (s or "").lower().replace("\u2019", "'")).strip()
 
 
+def parse_items(payload: dict) -> list[dict]:
+    """The trade site's /data/items answer -> our entries. `disc` (discriminator) tells apart transfigured gems
+    ("Kinetic Blast of Clustering" = Kinetic Blast + alt_x), the generic "Map", blighted maps and legacy uniques."""
+    db = []
+    for cat in payload.get("result", []):
+        label = (cat.get("label") or "").lower()
+        for e in cat.get("entries", []):
+            text = e.get("text") or e.get("type") or e.get("name")
+            if not text:
+                continue
+            db.append({"text": text, "name": e.get("name", ""), "type": e.get("type", ""),
+                       "unique": bool((e.get("flags") or {}).get("unique")),
+                       "category": label, "disc": e.get("disc")})
+    return db
+
+
+def usable_cache(db) -> bool:
+    """A cached list from before discriminators were stored would search transfigured gems as the plain gem."""
+    return bool(db) and isinstance(db, list) and all("disc" in e for e in db[:50])
+
+
 def load_item_db(force: bool = False) -> list[dict]:
+    from .trade import CATALOGUE_AGE
     db = None
+    fresh = os.path.exists(DB_PATH) and time.time() - os.path.getmtime(DB_PATH) < CATALOGUE_AGE
     if not force and os.path.exists(DB_PATH):
         try:
             with open(DB_PATH, encoding="utf-8") as f:
                 db = json.load(f)
         except Exception:
             db = None
-    if db is None:
+    if db is not None and fresh and usable_cache(db):
+        return db
+    try:
         r = HTTP.get(ITEMS_URL, timeout=15)
         r.raise_for_status()
-        db = []
-        for cat in r.json().get("result", []):
-            label = (cat.get("label") or "").lower()
-            for e in cat.get("entries", []):
-                text = e.get("text") or e.get("type") or e.get("name")
-                if not text:
-                    continue
-                db.append({"text": text, "name": e.get("name", ""), "type": e.get("type", ""),
-                           "unique": bool((e.get("flags") or {}).get("unique")),
-                           "category": label, "disc": e.get("disc")})
-        with open(DB_PATH, "w", encoding="utf-8") as f:
-            json.dump(db, f)
-    return db
+        new = parse_items(r.json())
+    except Exception as exc:
+        if db:
+            log.info("item list refresh failed (%s) - using the older copy", exc)
+            return db
+        raise
+    with open(DB_PATH, "w", encoding="utf-8") as f:
+        json.dump(new, f)
+    return new
 
 
 # "Item Class:" line of the clipboard text -> the trade site's category id. Non-unique items are searched by this
@@ -128,6 +150,12 @@ class ItemIndex:
         rar = (p.get("rarity") or "").lower()
         base, name = p.get("base") or "", p.get("name") or ""
         cat_hint = category_for_class(p.get("item_class", ""))
+        is_map = (p.get("item_class") or "").lower() == "maps"
+        if rar == "unique" and name.startswith("Foulborn "):
+            name = name[len("Foulborn "):]                    # a Foulborn unique is listed under its own name
+        if is_map:
+            base = re.sub(r"\s*\(Tier \d+\)$", "", base)          # 'Map (Tier 16)' -> 'Map'
+            base = re.sub(r"^(Blighted|Blight-ravaged) ", "", base)  # searched as a Map with the blighted filter
 
         if rar == "unique" and name:
             cands = [e for e in self.by_name.get(norm(name), []) if e.get("unique")]
@@ -157,6 +185,11 @@ class ItemIndex:
                         ents = [e for e in ents if e.get("category") == cat_hint] or ents
                     if ents:
                         return dict(ents[0]), "magic"
+        # a map by its old area name ('Strand Map') or any other plain map: the trade site's generic "Map"
+        if is_map and base.endswith("Map"):
+            gen = [e for e in self.by_type.get("map", []) if e.get("disc") == "map" or not e.get("unique")]
+            if gen:
+                return dict(gen[0]), "map"
         # unique we do not know by name: price it as its base
         if rar == "unique":
             for e in self.by_type.get(norm(base), []):

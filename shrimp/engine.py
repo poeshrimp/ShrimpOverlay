@@ -13,10 +13,10 @@ import time
 
 from . import clipboard, historydb, itemtext, items, learning, trade, winutil
 from .config import TMP, log
-from .filters import build_chips, build_filters, compute_equipment_filters, or_ids
+from .filters import build_chips, build_filters, compute_equipment_filters, item_rules, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
 from .ninja import NinjaStore
-from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, resolve_duplicates
+from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, merge_hybrids, resolve_duplicates
 
 HISTORY_PATH = os.path.join(TMP, "history.json")
 SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
@@ -247,13 +247,14 @@ class Engine:
                 matched.append(m)
             elif _looks_like_mod(mod["text"]):
                 unmatched.append(mod["text"])
-        matched = resolve_duplicates(matched)
+        matched = merge_hybrids(resolve_duplicates(matched))
 
         equip = compute_equipment_filters(p["prop_lines"]) if cat in ("weapons", "armour") else []
         rows = build_filters(item, matched, self.pseudo, equip, self.game, rarity, "corrupted" in p["flags"])
         for r in rows:
             r["min"] = r.get("min_default")
             r["max"] = None
+        item_rules(rows, item, p, rarity)
         chips = build_chips(item, ctx, self.filter_ids)
         unmatched_info = []
         for t in unmatched[:8]:
@@ -267,9 +268,11 @@ class Engine:
                 "ctx": ctx, "props": itemtext.display_props(p), "rows": rows, "chips": chips,
                 "matched": matched, "unmatched": unmatched, "unmatched_info": unmatched_info,
                 "category": cat, "ninja": None, "result": None, "league": self.league,
-                "corrupted": True if "corrupted" in p["flags"] else None, "online": True,
+                "corrupted": True if "corrupted" in p["flags"] else (False if cat == "gems" else None),
+                "online": True,
                 "trade_category": None if item.get("unique") else items.trade_category(p["item_class"], p["base"]),
-                "exact_base": False,
+                # a white base is worth what that exact base sells for, not what its category does
+                "exact_base": rarity == "normal" and cat in ("weapons", "armour", "accessories", "jewels"),
                 "time": time.time(), "locked": locked, "icon_url": None, "art_url": None, "how": how}
         state["learned"] = self.learner.apply(state, self.cfg.get("learn_filters", "normal"))
         return state
@@ -359,8 +362,14 @@ class Engine:
                 return normalize(ent["image"])
         return None
 
-    def _exchange_id(self, item):
-        ent = (self.static or {}).get((item.get("text") or item.get("type") or "").lower())
+    def _exchange_id(self, item, state=None):
+        key = (item.get("text") or item.get("type") or "").lower()
+        p = (state or {}).get("parsed") or {}
+        plain = (p.get("rarity") or "").lower() in ("normal", "magic") and \
+            not {"blighted", "uberblighted"} & set(p.get("flags") or ())
+        if key == "map" and p.get("map_tier") and plain:
+            key = f"map (tier {p['map_tier']})"           # plain maps trade in bulk on the exchange
+        ent = (self.static or {}).get(key)
         return ent.get("id") if isinstance(ent, dict) else ent
 
     def search(self, state):
@@ -447,8 +456,8 @@ class Engine:
         league = state["league"]
         n_fetch = int(self.cfg.get("listings_fetch", 10))
         rates = self.ninja.rates
-        xid = None if item.get("unique") else self._exchange_id(item)
-        if xid:                                                    # bulk exchange: currency, cards, scarabs ...
+        xid = None if item.get("unique") else self._exchange_id(item, state)
+        if xid:                                                    # bulk exchange: currency, cards, Threads ...
             try:
                 res = trade.exchange_prices(league, xid)
                 res["query_key"] = historydb.query_key(exchange_id=xid)

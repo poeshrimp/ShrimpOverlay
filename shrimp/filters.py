@@ -13,18 +13,24 @@ from . import pseudo
 from .gamedata import enrich
 
 CHIP_DEFS = {
-    # key: (label, filters-group, trade filter id)
-    "shaper": ("Shaper", "misc_filters", "shaper_item"),
-    "elder": ("Elder", "misc_filters", "elder_item"),
-    "crusader": ("Crusader", "misc_filters", "crusader_item"),
-    "redeemer": ("Redeemer", "misc_filters", "redeemer_item"),
-    "hunter": ("Hunter", "misc_filters", "hunter_item"),
-    "warlord": ("Warlord", "misc_filters", "warlord_item"),
-    "exarch": ("Exarch", "misc_filters", "searing_exarch_item"),
-    "eater": ("Eater", "misc_filters", "eater_of_worlds_item"),
+    # key: (label, filters-group, trade filter id). Live ids from /api/trade/data/filters (checked December 2026).
+    "exarch": ("Exarch", "misc_filters", "searing_item"),
+    "eater": ("Eater", "misc_filters", "tangled_item"),
     "synthesised": ("Synthesised", "misc_filters", "synthesised_item"),
     "fractured": ("Fractured", "misc_filters", "fractured_item"),
+    "foulborn": ("Foulborn", "misc_filters", "mutated"),
+    "twice": ("Twice corrupted", "misc_filters", "twice_corrupted"),
+    "blighted": ("Blighted", "map_filters", "map_blighted"),
+    "uberblighted": ("Blight-ravaged", "map_filters", "map_uberblighted"),
 }
+# Shaper / Elder / Conqueror influence is no misc filter any more: the trade site has "Has X Influence" pseudo stats.
+INFLUENCE_STATS = {k: f"pseudo.pseudo_has_{k}_influence"
+                   for k in ("shaper", "elder", "crusader", "redeemer", "hunter", "warlord")}
+AREA_BRACKETS = (68, 73, 78, 81, 83)                      # logbook / contract area levels that price differently
+
+
+def area_bracket(level):
+    return max((b for b in AREA_BRACKETS if b <= level), default=None) if level else None
 
 
 def compute_equipment_filters(lines):
@@ -157,7 +163,8 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
 
     for i, m in enumerate(matched):
         grp = m.get("group", "Explicit")
-        info = enrich(m, game)
+        # a unique's lines are its own: RePoE's prefix / suffix tiers belong to other (craftable) modifiers
+        info = enrich(m, game) if not is_u else {"affix": None, "roll_pct": None}
         if m.get("affix_shown"):
             info["affix"] = m["affix_shown"]
         if grp == "Implicit":
@@ -176,12 +183,17 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
         mn = None
         if v is not None:
             mn = unique_min(v, rolls) if is_u else (math.floor(v * 0.9) if v > 0 else v)
+        option = "|" in (m.get("id") or "")                # 'Allocates X', 'Added Small Passive Skills grant: X'
+        if option:
+            v = mn = None
         rows.append({
             "kind": "stat", "id": m["id"], "text": m["text"], "value": v, "pseudo": False,
             "nums": m.get("nums"), "approx": m.get("approx"), "variants": m.get("variants", {}),
             "group": grp, "roll_pct": info["roll_pct"], "local": m.get("local"),
             "note": m.get("note"), "suspect": bool(m.get("suspect")), "raw": m.get("raw"),
-            "tier_text": m.get("tier_shown") or info.get("tier_text"), "tier": m.get("tier"),
+            # RePoE's guess at a tier only for explicit modifiers (implicits share text with unrelated mods)
+            "tier_text": m.get("tier_shown") or (info.get("tier_text") if grp not in ("Implicit", "Enchant") else None),
+            "tier": m.get("tier"),
             "roll_src": "tier" if tier_pct is not None else ("estimate" if info["roll_pct"] is not None else None),
             "range": roll_range(rolls),
             "enabled": bool(is_u and v is not None),
@@ -236,6 +248,82 @@ def _tick_top_tiers(rows, matched, folded):
     return bool(top or totals)
 
 
+def item_rules(rows, item, parsed, rarity):
+    """What decides the price of this kind of item, on top of the general defaults above."""
+    name = item.get("name") or ""
+    base = item.get("type") or parsed.get("base") or ""
+    cls = (parsed.get("item_class") or "").lower()
+    is_u = bool(item.get("unique"))
+    stats = [r for r in rows if r["kind"] == "stat"]
+    if is_u:
+        for r in rows:
+            if r["kind"] in ("equip", "pseudo"):
+                r["enabled"] = False                      # a unique is compared line by line, not by totals
+            elif r["kind"] == "stat" and r.get("folded") and r.get("value") is not None:
+                r["folded"], r["enabled"] = False, True
+        if parsed.get("advanced"):
+            for r in stats:                               # a line without a range is the same on every copy
+                if r.get("value") is not None and not r.get("range") and r.get("group") != "Enchant":
+                    r["enabled"], r["fixed"] = False, True
+    elif rarity == "normal" and item.get("category") in ("weapons", "armour", "accessories", "jewels"):
+        for r in rows:                                    # a white base: the base itself, its links and ilvl
+            r["enabled"] = False
+    if any(r["kind"] == "equip" and r.get("equip") in ("dps", "pdps", "edps") for r in rows):
+        for r in stats:                                   # the weapon's own damage lines are inside its DPS
+            if r.get("group") != "Implicit" and _WEAPON_LOCAL_RX.search(norm_text(r.get("text"))):
+                r["enabled"] = False
+    if any("pseudo_timeless_jewel" in (r.get("id") or "") for r in stats):
+        for r in stats:                                   # the seed (and its conqueror) is the whole item
+            seed = "pseudo_timeless_jewel" in r["id"]
+            r["enabled"] = seed
+            if seed:
+                r["min"] = r["min_default"] = r["max"] = r["value"]
+        return rows
+    if name == "Watcher's Eye":
+        for r in stats:                                   # the aura modifiers carry the price, not the % life / mana
+            r["enabled"] = "while affected by" in (r.get("text") or "").lower()
+    if base.endswith("Cluster Jewel") and not is_u:
+        _cluster_rules(rows)
+    if cls == "maps":
+        for r in rows:                                    # a map is priced by its tier (and blight), not its mods
+            if r["kind"] in ("stat", "pseudo"):
+                r["enabled"] = False
+    if cls in ("expedition logbooks", "contracts", "blueprints") or base in ("Expedition Logbook",):
+        for r in rows:                                    # priced by area level / job, the flavour lines are noise
+            if r["kind"] in ("stat", "pseudo"):
+                r["enabled"] = False
+    return rows
+
+
+def norm_text(t):
+    """Mod text with numbers as # and no + / % signs, the form _WEAPON_LOCAL_RX is written for."""
+    t = re.sub(r"\d+(\.\d+)?", "#", (t or "").lower())
+    return re.sub(r"[+%]", "", t)
+
+
+def _cluster_rules(rows):
+    """Cluster jewels: the enchant (what the small passives grant), the passive count, sockets and the notables."""
+    for r in rows:
+        if r["kind"] == "pseudo":
+            r["enabled"] = False
+            continue
+        if r["kind"] != "stat":
+            continue
+        t = (r.get("text") or "").lower()
+        if t.startswith("adds # passive skills"):
+            r["enabled"], r["min"], r["min_default"], r["max"] = True, None, None, r["value"]   # fewer = better
+        elif t.startswith("added small passive skills grant:") or "|" in (r.get("id") or ""):
+            r["enabled"] = True
+        elif "added passive skills are jewel sockets" in t or "added passive skill is a jewel socket" in t:
+            r["enabled"] = True
+            r["min"] = r["min_default"] = r["value"]
+        elif "added passive skill is" in t:
+            r["enabled"] = True                           # a notable: the reason the jewel is bought
+            r["min"] = r["min_default"] = None
+        else:
+            r["enabled"] = False                          # "also grant" filler, small stats
+
+
 # only these can roll 5 or 6 sockets; on anything else a "5L/6L" reading is bad item text, and a links filter would
 # match nothing at all (a pair of gloves is never 6-linked)
 SIX_SOCKET_CLASSES = {"Body Armours", "Bows", "Staves", "Warstaves", "Two Hand Swords", "Two Hand Axes",
@@ -254,6 +342,19 @@ def build_chips(item, ctx, filter_ids=None):
         if key in ctx["flags"] and ok(fid):
             chips.append({"key": key, "label": label, "group": grp, "fid": fid,
                           "value": {"option": "true"}, "enabled": True})
+    for key, sid in INFLUENCE_STATS.items():
+        if key in ctx["flags"]:
+            chips.append({"key": key, "label": key.title(), "group": "stats", "fid": sid, "value": {},
+                          "enabled": True, "stat": True})
+    cls = (ctx.get("item_class") or "").lower()
+    if cls == "maps" and not {"blighted", "uberblighted"} & set(ctx["flags"]) and ok("map_blighted") \
+            and not item.get("unique"):
+        chips.append({"key": "blighted", "label": "Not blighted", "group": "map_filters", "fid": "map_blighted",
+                      "value": {"option": "false"}, "enabled": True})
+    area = area_bracket(ctx.get("area_level"))
+    if area and ok("area_level") and (cls in ("expedition logbooks", "contracts", "blueprints") or "logbook" in cls):
+        chips.append({"key": "area_level", "label": f"Area level ≥ {area}", "group": "map_filters",
+                      "fid": "area_level", "value": {"min": area}, "enabled": True})
     if "unidentified" in ctx["flags"] and item.get("unique") and ok("identified"):
         # an unidentified unique (picked from its possible uniques) is priced by other unidentified copies
         chips.append({"key": "unidentified", "label": "Unidentified", "group": "misc_filters", "fid": "identified",
@@ -267,8 +368,9 @@ def build_chips(item, ctx, filter_ids=None):
     if ctx.get("item_level") and cat in ("weapons", "armour", "accessories", "jewels", "flasks") \
             and not item.get("unique") and ok("ilvl"):
         il = ctx["item_level"]
+        # a crafting base (a white item) is bought for its item level; a finished item is not
         chips.append({"key": "ilvl", "label": f"iLvl \u2265 {il}", "group": "misc_filters",
-                      "fid": "ilvl", "value": {"min": il}, "enabled": False})
+                      "fid": "ilvl", "value": {"min": il}, "enabled": ctx.get("rarity") == "normal"})
     if cat == "gems":
         if ctx.get("gem_level") and ok("gem_level"):
             chips.append({"key": "gem_level", "label": f"Level \u2265 {ctx['gem_level']}",

@@ -257,6 +257,32 @@ class StatIndex:
         return out
 
 
+def merge_hybrids(matched):
+    """'177% increased Physical Damage' (one prefix) + '70% increased Physical Damage' (a hybrid prefix) are one
+    stat on the trade site, which searches their total: one row with the summed value (and ranges)."""
+    out, by = [], {}
+    for m in matched:
+        key = (m["id"], m.get("group"))
+        first = by.get(key)
+        if first is None or m.get("value") is None or first.get("value") is None or "|" in m["id"]:
+            by.setdefault(key, m)
+            out.append(m)
+            continue
+        first["value"] += m["value"]
+        first["rolls"] = _sum_rolls(first.get("rolls") or [], m.get("rolls") or [])
+        tiers = [t for t in (first.get("tier"), m.get("tier")) if t]
+        first["tier"] = min(tiers) if tiers else None
+        first["tier_shown"] = " + ".join(t for t in (first.get("tier_shown"), m.get("tier_shown")) if t) or None
+        first["merged"] = first.get("merged", 1) + 1
+    return out
+
+
+def _sum_rolls(a, b):
+    if not a or not b or len(a) != len(b):
+        return a or b
+    return [(x[0] + y[0], x[1] + y[1], x[2] + y[2]) for x, y in zip(a, b)]
+
+
 def resolve_duplicates(matched):
     """Two lines with the same stat id: the one nearer the top is the implicit when an Implicit variant
     exists and neither line was explicitly tagged."""
@@ -268,7 +294,9 @@ def resolve_duplicates(matched):
             continue
         ms.sort(key=lambda m: m.get("line_index", 0))
         first = ms[0]
-        if first["group"] == "Explicit" and "Implicit" in first["variants"] and all(m["group"] == "Explicit" for m in ms):
+        tagged = any(m.get("affix_shown") or m.get("tier") for m in ms)     # the item text named each line's mod
+        if first["group"] == "Explicit" and "Implicit" in first["variants"] and not tagged \
+                and all(m["group"] == "Explicit" for m in ms):
             first["id"] = first["variants"]["Implicit"]
             first["group"] = "Implicit"
     return matched
