@@ -19,7 +19,7 @@ start - free, local, no accounts.
 1. ~~**Tiers and roll ranges**~~: in (from the item text itself: the game copies tiers and ranges since 3.29), see Phase 2.
 2. ~~**Empty affix filter**~~: in 1.6 ("Open affixes" on rares / magic items). Cluster jewels: done in 1.5.
 3. ~~**Quick price**~~: in 1.7 (Alt+D, `ui/quick.py`).
-4. **Remember how you price** - filters: done (`learning.py`, bulb). Still open: the roll position you prefer per item class.
+4. ~~**Remember how you price**~~: filter ticks (1.0.1) and minimums (1.8), `learning.py`, bulb.
 5. **UI scale and theme** (the palette is already centralised in `shrimp/ui/theme.py`).
 6. **Currency exchange depth**: show how many are listed at the top prices, not only the cheapest.
 
@@ -29,6 +29,11 @@ start - free, local, no accounts.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
 * **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
   among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
+
+## In 1.8
+* **Learned minimums**: how far below the roll you set minimums when you search, per kind of item and per modifier
+  (a unique's ranged lines as a share of their range), with the same shrinkage and fading as the learned ticks.
+  New checks start there; a bulb marks a learned minimum; Reset returns to it, "Forget my habits" clears it.
 
 ## In 1.7
 * **Quick price** (Alt+D): the same check as the window (same filters, history, learning) shown in a small bubble at

@@ -12,11 +12,17 @@ habit you show on gloves carries a little to boots, and the most specific level 
 Old habits fade (7-week half-life: builds and leagues change). A row whose default tick this changes gets
 `learned=True`; the Price tab marks it with a small bulb, so a learned default is never silent.
 
+Minimums too: how far below the item's own roll you set them when you search ("I always search 20% under",
+"exact rolls on this unique"). Kept as a looseness - a fraction of the roll, or for a unique's ranged line a fraction of
+its range - per level as above and per modifier, shrunk the same way toward the shipped 10%. A minimum this changes
+gets `learned_min=True` (the same bulb).
+
 Nothing leaves the PC: the counts live in %LOCALAPPDATA%\\ShrimpOverlay-POE1\\learning.json.
 """
 from __future__ import annotations
 
 import json
+import math
 import os
 import threading
 import time
@@ -47,6 +53,55 @@ def row_key(row):
     if row.get("kind") == "stat":
         return "s:" + norm_stat(row.get("text") or "")
     return None                       # weapon DPS / defences have their own defaults
+
+
+DEFAULT_LOOSE = 0.10                 # shipped: 90% of a rare's roll, a unique's roll minus 10% of its range
+MAX_LOOSE = {"v": 0.9, "r": 1.0}
+EXACT_BELOW = 0.025                  # a learned looseness under this is "exact"
+
+
+def loose_key(row):
+    if row.get("kind") == "equip":
+        return "e:" + (row.get("equip") or row.get("text") or "")
+    return row_key(row)
+
+
+def _loose_kind(row):
+    """("v" | "r", lo, hi) for a row whose minimum is a habit, else None. "r" = a unique's line with a real range
+    (its minimum is a fraction of the range, the way unique minimums are made); a perfect roll is searched as is."""
+    v, mn = row.get("value"), row.get("min_default")
+    if v is None or v <= 0 or mn is None or row.get("max") is not None or row.get("fixed") or row.get("open_affix") \
+            or row.get("kind") not in ("stat", "pseudo", "equip") or not loose_key(row):
+        return None
+    if mn >= v:
+        return None                   # pinned to the roll by an item rule (cluster sockets, timeless seed, perfect roll)
+    rng = row.get("range")
+    if row.get("unique") and rng and rng[2] > rng[1]:
+        return "r", rng[1], rng[2]
+    return "v", 0.0, 0.0
+
+
+def looseness(row):
+    """(kind, fraction) of how far below the roll the row's current minimum is, or None."""
+    k = _loose_kind(row)
+    mn = row.get("min")
+    if not k or mn is None:
+        return None
+    kind, lo, hi = k
+    v = row["value"]
+    frac = (v - mn) / (hi - lo) if kind == "r" else (v - mn) / v
+    return kind, max(0.0, min(MAX_LOOSE[kind], frac))
+
+
+def loose_min(row, kind, frac):
+    """The minimum `frac` below the roll, rounded the way the shipped minimums are."""
+    v = row["value"]
+    if kind == "r":
+        lo, hi = row["range"][1], row["range"][2]
+        m = max(lo, v - frac * (hi - lo))
+    else:
+        m = v * (1 - frac)
+    return float(math.floor(m)) if float(v).is_integer() else round(m, 2)
 
 
 def context(state) -> list:
@@ -81,7 +136,7 @@ class Learner:
         self.path, self.now = path, now
         self.lock = threading.Lock()
         self.counters = {}            # level key -> row key -> [ticked weight, seen weight, last ts]
-        self.pending = None           # (context, {row key: ticked}) of the check on screen, committed later
+        self.pending = None           # (context, {row key: ticked}, {loose key: (kind, frac)}) of the check on screen
         self._load()
 
     # -- storage ------------------------------------------------------------------------------------------------
@@ -115,28 +170,40 @@ class Learner:
     # -- observing ----------------------------------------------------------------------------------------------------
     def observe(self, state):
         """A search ran with these ticks. Only the LAST search of a check counts (you refine, then you search)."""
-        ticks = {}
+        ticks, loose = {}, {}
+        uniq = state.get("rarity") == "unique"
         for r in state.get("rows") or ():
             k = row_key(r)
             if k:
                 ticks[k] = bool(r.get("enabled"))
-        if ticks:
-            self.pending = (context(state), ticks)
+            if r.get("enabled"):
+                lo = looseness(dict(r, unique=uniq))
+                if lo:
+                    loose[loose_key(r)] = lo
+        if ticks or loose:
+            self.pending = (context(state), ticks, loose)
 
     def commit(self):
         """Fold the pending check into the counts (called when the next check starts and at quit)."""
         pend, self.pending = self.pending, None
         if not pend:
             return False
-        ctx, ticks = pend
+        ctx, ticks, loose = pend if len(pend) == 3 else (*pend, {})
+        obs = {k: (1.0 if on else 0.0) for k, on in ticks.items()}
+        for kind in ("v", "r"):                           # per modifier, and the check's average as one observation
+            fr = [f for k2, f in loose.values() if k2 == kind]
+            if fr:
+                obs[f"m:{kind}:*"] = sum(fr) / len(fr)
+        for lk, (kind, f) in loose.items():
+            obs[f"m:{kind}:{lk}"] = f
         now = self.now()
         with self.lock:
             for level in ctx:
                 bucket = self.counters.setdefault(level, {})
-                for k, on in ticks.items():
+                for k, x in obs.items():
                     on_w, seen_w, ts = bucket.get(k) or (0.0, 0.0, now)
                     f = _decay(now - ts)
-                    bucket[k] = [on_w * f + (1.0 if on else 0.0), seen_w * f + 1.0, now]
+                    bucket[k] = [on_w * f + x, seen_w * f + 1.0, now]
         return True
 
     # -- deciding -----------------------------------------------------------------------------------------------------
@@ -165,6 +232,52 @@ class Learner:
         if rate <= lo:
             return False
         return None
+
+    def decide_loose(self, ctx, lkey, kind, mode="normal"):
+        """The looseness you use for this modifier on this kind of item, or None while there is too little to go on.
+        General levels first (everything, then rare Gloves ...), then the same chain for this modifier alone."""
+        need = MODES.get(mode, MODES["normal"])[0]
+        now = self.now()
+        mean, specific = DEFAULT_LOOSE, 0.0
+        with self.lock:
+            for key in (f"m:{kind}:*", f"m:{kind}:{lkey}"):
+                for level in ctx:
+                    rec = (self.counters.get(level) or {}).get(key)
+                    if not rec:
+                        continue
+                    f = _decay(now - rec[2])
+                    tot, w = rec[0] * f, rec[1] * f
+                    if w <= 0:
+                        continue
+                    mean = (PRIOR_STRENGTH * mean + tot) / (PRIOR_STRENGTH + w)
+                    if level != "g":
+                        specific = max(specific, w)
+        if round(specific) < need:
+            return None
+        if mean < EXACT_BELOW:
+            return 0.0                                    # the shrinkage never quite reaches 0: you search exact rolls
+        return max(0.0, min(MAX_LOOSE[kind], mean))
+
+    def apply_minimums(self, state, mode="normal"):
+        """Set each minimum the way you usually loosen this kind of item; changed rows get `learned_min=True`."""
+        if mode not in MODES:
+            return 0
+        ctx = context(state)
+        uniq = state.get("rarity") == "unique"
+        changed = 0
+        for r in state.get("rows") or ():
+            k = _loose_kind(dict(r, unique=uniq))
+            if not k:
+                continue
+            frac = self.decide_loose(ctx, loose_key(r), k[0], mode)
+            if frac is None:
+                continue
+            m = loose_min(dict(r, unique=uniq), k[0], frac)
+            if m != r.get("min_default"):
+                r["min"] = r["min_default"] = m
+                r["learned_min"] = True
+                changed += 1
+        return changed
 
     def apply(self, state, mode="normal"):
         """Tick / untick rows by habit; a row that changed gets `learned=True`. Returns how many changed."""

@@ -63,7 +63,8 @@ Each kind of item starts with the filters that decide its price:
   modifiers your ticked filters searched for - so you can see why it costs what it costs.
 * **It learns how you price**: when you keep ticking or unticking the same filter on the same kind of
   item, it starts doing that for you after 2 checks (or 5, or never - Settings > Trade search). A learned tick has a small bulb next to
-  it and is counted in the line under the listings. Old habits fade over a few weeks; "Forget my habits" clears them. Stored only on
+  it and is counted in the line under the listings. **Minimums too**: if you always search, say, 30% under the roll
+  (or exact rolls on a unique), new checks of that kind of item start there, with the same bulb. Old habits fade over a few weeks; "Forget my habits" clears them. Stored only on
   your PC.
 * Stacks are priced as the stack (total and price each). Repeating a search within a minute costs no trade-site requests.
 

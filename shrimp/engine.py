@@ -278,6 +278,7 @@ class Engine:
                 "exact_base": rarity == "normal" and cat in ("weapons", "armour", "accessories", "jewels"),
                 "time": time.time(), "locked": locked, "icon_url": None, "art_url": None, "how": how}
         state["learned"] = self.learner.apply(state, self.cfg.get("learn_filters", "normal"))
+        state["learned_min"] = self.learner.apply_minimums(state, self.cfg.get("learn_filters", "normal"))
         return state
 
     # -- pricing ---------------------------------------------------------------------------------------------

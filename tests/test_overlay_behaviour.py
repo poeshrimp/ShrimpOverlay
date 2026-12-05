@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 import stub_tk  # noqa: F401
 import samples as S
-from shrimp import learning, trade, winutil
+from shrimp import filters, learning, trade, winutil
 from shrimp.ui import gfx, leave
 
 WIN = (100, 100, 400, 300)          # x, y, w, h
@@ -234,7 +234,130 @@ class Learning(unittest.TestCase):
         self.assertEqual(self.L.apply(st), 0)
 
 
+MIN_ROWS = [{"kind": "stat", "text": "+# to maximum Life", "value": 100, "min_default": 90, "enabled": True},
+            {"kind": "stat", "text": "+#% to Fire Resistance", "value": 40, "min_default": 36, "enabled": True},
+            {"kind": "stat", "text": "+# to Dexterity", "value": 30, "min_default": 27, "enabled": False}]
+
+
+class LearnMinimums(unittest.TestCase):
+    """How far below the roll you set minimums, learned per kind of item (and per modifier)."""
+    def setUp(self):
+        self.t = [1_000_000.0]
+        self.L = learning.Learner(os.path.join(tempfile.mkdtemp(), "l.json"), now=lambda: self.t[0])
+
+    def searched(self, frac, rows=MIN_ROWS, rarity="rare"):
+        st = gloves_state(rows, rarity)
+        for r in st["rows"]:
+            r["min"] = learning.loose_min(r, "v", frac) if r["enabled"] else r["min_default"]
+            r["max"] = None
+        self.L.observe(st)
+        self.L.commit()
+        self.t[0] += 3600
+
+    def fresh(self, rows=MIN_ROWS, rarity="rare"):
+        st = gloves_state(rows, rarity)
+        for r in st["rows"]:
+            r["min"], r["max"] = r["min_default"], None
+        return st
+
+    def test_looseness_of_a_row(self):
+        r = dict(MIN_ROWS[0], min=80, max=None)
+        self.assertEqual(learning.looseness(r), ("v", 0.2))
+        self.assertIsNone(learning.looseness(dict(r, max=100)))          # searched by its maximum
+        self.assertIsNone(learning.looseness(dict(r, min_default=100)))  # pinned to the roll by an item rule
+        self.assertIsNone(learning.looseness(dict(r, fixed=True)))
+        u = dict(r, unique=True, range=(100, 80, 120), min=96)
+        self.assertEqual(learning.looseness(u), ("r", 0.1))               # 4 of a 40-wide range
+
+    def test_two_checks_at_minus_30_percent_become_the_default(self):
+        self.searched(0.30)
+        st = self.fresh()
+        self.assertEqual(self.L.apply_minimums(st), 0)                    # one check: nothing yet
+        self.searched(0.30)
+        self.searched(0.30)
+        st = self.fresh()
+        n = self.L.apply_minimums(st)
+        life, fire, dex = st["rows"]
+        self.assertEqual(n, 3)
+        self.assertTrue(life["learned_min"])
+        self.assertLess(life["min"], 90)                                  # moved toward 70, shrunk by the prior
+        self.assertGreaterEqual(life["min"], 70)
+        self.assertEqual(life["min"], life["min_default"])                # Reset keeps the learned minimum
+        self.assertLess(dex["min"], 27)                                   # never-ticked rows follow the overall habit
+
+    def test_exact_searchers_get_exact_minimums(self):
+        for _ in range(6):
+            self.searched(0.0)
+        st = self.fresh()
+        self.L.apply_minimums(st)
+        self.assertEqual([r["min"] for r in st["rows"][:2]], [100.0, 40.0])
+
+    def test_default_habit_changes_nothing(self):
+        for _ in range(4):
+            self.searched(0.10)
+        st = self.fresh()
+        self.assertEqual(self.L.apply_minimums(st), 0)
+        self.assertFalse(any(r.get("learned_min") for r in st["rows"]))
+
+    def test_per_modifier_habit(self):
+        rows = [dict(r, enabled=True) for r in MIN_ROWS[:2]]
+        for _ in range(6):
+            st = gloves_state(rows)
+            st["rows"][0]["min"], st["rows"][1]["min"] = 100, 28         # life exact, resistance -30%
+            for r in st["rows"]:
+                r["max"] = None
+            self.L.observe(st)
+            self.L.commit()
+            self.t[0] += 3600
+        st = self.fresh(rows)
+        self.L.apply_minimums(st)
+        life, fire = st["rows"]
+        self.assertGreater(life["min"], 90)
+        self.assertLess(fire["min"], 36)
+
+    def test_unique_lines_learn_a_share_of_their_range(self):
+        rows = [{"kind": "stat", "text": "+# to maximum Life", "value": 100, "min_default": 96,
+                 "range": (100, 80, 120), "enabled": True}]
+        for _ in range(4):
+            st = gloves_state(rows, "unique")
+            st["rows"][0].update(min=100, max=None)                       # always searches the exact roll
+            self.L.observe(st)
+            self.L.commit()
+            self.t[0] += 3600
+        st = self.fresh(rows, "unique")
+        self.assertEqual(self.L.apply_minimums(st), 1)
+        self.assertGreater(st["rows"][0]["min"], 96)
+        # a rare's habit does not leak into this unique: its own kind ("r") and its own name level
+        self.assertNotIn("m:v:*", self.L.counters["u|X"])
+
+    def test_off_does_nothing(self):
+        for _ in range(4):
+            self.searched(0.30)
+        self.assertEqual(self.L.apply_minimums(self.fresh(), "off"), 0)
+
+
+
 class EngineLearning(unittest.TestCase):
+    def test_engine_sets_minimums_by_habit(self):
+        from test_core import EngineFlow
+        EngineFlow.setUp(self)
+        self.eng.learner = learning.Learner(os.path.join(tempfile.mkdtemp(), "l.json"))
+        orig = trade.search_and_fetch
+        trade.search_and_fetch = lambda league, body, n=10: {"id": "s", "total": 1, "listings": [], "icon": None,
+                                                             "url": "u"}
+        try:
+            for _ in range(3):
+                st = EngineFlow.state(self, S.RARE_GLOVES)
+                filters.apply_preset(st["rows"], 0.30)      # the user always searches 30% under
+                self.eng.search(st)
+                self.eng.learner.commit()
+            st = EngineFlow.state(self, S.RARE_GLOVES)
+        finally:
+            trade.search_and_fetch = orig
+        self.assertGreater(st["learned_min"], 0)
+        r = next(r for r in st["rows"] if r.get("learned_min"))
+        self.assertLess(r["min"], r["value"] * 0.9)
+
     def test_engine_ticks_by_habit_after_two_searched_checks(self):
         from test_core import EngineFlow
         EngineFlow.setUp(self)

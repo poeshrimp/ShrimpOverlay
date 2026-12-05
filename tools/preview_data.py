@@ -81,7 +81,10 @@ def price_rare(app, eng):
     for r in st["rows"]:                           # one filter ticked by the user's habits (bulb)
         if r["kind"] == "stat" and r["text"] == "+# to maximum Energy Shield":
             r["enabled"], r["learned"] = True, True
-    st["learned"] = 1
+        elif r["kind"] == "pseudo" and r.get("value") and r["text"].endswith("total maximum Life"):
+            r["min"] = r["min_default"] = float(int(r["value"] * 0.75))       # a minimum learned from habit
+            r["learned_min"] = True
+    st["learned"], st["learned_min"] = 1, 1
     pt.show_item(st)
     pt.show_results(st, res)
     app.root.update()

@@ -80,10 +80,10 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
    Next in Phase 2: Corruption Lab, your trades from Client.txt.
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers") and cluster-jewel passive-count rules.
-3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
+3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. ~~Learned minimums~~ in 1.8 (`learning.looseness` / `apply_minimums`, `learned_min=True` rows get the bulb). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
 * In 1.0.1: learned filter ticks (`learning.py`: context levels, empirical-Bayes shrinkage,
-  7-week half-life; `learned=True` rows get a bulb), listed-item details under a clicked seller (`trade.item_details`), close rules
+  7-week half-life; `learned=True` rows get a bulb; since 1.8 also minimums as "m:v:*" / "m:r:<row>" counters), listed-item details under a clicked seller (`trade.item_details`), close rules
   in `ui/leave.py` + footer pin, links chip only for 6-socket classes. Tests import
   `tests/_isolate.py` first so they never write into the real `%LOCALAPPDATA%` folder.
