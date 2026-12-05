@@ -250,7 +250,7 @@ class Engine:
         matched = merge_hybrids(resolve_duplicates(matched))
 
         equip = compute_equipment_filters(p["prop_lines"]) if cat in ("weapons", "armour") else []
-        rows = build_filters(item, matched, self.pseudo, equip, self.game, rarity, "corrupted" in p["flags"])
+        rows = build_filters(item, matched, self.pseudo, equip, self.game, rarity, "corrupted" in p["flags"], parsed=p)
         for r in rows:
             r["min"] = r.get("min_default")
             r["max"] = None

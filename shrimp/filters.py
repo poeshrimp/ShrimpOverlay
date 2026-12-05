@@ -148,7 +148,46 @@ def unique_min(v, rolls):
     return math.floor(m) if float(v).is_integer() else round(m, 2)
 
 
-def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=None, corrupted=False):
+EMPTY_AFFIX_IDS = {"prefix": "pseudo.pseudo_number_of_empty_prefix_mods",
+                   "suffix": "pseudo.pseudo_number_of_empty_suffix_mods"}
+EMPTY_AFFIX_TEXT = {"prefix": "Open prefix slots: #", "suffix": "Open suffix slots: #"}   # at least this many
+_CRAFTABLE = ("weapons", "armour", "accessories", "jewels")
+
+
+def max_affixes(item, parsed, rarity):
+    """How many prefixes (= suffixes) the item can hold, or None when open slots mean nothing for it."""
+    if item.get("unique") or item.get("category") not in _CRAFTABLE:
+        return None
+    if rarity == "magic":
+        return 1
+    if rarity != "rare":
+        return None
+    return 2 if "jewel" in (parsed.get("item_class") or "").lower() else 3
+
+
+def empty_affix_rows(item, parsed, rarity, pseudo_lookup):
+    """'# Empty Prefix / Suffix Modifiers' rows from the copied text's modifier headers (each names its prefix or
+    suffix; crafted ones fill a slot too, as on the trade site). Room for a bench craft is worth money on a good
+    base, so the rows are offered - unticked - when the item can still be changed (not corrupted / mirrored) and the
+    trade site knows the stat."""
+    cap = max_affixes(item, parsed, rarity)
+    if cap is None or not parsed.get("advanced") or parsed.get("unidentified") \
+            or {"corrupted", "mirrored"} & set(parsed.get("flags") or ()):
+        return []
+    known = {v[0] for v in (pseudo_lookup or {}).values()}
+    used = parsed.get("affix_count") or {}
+    rows = []
+    for k, affix in enumerate(("prefix", "suffix")):
+        n = cap - used.get(affix, 0)
+        if n <= 0 or EMPTY_AFFIX_IDS[affix] not in known:
+            continue
+        rows.append({"kind": "pseudo", "id": EMPTY_AFFIX_IDS[affix], "text": EMPTY_AFFIX_TEXT[affix], "value": n,
+                     "pseudo": True, "variants": {}, "enabled": False, "section": "Open affixes",
+                     "min_default": n, "sort": (-0.5, k), "open_affix": True})
+    return rows
+
+
+def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=None, corrupted=False, parsed=None):
     """Editable filter rows grouped like in game; see module docstring.
 
     `pseudo_lookup`: pseudo.pseudo_index() of the trade-stat catalogue. Modifiers that a combined ("pseudo") total
@@ -199,13 +238,15 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
             "enabled": bool(is_u and v is not None),
             "min_default": mn, "section": section, "sort": (rank, i), "folded": id(m) in folded,
             "any_of": or_ids(grp, m.get("variants", {}))})
+    if parsed is not None:
+        rows.extend(empty_affix_rows(item, parsed, rarity, pseudo_lookup))
     rows.sort(key=lambda f: f["sort"])
 
     if rarity == "magic":
         # a magic item has one or two mods and *they are* its value: search for all of them
         # (Awakened PoE Trade does the same)
         for f in rows:
-            if f["kind"] in ("stat", "pseudo") and not f.get("folded"):
+            if f["kind"] in ("stat", "pseudo") and not f.get("folded") and not f.get("open_affix"):
                 f["enabled"] = True
     elif not is_u and _tick_top_tiers(rows, matched, folded):
         pass                                              # the item's tiers are known: T1-T2 modifiers are ticked

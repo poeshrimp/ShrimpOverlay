@@ -51,6 +51,8 @@ Each kind of item starts with the filters that decide its price:
   (`T2 "of the Panther" 38-42`) with where the roll sits in that range (`75%`, `perfect`). On rares the tier 1-2
   modifiers are ticked by default (a combined total that holds one is ticked instead); a unique's minimum stays inside
   its own range (the roll minus 10% of the range; a perfect roll searches for perfect ones).
+* **Open affixes**: a rare or magic item that can still be changed shows how many prefix / suffix slots are free
+  (from the copied text). Unticked; tick it when room for a bench craft is what makes the item worth more.
 * A modifier also matches its stronger forms: an explicit mod accepts a fractured copy, a crafted mod an explicit one (badge `EXP+`;
   click it to search one form only).
 * **One listing per seller** (on by default) so a single price-fixer cannot fill the cheapest rows; optional "only listings newer than".

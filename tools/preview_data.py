@@ -58,7 +58,9 @@ def price_rare(app, eng):
         {"id": "pseudo.ele", "text": "+#% total Elemental Resistance", "group": "Pseudo"},
         {"id": "pseudo.chaos", "text": "+#% total to Chaos Resistance", "group": "Pseudo"},
         {"id": "pseudo.life", "text": "+# total maximum Life", "group": "Pseudo"},
-        {"id": "pseudo.dex", "text": "+# total to Dexterity", "group": "Pseudo"}]
+        {"id": "pseudo.dex", "text": "+# total to Dexterity", "group": "Pseudo"},
+        {"id": "pseudo.pseudo_number_of_empty_prefix_mods", "text": "# Empty Prefix Modifiers", "group": "Pseudo"},
+        {"id": "pseudo.pseudo_number_of_empty_suffix_mods", "text": "# Empty Suffix Modifiers", "group": "Pseudo"}]
     eng.stat_idx = StatIndex(stats)
     eng.pseudo = trade.pseudo_lookup(stats)
     eng.item_idx = items.ItemIndex([{"text": "Apothecary's Gloves", "type": "Apothecary's Gloves", "unique": False,

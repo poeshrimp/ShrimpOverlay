@@ -17,7 +17,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 ## Layout
 * `shrimp/itemtext.py` parse clipboard item text; `items.py` item index + trade categories; `statmatch.py` mod text -> trade stat ids;
   `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; rules after Awakened's `filters/pseudo`; folded mods stay
-  listed, unticked); `filters.py` which filters exist / are ticked by default (`item_rules` = per item type: uniques, weapons vs DPS,
+  listed, unticked); `filters.py` which filters exist / are ticked by default (`empty_affix_rows` = open prefix / suffix slots from `itemtext` `affix_count`; `item_rules` = per item type: uniques, weapons vs DPS,
   white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation (catalogues refresh every 3 days); `engine.py` the pipeline
   (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
   `icons.py`, `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
@@ -53,6 +53,10 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   solid. `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
 * UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny
   light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing.
+* **Tab switching:** visited tabs stay placed under the current one while the window is open (`App.show_tab`, taken down on
+  hide / resize, `App._prewarm` after start-up). A hidden tab is still "mapped" for Tk: use `widgets.shown(w)`, never
+  `winfo_ismapped()`, to decide whether to refresh or animate. `gfx.card_img` is cached: never draw on its result.
+  Icons in lists use `icons.photo(..., lazy=True)` (decoded on a worker thread).
 * **tkinter gotcha:** never name widget attributes `_w`, `master`, `children`, `tk`, `widgetName`, `_name` ... (Tk internals). It broke `RangeSlider` once.
 * Tests must not touch the network or need a display; add a test with every behaviour change. Keep `README.md` UTF-8 (a Notepad save to UTF-16 made
   GitHub treat it as binary).

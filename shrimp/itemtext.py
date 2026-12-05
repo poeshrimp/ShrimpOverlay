@@ -89,7 +89,8 @@ def parse(text: str) -> dict:
            "unidentified": False, "advanced": False, "props": {}, "prop_lines": [], "requirements": {},
            "sockets": "", "links": 0, "socket_count": 0, "item_level": None, "quality": None,
            "gem_level": None, "map_tier": None, "area_level": None, "stack": None, "stack_max": None, "flags": set(),
-           "mods": [], "other_lines": [], "is_weapon": False, "is_armour": False, "raw": text or ""}
+           "mods": [], "other_lines": [], "is_weapon": False, "is_armour": False, "raw": text or "",
+           "affix_count": {"prefix": 0, "suffix": 0}}
     if not text or not text.strip():
         out["error"] = "empty clipboard"
         return out
@@ -138,6 +139,8 @@ def parse(text: str) -> dict:
             if m:
                 out["advanced"] = True
                 pending = _adv_header(m.group(1))
+                if pending[3] and pending[0] not in ("implicit", "enchant"):
+                    out["affix_count"][pending[3]] += 1     # one header per modifier (a hybrid has two lines)
                 continue
             low = ln.lower()
             # ---- structured lines --------------------------------------------------------

@@ -223,5 +223,53 @@ class ExchangeIds(unittest.TestCase):
         self.assertIsNone(eng._exchange_id({"text": "Map"}, st))
 
 
+class OpenAffixes(unittest.TestCase):
+    LOOKUP = {"empty prefix": ("pseudo.pseudo_number_of_empty_prefix_mods", "# Empty Prefix Modifiers"),
+              "empty suffix": ("pseudo.pseudo_number_of_empty_suffix_mods", "# Empty Suffix Modifiers")}
+
+    def rows(self, name, item, rarity="rare", lookup=None):
+        from shrimp.filters import empty_affix_rows
+        return {r["id"].split("_")[-2]: r for r in
+                empty_affix_rows(item, parse(name), rarity, self.LOOKUP if lookup is None else lookup)}
+
+    def test_headers_are_counted_once_per_modifier(self):
+        p = parse("BELT_ELDRITCH")
+        self.assertEqual(p["affix_count"], {"prefix": 1, "suffix": 2})
+        bow = parse("BOW_6L")                                 # the hybrid phys / accuracy prefix is one header
+        self.assertLessEqual(bow["affix_count"]["prefix"], 3)
+
+    def test_open_slots_offered_unticked(self):
+        r = self.rows("BELT_ELDRITCH", {"category": "accessories"})
+        self.assertEqual((r["prefix"]["value"], r["suffix"]["value"]), (2, 1))
+        self.assertFalse(r["prefix"]["enabled"])
+        self.assertEqual(r["prefix"]["min_default"], 2)
+        self.assertEqual(r["prefix"]["section"], "Open affixes")
+
+    def test_nothing_when_it_cannot_matter(self):
+        self.assertEqual(self.rows("BELT_ELDRITCH", {"category": "accessories", "unique": True}), {})
+        self.assertEqual(self.rows("BELT_ELDRITCH", {"category": "maps"}), {})
+        self.assertEqual(self.rows("BELT_ELDRITCH", {"category": "accessories"}, lookup={}), {})  # stat unknown
+        p = parse("BELT_ELDRITCH")
+        p["flags"].add("corrupted")
+        from shrimp.filters import empty_affix_rows
+        self.assertEqual(empty_affix_rows({"category": "accessories"}, p, "rare", self.LOOKUP), [])
+
+    def test_jewels_hold_two_magic_one(self):
+        from shrimp.filters import max_affixes
+        self.assertEqual(max_affixes({"category": "jewels"}, {"item_class": "Jewels"}, "rare"), 2)
+        self.assertEqual(max_affixes({"category": "jewels"}, {"item_class": "Abyss Jewels"}, "rare"), 2)
+        self.assertEqual(max_affixes({"category": "armour"}, {"item_class": "Helmets"}, "rare"), 3)
+        self.assertEqual(max_affixes({"category": "armour"}, {"item_class": "Helmets"}, "magic"), 1)
+        self.assertIsNone(max_affixes({"category": "armour"}, {"item_class": "Helmets"}, "normal"))
+
+    def test_magic_items_do_not_tick_their_open_slot(self):
+        from shrimp.filters import build_filters
+        p = parse("BELT_ELDRITCH")
+        p["affix_count"] = {"prefix": 0, "suffix": 1}       # a magic belt with one suffix: its prefix is open
+        rows = build_filters({"category": "accessories"}, [], self.LOOKUP, rarity="magic", parsed=p)
+        self.assertTrue(rows)
+        self.assertFalse(any(r["enabled"] for r in rows if r.get("open_affix")))
+
+
 if __name__ == "__main__":
     unittest.main()
