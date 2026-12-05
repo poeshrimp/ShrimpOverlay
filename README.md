@@ -55,6 +55,9 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
   On an uncorrupted unique, *Vaal it?* runs one search of corrupted copies and shows the expected value of a Vaal Orb
   against today's price and the chance it ends worth less. The game does not publish the outcome odds, so it assumes an
   even split (1/4 each: no change, new implicit, sockets, turns rare) and says so on screen.
+  Every search is remembered (for 60 days, `searches.sqlite` in the data folder): when you run the *same* search again,
+  a small line under the price says how often you ran it, how the asking price moved since the first time and how
+  many more or fewer are listed.
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
 * **Items** - uniques, *Corrupted* (pick a unique and scan: one trade search reads 40 corrupted copies and shows which
   implicits sell for most), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that

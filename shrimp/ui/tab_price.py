@@ -137,6 +137,8 @@ class PriceTab(tk.Frame):
         self.price_alt.pack(anchor="e")
         self.price_sub = _lbl(right, "", T.MUTED, 8, False, T.GLASS2)
         self.price_sub.pack(anchor="e")
+        self.memory = _lbl(right, "", T.DIM, 7, False, T.GLASS2)    # earlier runs of this same search
+        self.memory.pack(anchor="e")
         from .filtermenu import FilterChip
         self.filter_chip = FilterChip(right, app, bg=T.GLASS2)    # how your loot filter shows it; click to retier
         self.props = tk.Frame(inner, bg=T.GLASS2)
@@ -290,6 +292,7 @@ class PriceTab(tk.Frame):
         self.price_big.set([])
         self.price_alt.set([])
         self.price_sub.configure(text="")
+        self.memory.configure(text="")
         self.ninja_line.set([])
         self._clear(self.props)
         self._clear(self.flags)
@@ -309,6 +312,7 @@ class PriceTab(tk.Frame):
         self.price_big.set([])
         self.price_alt.set([])
         self.price_sub.configure(text="")
+        self.memory.configure(text="")
         self.ninja_line.set([])
         self._pv_ref = None
         self.preview.configure(image="", text="", width=1, height=1)
@@ -329,6 +333,7 @@ class PriceTab(tk.Frame):
         self.price_big.set([("...", None, T.GOLD)])
         self.price_alt.set([])
         self.price_sub.configure(text="")
+        self.memory.configure(text="")
         self.ninja_line.set([])
         self._update_preview(state)
         self._show_filter_chip(state)
@@ -495,6 +500,8 @@ class PriceTab(tk.Frame):
             self.price_big.set([("no matches", None, T.AMBER, 14)])
             self.price_alt.set([])
             self.price_sub.configure(text="nothing is listed with these filters", fg=T.MUTED)
+        from .. import historydb
+        self.memory.configure(text=historydb.recap_text(res.get("recap"), (val or {}).get("realistic"), res.get("total")))
         if val:
             self._vaal_price = val["realistic"]
             cached = self._engine().cached_corruptions((state.get("parsed") or {}).get("name"))

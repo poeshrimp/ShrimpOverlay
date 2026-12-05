@@ -258,6 +258,34 @@ class EngineLearning(unittest.TestCase):
         self.assertEqual(st["learned"], 1)
 
 
+class EngineSearchHistory(unittest.TestCase):
+    def test_second_run_of_the_same_search_gets_a_recap(self):
+        from test_core import EngineFlow
+        from shrimp import historydb
+        EngineFlow.setUp(self)
+        self.eng._search_db = historydb.HistoryDB(os.path.join(tempfile.mkdtemp(), "s.sqlite"))
+        orig = trade.search_and_fetch
+        trade.search_and_fetch = lambda league, body, n=10: {
+            "id": "s", "total": 2, "icon": None, "url": "u",
+            "listings": [{"account": "A", "amount": 5, "currency": "chaos", "indexed": "t"},
+                         {"account": "B", "amount": 6, "currency": "chaos", "indexed": "t"}]}
+        try:
+            first = EngineFlow.state(self, S.RARE_GLOVES)
+            self.eng.search(first)
+            self.assertIsNone(first["result"].get("recap"))
+            again = EngineFlow.state(self, S.RARE_GLOVES)
+            self.eng.search(again)
+            other = EngineFlow.state(self, S.RARE_GLOVES)
+            next(r for r in other["rows"] if r["kind"] == "stat")["enabled"] ^= True     # a different search
+            self.eng.search(other)
+        finally:
+            trade.search_and_fetch = orig
+        self.assertEqual(first["result"]["query_key"], again["result"]["query_key"])
+        self.assertEqual(again["result"]["recap"]["n"], 1)
+        self.assertNotEqual(other["result"]["query_key"], first["result"]["query_key"])
+        self.assertIsNone(other["result"].get("recap"))
+
+
 class Resp:
     def __init__(self, **headers):
         self.headers = headers

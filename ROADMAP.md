@@ -65,7 +65,7 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
   poe.re itself is AGPL, not copied.
 * **Vaal EV** (in: `vaal.py`, button on unique price checks, even-split odds labelled as assumed) on a unique's price check: outcomes of a Vaal Orb (unchanged / new implicit / reroll / sockets) priced from
   corruption scans + poe.watch -> "corrupting is worth ~X on average, Y% chance to brick". Double-corrupt (Temple) later.
-* **History DB plumbing**: record every search result; show "seen N times in 14 days, asking fell 20%" on the price check.
+* **History DB plumbing** (in: `historydb.py`, same-query recap under the price): record every search result; show "seen N times in 14 days, asking fell 20%" on the price check.
 * **Market Radar v1** (from poe.ninja only, so free): shortages (listing count collapsing), spikes and dumps with
   liquidity, each signal with its reason and a confidence, marked Investigate / Monitor.
 

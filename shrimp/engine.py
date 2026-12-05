@@ -11,7 +11,7 @@ import os
 import threading
 import time
 
-from . import clipboard, itemtext, items, learning, trade, winutil
+from . import clipboard, historydb, itemtext, items, learning, trade, winutil
 from .config import TMP, log
 from .filters import build_chips, build_filters, compute_equipment_filters, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
@@ -19,6 +19,7 @@ from .ninja import NinjaStore
 from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, resolve_duplicates
 
 HISTORY_PATH = os.path.join(TMP, "history.json")
+SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
 RARITY_KEY = {"divination card": "card", "quest item": "normal"}
 KIND_BLOCK = {"implicit": "implicit", "enchant": "enchant", "crafted": "crafted", "fractured": "fractured",
               "veiled": "veiled"}
@@ -327,8 +328,30 @@ class Engine:
             state["icon_url"] = res["icon"]               # the listing's own picture of this item / base
         self.timings["total"] = round(time.time() - state.get("t0", time.time()), 2)
         self.ui.post(self.ui.set_timing, f"{state.get('timing', '')} \u00b7 total {self.timings['total']:.1f}s")
+        db = self.search_db()
+        if db:
+            try:
+                res["recap"] = db.recap(state["league"], res.get("query_key"))
+            except Exception:
+                log.exception("search history read failed")
         self.ui.post(self.ui.price_show_results, state, res)
         self._remember(state, res)
+        if db:
+            try:
+                db.record(state["league"], res.get("query_key"), state.get("display_name"), res,
+                          lambda l: trade.to_chaos(l, self.ninja.rates))
+            except Exception:
+                log.exception("search history write failed")
+
+    def search_db(self):
+        """The search history database (opened on first use); None if it cannot be opened."""
+        if "_search_db" not in self.__dict__:
+            try:
+                self._search_db = historydb.HistoryDB(SEARCHDB_PATH)
+            except Exception as exc:
+                log.info("search history unavailable: %s", exc)
+                self._search_db = None
+        return self._search_db
 
     def _active_rows(self, state, relax=1.0, only_equip=False):
         out = []
@@ -353,6 +376,7 @@ class Engine:
         if xid:                                                    # bulk exchange: currency, cards, scarabs ...
             try:
                 res = trade.exchange_prices(league, xid)
+                res["query_key"] = historydb.query_key(exchange_id=xid)
                 if res["listings"]:
                     return self._finish(res, rates, "bulk exchange", state)
             except Exception as exc:
@@ -397,12 +421,15 @@ class Engine:
         item = state["item"]
         body = trade.build_query(item, rows, chips, league, opts, rarity, state["corrupted"])
         try:
-            return trade.search_and_fetch(league, body, n_fetch)
+            res = trade.search_and_fetch(league, body, n_fetch)
+            res["query_key"] = historydb.query_key(body)
+            return res
         except trade.TradeError as exc:
             if exc.status == 400 and chips and any(c["enabled"] for c in chips):
                 log.warning("400 with chips - retrying without them: %s", exc)
                 body = trade.build_query(item, rows, [], league, opts, rarity, state["corrupted"])
                 res = trade.search_and_fetch(league, body, n_fetch)
+                res["query_key"] = historydb.query_key(body)
                 res["chips_dropped"] = True
                 return res
             raise
