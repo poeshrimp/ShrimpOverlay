@@ -257,13 +257,64 @@ def make_entry(parent, textvariable=None, width=14, justify="left", size=9, **kw
                     font=(T.FONT, size), **kw)
 
 
+class _CardFace:
+    """The rounded glass face behind a card's children: a Label holding gfx.card_img, kept at the bottom of the
+    stacking order and redrawn only when the card's size or accent changes (never while idle)."""
+
+    def __init__(self, outer, fill, accent):
+        self.outer, self.fill, self.accent_color = outer, fill, accent
+        self.label = tk.Label(outer, bd=0, highlightthickness=0, bg=fill)
+        px, py = int(outer.cget("padx")), int(outer.cget("pady"))     # place() measures from inside the padding
+        self.label.place(x=-px, y=-py, relwidth=1, relheight=1, width=2 * px, height=2 * py)
+        self.label.lower()
+        self._key = None
+        self._img = None
+        self._job = None
+        outer.bind("<Configure>", self._schedule, add="+")
+
+    def _schedule(self, _e=None):
+        if self._job is None:
+            self._job = self.outer.after_idle(self.draw)
+
+    def draw(self):
+        self._job = None
+        try:
+            w, h = self.outer.winfo_width(), self.outer.winfo_height()
+            bg = self.outer.master.cget("bg")
+        except tk.TclError:
+            return
+        key = (w, h, self.accent_color, bg)
+        if w < 8 or h < 8 or key == self._key:
+            return
+        self._key = key
+        from .fx import to_photo
+        self._img = to_photo(gfx.card_img(w, h, self.fill, bg, accent=self.accent_color))
+        if self._img is not None:
+            self.label.configure(image=self._img)
+
+
+class _Accent:
+    """card.accent.configure(bg=colour) recolours the rarity strip (kept compatible with the old Frame strip)."""
+
+    def __init__(self, face):
+        self.face = face
+
+    def configure(self, bg=None, **_kw):
+        if bg and bg != self.face.accent_color:
+            self.face.accent_color = bg
+            self.face._key = None
+            self.face._schedule()
+    config = configure
+
+
 def card(parent, bg=None, accent=None, pady=0):
-    """Raised panel with a hairline border; `accent` adds a 3px coloured strip on the left (item rarity)."""
-    outer = tk.Frame(parent, bg=T.GLASS2 if bg is None else bg, highlightbackground=T.EDGE, highlightthickness=1)
+    """Rounded glass panel. `accent` adds a slim coloured strip on the left (item rarity), recolour it with
+    card.accent.configure(bg=...). Children get a few pixels of inset so they never cover the round corners."""
+    fill = T.GLASS2 if bg is None else bg
+    outer = tk.Frame(parent, bg=fill, padx=8 if accent else 4, pady=4)    # the inset keeps corners / strip visible
+    outer.face = _CardFace(outer, fill, accent)
     if accent:
-        strip = tk.Frame(outer, bg=accent, width=3)
-        strip.pack(side="left", fill="y")
-        outer.accent = strip
+        outer.accent = _Accent(outer.face)
     return outer
 
 

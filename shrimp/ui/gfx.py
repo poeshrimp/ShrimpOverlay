@@ -99,6 +99,32 @@ def _gloss(W, H, top=0.52, alpha=64):
     return lay
 
 
+# -- cards ------------------------------------------------------------------------------------------
+def card_img(w, h, fill=None, bg=None, radius=None, accent=None):
+    """A rounded glass card: the fill lightens a little toward the top, a rim of light runs along the top edge and
+    fades down the sides, corners show `bg`. `accent` paints a slim rounded strip on the left (item rarity)."""
+    w, h = max(int(w), 4), max(int(h), 4)
+    W, H = w * S, h * S
+    r = int(min(radius if radius is not None else T.RADIUS, h / 2, w / 2) * S)
+    fill, bgc = rgb(fill or T.GLASS2), rgb(bg or T.GLASS)
+    img = Image.new("RGBA", (W, H), (*fill, 255))          # flat: children with the same bg blend in seamlessly
+    edge = rgb(T.EDGE)
+    rim = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(rim).rounded_rectangle((0, 0, W - 1, H - 1), radius=r, outline=(*edge, 255), width=S)
+    light = vgrad(W, H, [(0, (255, 244, 222, 70)), (0.35, (255, 244, 222, 12)), (1, (255, 244, 222, 0))])
+    ring = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(ring).rounded_rectangle((0, 0, W - 1, H - 1), radius=r, outline=255, width=S)
+    light.putalpha(ImageChops.multiply(light.getchannel("A"), ring))
+    img = Image.alpha_composite(Image.alpha_composite(img, rim), light)
+    if accent:
+        strip = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        ImageDraw.Draw(strip).rounded_rectangle((S * 2, r * 0.8, S * 5, H - r * 0.8), radius=S * 1.5, fill=(*rgb(accent), 255))
+        img = Image.alpha_composite(img, strip)
+    out = Image.new("RGBA", (W, H), (*bgc, 255))
+    out = Image.alpha_composite(out, _clip(img, rr_mask(W, H, r)))
+    return _down(out, w, h)
+
+
 # -- buttons ------------------------------------------------------------------------------------------
 def button_img(w, h, kind="glass", hover=0.0, pressed=False, color=GOLD, radius=None, disabled=False, sheen=None):
     """kind 'gold': the primary action - a restrained gold gradient. kind 'glass': a quiet outlined button whose

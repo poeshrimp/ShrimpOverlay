@@ -43,6 +43,18 @@ class Ticker(tk.Canvas):
             self._reveal = min(1.0, (now - self._t0) / 1.0)
             self.redraw()
 
+    def _face(self, w, h, accent):
+        """Rounded glass tile (cached: the reveal animation redraws often, the face only changes with size)."""
+        key = (w, h, accent)
+        cache = self.__dict__.setdefault("_faces", {})
+        if key not in cache:
+            from .fx import to_photo
+            from . import gfx
+            if len(cache) > 12:
+                cache.clear()
+            cache[key] = to_photo(gfx.card_img(w, h, T.GLASS2, T.GLASS, accent=accent))
+        return cache[key]
+
     def _icon_ready(self):
         self.after(60, self.redraw)
 
@@ -62,8 +74,11 @@ class Ticker(tk.Canvas):
             x0 = 8 + i * (tw + 8)
             y0, y1 = 6, self.H - 6
             col = T.trend_color(e.get("change"))
-            self.create_rectangle(x0, y0, x0 + tw, y1, fill=T.GLASS2, outline=T.EDGE)
-            self.create_rectangle(x0, y0 + 10, x0 + 2, y1 - 10, fill=col, outline="")
+            face = self._face(int(tw), int(y1 - y0), col)
+            if face is not None:
+                self.create_image(x0, y0, image=face, anchor="nw")
+            else:
+                self.create_rectangle(x0, y0, x0 + tw, y1, fill=T.GLASS2, outline=T.EDGE)
             ph = self.app.icons.photo(e.get("icon"), 26, on_ready=self._icon_ready)
             tx = x0 + 12
             if ph is not None:

@@ -25,6 +25,12 @@ TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), 
 LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUTED}
 
 
+def glass_tint(cfg):
+    """0xAABBGGRR for the frosted backdrop: a warm near-black whose alpha follows Settings > Glass darkness."""
+    dark = min(max(float(cfg.get("glass_darkness", 0.80)), 0.4), 0.97)
+    return (int(dark * 255) << 24) | 0x0B0908
+
+
 class App:
     MIN_W, MIN_H = 520, 460
 
@@ -37,10 +43,11 @@ class App:
         self.root.title(APP_NAME)
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
-        try:
-            self.root.attributes("-alpha", float(cfg.get("window_alpha", 0.96)))
-        except tk.TclError:
-            pass
+        if not T.GLASS_ON:                                  # frosted glass brings its own see-through
+            try:
+                self.root.attributes("-alpha", float(cfg.get("window_alpha", 0.96)))
+            except tk.TclError:
+                pass
         self.root.configure(bg=T.EDGE)
         self.root.tk.call("tk", "scaling", 96 / 72)         # deterministic layout at any DPI
         self._setup_ttk()
@@ -73,6 +80,8 @@ class App:
         self.root.update_idletasks()
         if cfg.get("no_focus_steal", True):
             winutil.set_noactivate(self.root, True)
+        if T.GLASS_ON:
+            winutil.enable_glass(self.root, glass_tint(cfg))
 
     # -- shell ---------------------------------------------------------------------------
     def _setup_ttk(self):

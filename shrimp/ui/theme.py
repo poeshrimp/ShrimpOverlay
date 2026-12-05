@@ -15,6 +15,23 @@ GLASS3 = "#241f1a"      # hover
 EDGE = "#2e2822"        # hairline border
 EDGE_GLOW = "#8f7138"   # the window border breathes toward this
 
+RADIUS = 10             # card corners
+GLASS_ON = False        # True once configure(glass=True) ran: panels are see-through frosted glass
+
+
+def configure(glass: bool) -> None:
+    """Pick the palette before any UI module is imported (gfx copies colours at import time).
+    Glass: the window's base draws pure black, which Windows replaces with the blurred, tinted backdrop; cards and
+    controls are lighter warm tones that sit on it like brighter glass. Off: the solid obsidian look."""
+    global BG, GLASS, GLASS2, GLASS3, EDGE, GLASS_ON
+    GLASS_ON = bool(glass)
+    if GLASS_ON:
+        BG, GLASS = "#000000", "#000000"
+        GLASS2, GLASS3, EDGE = "#1d1915", "#2b251f", "#3b332b"
+    else:
+        BG, GLASS, GLASS2, GLASS3, EDGE = "#0b0a09", "#12100e", "#1a1714", "#241f1a", "#2e2822"
+
+
 # -- text ---------------------------------------------------------------------------------------
 TEXT = "#ece4d4"
 MUTED = "#9a9082"

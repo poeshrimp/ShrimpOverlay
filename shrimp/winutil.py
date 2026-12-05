@@ -383,6 +383,78 @@ def game_exe():
     return None
 
 
+# -- frosted glass (Windows 10 1803+ and Windows 11) ---------------------------------------------------------------
+# SetWindowCompositionAttribute with an accent policy makes DWM blur whatever is behind the window and lay a tint over
+# it; pure-black pixels the window draws then show that frosted backdrop, lighter colours sit on top like brighter glass.
+# The window keeps normal hit-testing (unlike a colour key). Windows 11 gets plain blur-behind: its acrylic accent
+# lags while a window is dragged. Off when the user switched off Windows' "Transparency effects".
+ACCENT_BLURBEHIND, ACCENT_ACRYLIC = 3, 4
+
+
+def windows_build() -> int:
+    if not IS_WIN:
+        return 0
+    try:
+        return int(sys.getwindowsversion().build)
+    except Exception:
+        return 0
+
+
+def transparency_enabled() -> bool:
+    if not IS_WIN:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return bool(winreg.QueryValueEx(k, "EnableTransparency")[0])
+    except OSError:
+        return True                                   # no value: Windows' default is on
+
+
+def glass_supported(build=None, transparency=None) -> bool:
+    build = windows_build() if build is None else build
+    transparency = transparency_enabled() if transparency is None else transparency
+    return build >= 17134 and transparency
+
+
+def accent_for(build) -> int:
+    return ACCENT_BLURBEHIND if build >= 22000 else ACCENT_ACRYLIC
+
+
+def enable_glass(widget, tint=0xC80B0908) -> bool:
+    """Frost a Tk toplevel. tint is 0xAABBGGRR (alpha = how dark the glass is). False when not possible."""
+    if not IS_WIN:
+        return False
+    try:
+        class ACCENT(ctypes.Structure):
+            _fields_ = [("AccentState", ctypes.c_int), ("AccentFlags", ctypes.c_int),
+                        ("GradientColor", ctypes.c_uint), ("AnimationId", ctypes.c_int)]
+
+        class WCAD(ctypes.Structure):
+            _fields_ = [("Attribute", ctypes.c_int), ("Data", ctypes.c_void_p), ("SizeOfData", ctypes.c_size_t)]
+        accent = ACCENT(accent_for(windows_build()), 2, tint & 0xFFFFFFFF, 0)
+        data = WCAD(19, ctypes.cast(ctypes.pointer(accent), ctypes.c_void_p), ctypes.sizeof(accent))   # WCA_ACCENT_POLICY
+        ok = bool(_user32.SetWindowCompositionAttribute(ctypes.c_void_p(_top_hwnd(widget)), ctypes.byref(data)))
+        round_corners(widget)
+        return ok
+    except Exception as exc:
+        log.debug("enable_glass failed: %s", exc)
+        return False
+
+
+def round_corners(widget) -> bool:
+    """Windows 11 draws the window with rounded corners (DWMWA_WINDOW_CORNER_PREFERENCE); a no-op elsewhere."""
+    if not IS_WIN or windows_build() < 22000:
+        return False
+    try:
+        pref = ctypes.c_int(2)                                        # DWMWCP_ROUND
+        return ctypes.windll.dwmapi.DwmSetWindowAttribute(ctypes.c_void_p(_top_hwnd(widget)), 33,
+                                                          ctypes.byref(pref), ctypes.sizeof(pref)) == 0
+    except Exception:
+        return False
+
+
 def restore_foreground(hwnd) -> None:
     """Hand keyboard focus back to the game after the user typed into the overlay."""
     if not (IS_WIN and hwnd):

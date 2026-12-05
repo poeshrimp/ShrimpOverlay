@@ -85,7 +85,9 @@ manual key press or click, the user knows what is read).
 Unique price checks also show the **dust** Faustus gives for that exact item (its item level, quality and influence).
 
 ## Look
-Warm obsidian, glass and liquid gold; item names in the game's rarity colours. Path of Exile's typeface **Fontin** is used if it is
+Frosted glass and liquid gold: on Windows 10 (1803+) and Windows 11 the window is real frosted glass - the game shows
+through blurred and darkened behind rounded glass cards (Settings > Frosted glass window; it follows Windows'
+"Transparency effects" switch and falls back to warm obsidian). Item names in the game's rarity colours. Path of Exile's typeface **Fontin** is used if it is
 installed (or dropped into `assets\fonts`); otherwise the bundled **Alegreya SC** (SIL Open Font License). Settings > Animations turns
 all motion off.
 

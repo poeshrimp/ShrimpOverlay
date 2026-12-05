@@ -29,10 +29,11 @@ class Flyout:
         self.win.withdraw()
         self.win.overrideredirect(True)
         self.win.attributes("-topmost", True)
-        try:
-            self.win.attributes("-alpha", float(app.cfg.get("window_alpha", 0.96)))
-        except tk.TclError:
-            pass
+        if not T.GLASS_ON:
+            try:
+                self.win.attributes("-alpha", float(app.cfg.get("window_alpha", 0.96)))
+            except tk.TclError:
+                pass
         self.win.configure(bg=T.EDGE)
         self.body = tk.Frame(self.win, bg=T.GLASS)
         self.body.place(x=1, y=1, relwidth=1.0, relheight=1.0, width=-2, height=-2)
@@ -46,6 +47,9 @@ class Flyout:
         self._build()
         self.win.update_idletasks()
         winutil.set_noactivate(self.win, True)
+        if T.GLASS_ON:
+            from .app import glass_tint
+            winutil.enable_glass(self.win, glass_tint(app.cfg))
 
     # -- content ----------------------------------------------------------------------------------
     def _build(self):

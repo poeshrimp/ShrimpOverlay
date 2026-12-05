@@ -28,6 +28,8 @@ def main():
         log.info("another copy is already running - exiting")
         return
     winutil.lower_priority()
+    from shrimp.ui import theme                            # before any other UI module: they copy the palette
+    theme.configure(bool(cfg.get("glass", True)) and winutil.glass_supported())
 
     from shrimp.engine import Engine
     from shrimp.ui.app import App

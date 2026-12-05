@@ -382,6 +382,9 @@ class SettingsTab(tk.Frame):
         toggle(g, "Animations", "animations", lambda on: setattr(app.anim, "enabled", on), hint="tab glide, graph draw-in")
         toggle(g, "Re-search when filters change", "auto_search_on_change", hint="1.3 s delay")
         toggle(g, "Never steal game focus", "no_focus_steal", hint="restart to apply")
+        from .. import winutil
+        toggle(g, "Frosted glass window", "glass",
+               hint="restart to apply" if winutil.glass_supported() else "needs Windows 10/11 transparency effects")
         self.margin = entry(g, "Close distance (px)", cfg.get("leave_margin", 70), 8)
         self.margin.trace_add("write", lambda *a: self._num(self.margin, "leave_margin", 20, 600))
         tk.Frame(g, bg=T.GLASS2, height=6).pack()

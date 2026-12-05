@@ -41,6 +41,10 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   (an earlier "base only" fallback was the root cause of wrong prices). Label relaxed searches; say what was searched (`_scope_text`).
 * Non-unique items are searched by **trade category + "nonunique" rarity** (like Awakened/Scalpel), exact base only via the "Exact base" chip.
 * Do not invent data (icons, prices, drop sources). Real graphics come from the CDN; placeholders are neutral tiles.
+* Glass: `theme.configure(glass)` runs in `shrimp_overlay.main` BEFORE other UI imports (gfx copies colours at import).
+  Glass palette = black base (`T.GLASS`), which DWM replaces with the blurred backdrop (`winutil.enable_glass`: acrylic
+  accent on Win10, blur-behind on Win11, rounded corners on 11); never use pure #000000 for anything that must look
+  solid. `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
 * UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny
   light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing.
 * **tkinter gotcha:** never name widget attributes `_w`, `master`, `children`, `tk`, `widgetName`, `_name` ... (Tk internals). It broke `RangeSlider` once.

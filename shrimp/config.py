@@ -94,6 +94,8 @@ DEFAULT_CONFIG = {
     "macros": [{"key": "", "command": "/dnd"}, {"key": "", "command": "/kingsmarch"},
                {"key": "", "command": "/invite {last}"}, {"key": "", "command": "/tradewith {last}"},
                {"key": "", "command": "@{last} thanks, good luck!"}, {"key": "", "command": "/exit"}],
+    "glass": True,               # frosted-glass window (Windows 10 1803+ / 11 with transparency effects on)
+    "glass_darkness": 0.80,      # 0.4 (clear) .. 0.97 (nearly solid)
     "trade_companion": True,     # pop-up for trade whispers, read from the game's logs/Client.txt
     "client_log": "",            # path to Client.txt; empty = find it next to the running game
     "trade_replies": {"thanks": "@{name} thanks, good luck!", "busy": "@{name} busy, I'll invite you shortly",

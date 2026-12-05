@@ -71,10 +71,11 @@ class TradePopup:
         w = self.win = tk.Toplevel(self.app.root)
         w.overrideredirect(True)
         w.attributes("-topmost", True)
-        try:
-            w.attributes("-alpha", float(self.app.cfg.get("window_alpha", 0.96)))
-        except tk.TclError:
-            pass
+        if not T.GLASS_ON:
+            try:
+                w.attributes("-alpha", float(self.app.cfg.get("window_alpha", 0.96)))
+            except tk.TclError:
+                pass
         w.configure(bg=T.EDGE)
         inner = tk.Frame(w, bg=T.GLASS)
         inner.pack(fill="both", expand=True, padx=1, pady=1)
@@ -94,6 +95,9 @@ class TradePopup:
         self._place()
         w.update_idletasks()
         winutil.set_noactivate(w, True)
+        if T.GLASS_ON:
+            from .app import glass_tint
+            winutil.enable_glass(w, glass_tint(self.app.cfg))
 
     def _place(self):
         pos = self.app.cfg.get("trade_pos")
