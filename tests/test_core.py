@@ -1,6 +1,7 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 
 import samples as S
 from shrimp import clipboard, icons, itemtext, items, ninja as nj, trade
@@ -18,7 +19,7 @@ class ParserTests(unittest.TestCase):
         kinds = [(m["text"], m["kind"]) for m in p["mods"]]
         self.assertIn(("+6% to Chaos Damage over Time Multiplier", "implicit"), kinds)
         self.assertIn(("+28 to maximum Life", "explicit"), kinds)
-        self.assertEqual((p["item_level"], p["quality"], p["links"], p["socket_count"]), (86, 20, 6, 6))
+        self.assertEqual((p["item_level"], p["quality"], p["links"], p["socket_count"]), (86, 20, 4, 4))
         self.assertIn("corrupted", p["flags"])
         self.assertTrue(p["is_armour"] and not p["is_weapon"])
 
@@ -266,12 +267,21 @@ class TradeAndEconomyTests(unittest.TestCase):
 
     def test_query_shape_with_links_chip(self):
         rows = [{"kind": "stat", "id": "explicit.life", "enabled": True, "min": 80, "max": None}]
-        ctx = itemtext.to_ctx(itemtext.parse(S.RARE_GLOVES))
+        chest = S.RARE_GLOVES.replace("Item Class: Gloves", "Item Class: Body Armours").replace(
+            "Sockets: R-G-B-B", "Sockets: R-G-B-B-G-R")
+        ctx = itemtext.to_ctx(itemtext.parse(chest))
         chips = build_chips({"category": "armour", "unique": False}, ctx, {"links", "ilvl", "quality"})
         self.assertIn("6L", [c["label"] for c in chips])
-        q = trade.build_query({"type": "Apothecary's Gloves", "category": "armour"}, rows, chips, "L", {}, "rare")["query"]
+        q = trade.build_query({"type": "Astral Plate", "category": "armour"}, rows, chips, "L", {}, "rare")["query"]
         self.assertEqual(q["filters"]["socket_filters"]["filters"]["links"], {"min": 6})
         self.assertEqual(q["stats"][0]["filters"][0]["value"], {"min": 80})
+
+    def test_no_links_chip_on_items_that_cannot_have_six_sockets(self):
+        bad = S.RARE_GLOVES.replace("Sockets: R-G-B-B", "Sockets: R-G-B-B-G-R")     # impossible on gloves
+        ctx = itemtext.to_ctx(itemtext.parse(bad))
+        self.assertEqual(ctx["links"], 6)
+        chips = build_chips({"category": "armour", "unique": False}, ctx, {"links", "ilvl"})
+        self.assertNotIn("links", [c["key"] for c in chips])
 
     def test_chip_ids_unknown_to_the_trade_site_are_dropped(self):
         ctx = itemtext.to_ctx(itemtext.parse(S.RARE_GLOVES))
@@ -379,6 +389,13 @@ class EngineFlow(unittest.TestCase):
         st = self.state(S.RARE_GLOVES.replace("+28 to maximum Life", "+28 to maximum Life of the Whale"))
         self.assertEqual(len(st["unmatched_info"]), 1)
         self.assertEqual(st["unmatched_info"][0]["suggestions"][0]["norm"], "# to maximum life")
+
+
+class Isolation(unittest.TestCase):
+    def test_tests_never_touch_the_real_data_folder(self):
+        import tempfile
+        from shrimp import config
+        self.assertTrue(os.path.abspath(config.TMP).startswith(os.path.abspath(tempfile.gettempdir())), config.TMP)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-os.environ.setdefault("LOCALAPPDATA", os.path.join(HERE, "_preview_data"))
+os.environ["LOCALAPPDATA"] = os.path.join(HERE, "_preview_data")    # never the real data folder
 
 from PIL import Image, ImageDraw, ImageGrab  # noqa: E402
 
@@ -154,6 +154,8 @@ def main(out):
         grab(os.path.join(out, "price_item.png"), app.root)
         scroll_to(app.tabs["price"], 0.55)
         grab(os.path.join(out, "price_filters.png"), app.root)
+        scroll_to(app.tabs["price"], 1.0)
+        grab(os.path.join(out, "price_listings.png"), app.root)
         scroll_to(app.tabs["price"], 0.0)
         app.tabs["price"].show_error("The game did not copy anything.\nHover an item in the game window and press the hotkey again.")
         grab(os.path.join(out, "price_error.png"), app.root)

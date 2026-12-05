@@ -2,6 +2,7 @@
 import os, sys, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 import stub_tk
 stub_tk.install()
 import samples as S
@@ -250,7 +251,6 @@ class UIFlow(unittest.TestCase):
         self.eng.recheck = sent.append
         self.tabs["history"]._recheck("Rarity: Rare\nX\n")
         self.assertEqual(sent, ["Rarity: Rare\nX\n"])
-        self.assertTrue(self.app.locked)
 
     def test_price_tab_idle_hint_follows_the_hotkey(self):
         pt = self.tabs["price"]

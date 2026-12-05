@@ -106,6 +106,12 @@ RULES = [
 ]
 
 
+def source_norms(pseudo_text) -> set:
+    """Normalised texts of the modifiers that feed the combined total `pseudo_text`."""
+    n = norm_stat(pseudo_text)
+    return {s["norm"] for r in RULES if norm_stat(r["pseudo"]) == n for s in r["stats"]}
+
+
 def pseudo_index(stat_db) -> dict:
     """normalised pseudo text -> (trade id, display text), from the live trade-stat catalogue."""
     out = {}

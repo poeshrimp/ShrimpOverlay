@@ -15,7 +15,7 @@ show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > U
 ## Hotkeys
 | Key | What |
 |---|---|
-| **Ctrl+D** | Price check. Opens next to the item and **closes when you move the mouse away** (hold Ctrl to keep it). |
+| **Ctrl+D** | Price check. Opens next to the item and **closes when you move the mouse away** from the item and the window; once you have moved into the window it closes when you leave it. Hold Ctrl to keep it, or click "pin" in the footer. |
 | **Ctrl+Alt+D** | Price check in a **locked window** that stays until Esc - for tweaking filters. Also shows tiers and roll ranges. |
 | **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
 | F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |
@@ -40,6 +40,12 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 * **One listing per seller** (on by default) so a single price-fixer cannot fill the cheapest rows; optional "only listings newer than".
 * A ticked modifier is **never dropped behind your back**. With no exact matches the same modifiers are searched with 20% lower rolls
   (labelled); a line under the listings always says what was searched. Fewer than 3 matches is flagged as a guess.
+* **Click a seller** to see the item they listed: name, base, item level, sockets, influences and every modifier, with a ✓ on the
+  modifiers your ticked filters searched for - so you can see why it costs what it costs.
+* **It learns how you price** (like Scalpel's adaptive defaults): when you keep ticking or unticking the same filter on the same kind of
+  item, it starts doing that for you after 2 checks (or 5, or never - Settings > Trade search). A learned tick has a small bulb next to
+  it and is counted in the line under the listings. Old habits fade over a few weeks; "Forget my habits" clears them. Stored only on
+  your PC.
 * Stacks are priced as the stack (total and price each). Repeating a search within a minute costs no trade-site requests.
 
 ## Tabs

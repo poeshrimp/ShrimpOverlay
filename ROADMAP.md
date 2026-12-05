@@ -24,7 +24,7 @@ start - free, local, no accounts.
 1. **Tiers and roll ranges** from a built-in modifier database (the main accuracy gap on rares) - see "Quality" below.
 2. **Empty affix filter** ("# Empty Prefix / Suffix Modifiers", like Awakened) and cluster-jewel passive-count rules.
 3. **Quick price**: a tiny result bubble (no window) for fast checks while mapping; the full window stays for deeper work.
-4. **Remember how you price**: per item class, which filters you keep on, and the slider position you prefer (Scalpel idea).
+4. **Remember how you price** - filters: done (`learning.py`, bulb). Still open: the roll position you prefer per item class.
 5. **UI scale and theme** (the palette is already centralised in `shrimp/ui/theme.py`).
 6. **Currency exchange depth**: show how many are listed at the top prices, not only the cheapest.
 

@@ -10,7 +10,7 @@ from collections import deque
 
 APP_NAME = "Shrimp Overlay"
 APP_ID = "ShrimpOverlay-POE1"            # data folder name in %LOCALAPPDATA% (kept so settings survive)
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 DISPLAY_VERSION = f"PoE1 v{VERSION}"
 CONTACT = "community price-check overlay, not affiliated with GGG"
 GITHUB_REPO = "poeshrimp/ShrimpOverlay"      # releases are published here (see RELEASING.md)
@@ -60,7 +60,8 @@ DEFAULT_CONFIG = {
     "auto_search_on_change": False,
     "listings_fetch": 10,        # 10 = one fetch call, 20 = two
     "collapse_listings": True,   # one listing per seller (a single price-fixer cannot fill the cheapest rows)
-    "listed_within": "",         # "" = any time, else 1day / 3days / 1week / 2weeks / 1month / 2months
+    "listed_within": "",
+    "learn_filters": "normal",   # tick filters the way you usually do (Scalpel-style): normal / careful / off         # "" = any time, else 1day / 3days / 1week / 2weeks / 1month / 2months
     "ninja_refresh_minutes": 60,
     "scry_min_card_value": 5,    # chaos; cheaper cards are ignored in Scry
     "layout_grades": {},         # your own map layout grades {"Strand": "A"}

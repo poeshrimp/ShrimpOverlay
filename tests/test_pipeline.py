@@ -2,7 +2,7 @@
 import os, sys, tempfile, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp())
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 import samples as S
 from shrimp import icons, itemtext, ninja as nj
 from shrimp.ui import fonts, theme as T

@@ -24,7 +24,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` header/tab bar/table/helpers,
   `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
 * Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
-  `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_updater.py` the self-update.
+  `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_overlay_behaviour.py` close rules, listed items, learning; `tests/test_updater.py` the self-update.
 
 ## Rules that matter
 * **Honest prices.** Never show a price for a different search than the one the user set up. No silent dropping of ticked modifiers
@@ -54,6 +54,10 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 ## Next up (details in ROADMAP.md)
 1. **Tiers / roll ranges** from a mod database (RePoE / poe.ninja data) so default ticking and min rolls follow tier + percentile like Awakened.
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers", Awakened `showHasEmptyModifier`) and cluster-jewel passive-count rules.
-3. Quick-price bubble. 4. Remember how the user prices (per item class). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
+3. Quick-price bubble. 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
+* In 1.0.1: learned filter ticks (`learning.py`, after Scalpel's adaptive defaults: context levels, empirical-Bayes shrinkage,
+  7-week half-life; `learned=True` rows get a bulb), listed-item details under a clicked seller (`trade.item_details`), close rules
+  in `ui/leave.py` (Awakened WidgetAreaTracker idea) + footer pin, links chip only for 6-socket classes. Tests import
+  `tests/_isolate.py` first so they never write into the real `%LOCALAPPDATA%` folder.

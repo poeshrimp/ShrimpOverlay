@@ -213,7 +213,7 @@ def to_ctx(p: dict) -> dict:
     return {"flags": set(p["flags"]), "item_level": p["item_level"], "quality": p["quality"],
             "gem_level": p["gem_level"], "map_tier": p["map_tier"], "stack": p["stack"],
             "stack_max": p["stack_max"], "is_weapon": p["is_weapon"], "is_armour": p["is_armour"],
-            "links": p["links"], "sockets": p["socket_count"]}
+            "links": p["links"], "sockets": p["socket_count"], "item_class": p["item_class"]}
 
 
 def display_props(p: dict, limit: int = 8):

@@ -174,6 +174,12 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
     return rows
 
 
+# only these can roll 5 or 6 sockets; on anything else a "5L/6L" reading is bad item text, and a links filter would
+# match nothing at all (a pair of gloves is never 6-linked)
+SIX_SOCKET_CLASSES = {"Body Armours", "Bows", "Staves", "Warstaves", "Two Hand Swords", "Two Hand Axes",
+                      "Two Hand Maces"}
+
+
 def build_chips(item, ctx, filter_ids=None):
     """Item-level toggles. `filter_ids` (set) = ids the live trade API accepts;
     chips whose filter id is unknown are dropped so a bad id can never break a search."""
@@ -188,7 +194,8 @@ def build_chips(item, ctx, filter_ids=None):
                           "value": {"option": "true"}, "enabled": True})
     cat = (item.get("category") or "")
     links = ctx.get("links") or 0
-    if links >= 5 and ok("links"):
+    item_class = ctx.get("item_class")
+    if links >= 5 and ok("links") and (not item_class or item_class in SIX_SOCKET_CLASSES):
         chips.append({"key": "links", "label": f"{links}L", "group": "socket_filters", "fid": "links",
                       "value": {"min": links}, "enabled": True})
     if ctx.get("item_level") and cat in ("weapons", "armour", "accessories", "jewels", "flasks") \

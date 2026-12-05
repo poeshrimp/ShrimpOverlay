@@ -1,7 +1,7 @@
 """Self-update: release lookup, checksum enforcement, trusted hosts, and the UI-facing state machine."""
 import hashlib, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-os.environ.setdefault("LOCALAPPDATA", tempfile.mkdtemp())
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 import requests
 from shrimp import updater as U
 

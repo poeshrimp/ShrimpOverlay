@@ -2,6 +2,7 @@
 import os, sys, threading, time, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 import stub_tk
 stub_tk.install()
 from shrimp.config import load_config
@@ -109,12 +110,47 @@ class Plumbing(unittest.TestCase):
         A.winutil.key_down = lambda vk: False
         app._poll_leave()
         app._wake_time = time.time() - 5
-        A.winutil.key_down = lambda vk: True                       # Ctrl held (holding Ctrl keeps it open)
+        A.winutil.ctrl_held = lambda: True                         # Ctrl held (holding Ctrl keeps it open)
         app._poll_leave()
-        A.winutil.key_down = lambda vk: False
+        A.winutil.ctrl_held = lambda: False
         app.locked = True                                          # Ctrl+Alt+D
         app._poll_leave()
         self.assertEqual(hides, [])
+
+    def test_after_entering_the_window_leaving_it_closes_it_even_near_the_item(self):
+        import shrimp.ui.app as A
+        app = self.make()
+        hides = []
+        app.hide = lambda *a, **k: hides.append(1)
+        app.visible, app.locked, app._entered = True, False, False
+        app._wake_time = time.time() - 5
+        A.winutil.ctrl_held = lambda: False
+        r = app.root
+        x, y, w, h = r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height()
+        app._anchor = (x + w + 150, y + 20)                        # the item, right of the window
+        A.winutil.cursor_pos = lambda: (x + w + 150, y + 20)       # still over the item: stays
+        app._poll_leave()
+        A.winutil.cursor_pos = lambda: (x + 5, y + 5)              # into the window
+        app._poll_leave()
+        self.assertEqual((hides, app._entered), ([], True))
+        A.winutil.cursor_pos = lambda: (x + w + 150, y + 20)       # back over the item, away from the window
+        app._poll_leave()
+        self.assertEqual(hides, [1])
+
+    def test_typing_does_not_pin_the_window_for_good(self):
+        app = self.make()
+        app.wake((300, 300), {"left": 0, "top": 0, "width": 1920, "height": 1080}, locked=False)
+        app.begin_text()
+        app.end_text()
+        self.assertFalse(app.locked)
+
+    def test_pin_label_toggles_the_lock(self):
+        app = self.make()
+        app.set_locked(False)
+        self.assertIn("pin", app.lock_text.cget("text"))
+        app.set_locked(not app.locked)
+        self.assertTrue(app.locked)
+        self.assertIn("PINNED", app.lock_text.cget("text"))
 
     def test_wake_sets_locked_state_and_label(self):
         app = self.make()

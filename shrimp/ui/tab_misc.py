@@ -228,7 +228,6 @@ class HistoryTab(tk.Frame):
     def _recheck(self, raw):
         if not raw or not self.app.engine:
             return
-        self.app.locked = True                      # you are working in the window: it must not close on its own
         self.app.show_tab("price")
         self.app.engine.recheck(raw)
 
@@ -247,6 +246,7 @@ class SettingsTab(tk.Frame):
                ("check_locked", "Price check  (window stays open)"),
                ("web", "Open trade search"), ("wiki", "Open item on the wiki"), ("poedb", "Open item on poedb"),
                ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"), ("hide", "Hide"), ("quit", "Quit"))
+    LEARN = (("normal", "after 2 checks"), ("careful", "after 5 checks"), ("off", "off"))
     LISTED = (("", "any time"), ("1day", "1 day"), ("3days", "3 days"), ("1week", "1 week"), ("2weeks", "2 weeks"),
               ("1month", "1 month"), ("2months", "2 months"))
 
@@ -345,12 +345,25 @@ class SettingsTab(tk.Frame):
         t = section("Trade search")
         toggle(t, "One listing per seller", "collapse_listings", hint="a price-fixer fills one row, not ten")
         row = tk.Frame(t, bg=T.GLASS2)
-        row.pack(fill="x", padx=12, pady=(4, 10))
+        row.pack(fill="x", padx=12, pady=(4, 4))
         _lbl(row, "Only listings newer than", T.TEXT, 9, False, T.GLASS2).pack(side="left")
         self.listed = ttk.Combobox(row, state="readonly", width=12, values=[lbl for _, lbl in self.LISTED])
         self.listed.set(dict(self.LISTED).get(cfg.get("listed_within") or "", "any time"))
         self.listed.pack(side="right")
         self.listed.bind("<<ComboboxSelected>>", self._listed_changed)
+        row = tk.Frame(t, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(0, 4))
+        _lbl(row, "Learn which filters I tick", T.TEXT, 9, False, T.GLASS2).pack(side="left")
+        _lbl(row, "a bulb marks a learned tick", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
+        self.learn = ttk.Combobox(row, state="readonly", width=13, values=[lbl for _, lbl in self.LEARN])
+        self.learn.set(dict(self.LEARN).get(cfg.get("learn_filters", "normal"), "after 2 checks"))
+        self.learn.pack(side="right")
+        self.learn.bind("<<ComboboxSelected>>", self._learn_changed)
+        row = tk.Frame(t, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(2, 10))
+        self.learn_note = _lbl(row, "", T.DIM, 8, False, T.GLASS2)
+        self.learn_note.pack(side="left")
+        Button(row, "Forget my habits", self._forget_habits, kind="glass", height=26, size=8).pack(side="right")
 
         # economy -----------------------------------------------------------------------------------------
         e = section("Economy")
@@ -424,6 +437,17 @@ class SettingsTab(tk.Frame):
         names = trade.list_leagues()
         if names:
             self.app.post(lambda: self.league.configure(values=["(auto)"] + names))
+
+    def _learn_changed(self, _e=None):
+        label = self.learn.get()
+        self.app.cfg["learn_filters"] = next((k for k, lbl in self.LEARN if lbl == label), "normal")
+        save_config(self.app.cfg)
+
+    def _forget_habits(self):
+        eng = self.app.engine
+        if eng is not None:
+            eng.learner.reset()
+        self.learn_note.configure(text="Forgotten - filters start from the defaults again.")
 
     def _listed_changed(self, _e=None):
         label = self.listed.get()

@@ -259,6 +259,19 @@ def key_down(vk: int) -> bool:
     return bool(IS_WIN and (_user32.GetAsyncKeyState(vk) & 0x8000))
 
 
+def ctrl_held() -> bool:
+    """Is Ctrl really held? Windows' async key state can stay "down" after a keyboard hook swallowed the key-up
+    (the `keyboard` library does this with suppressed hotkeys) - then a transient window would never close. When the
+    `keyboard` hook runs, its own record of key events must agree."""
+    if not key_down(VK_CONTROL):
+        return False
+    try:
+        import keyboard
+        return bool(keyboard.is_pressed("ctrl"))
+    except Exception:
+        return True
+
+
 if IS_WIN:
     from ctypes import wintypes as _wt
 

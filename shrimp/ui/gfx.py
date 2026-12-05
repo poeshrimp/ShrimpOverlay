@@ -332,6 +332,31 @@ def placeholder_icon(size, color="#9a9082"):
     return _down(img, size, size)
 
 
+def bulb_img(size, color=GOLD, glow=True):
+    """A small light bulb: marks a filter whose default tick was learned from how you price (learning.py)."""
+    W = size * S
+    col = rgb(color)
+    img = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    cx, r = W / 2, W * 0.27
+    cy = W * 0.40
+    if glow:
+        halo = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+        ImageDraw.Draw(halo).ellipse((cx - r * 1.6, cy - r * 1.6, cx + r * 1.6, cy + r * 1.6), fill=(*col, 70))
+        img = Image.alpha_composite(img, halo.filter(ImageFilter.GaussianBlur(W * 0.08)))
+        d = ImageDraw.Draw(img)
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(*col, 255))                       # the glass
+    nw = r * 0.95                                                                       # the neck
+    d.polygon([(cx - r * 0.78, cy + r * 0.55), (cx + r * 0.78, cy + r * 0.55), (cx + nw * 0.55, W * 0.74),
+               (cx - nw * 0.55, W * 0.74)], fill=(*col, 255))
+    base = mix(col, PANEL, 0.35)
+    for i, y in enumerate((W * 0.76, W * 0.84)):                                        # the screw base
+        w2 = nw * (0.55 - i * 0.08)
+        d.rounded_rectangle((cx - w2, y, cx + w2, y + W * 0.055), radius=int(S), fill=(*base, 255))
+    d.ellipse((cx - r * 0.45, cy - r * 0.55, cx - r * 0.05, cy - r * 0.15), fill=(255, 255, 255, 150))   # shine
+    return _down(img, size, size)
+
+
 def card_glyph(w, h):
     """Small stand-in for a divination card (used only if the game's real card icon cannot be downloaded)."""
     W, H = w * S, h * S

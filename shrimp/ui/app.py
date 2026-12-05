@@ -16,7 +16,7 @@ from tkinter import ttk
 from .. import winutil
 from ..config import APP_NAME, DISPLAY_VERSION, log, save_config
 from ..icons import IconStore
-from . import fonts, theme as T
+from . import fonts, leave, theme as T
 from .flyout import Flyout
 from .widgets import Animator, GlassHeader, TabBar
 
@@ -56,6 +56,7 @@ class App:
         self.on_quit = []                      # cleanup callbacks (tray, hotkeys ...)
         self._wake_time = 0.0
         self._anchor = None                    # where the item was when the window opened
+        self._entered = False                  # the cursor has been inside the window since it opened
         self._last_motion = 0.0
         self.icons = IconStore(self.post)      # the game's real item graphics
         self.anim = Animator(self.root, enabled=bool(cfg.get("animations", True)))
@@ -116,8 +117,10 @@ class App:
         grip.pack(side="right", padx=(0, 4))
         grip.bind("<ButtonPress-1>", self._rs_start)
         grip.bind("<B1-Motion>", self._rs_move)
-        self.lock_text = tk.Label(foot, text="", bg=T.GLASS, fg=T.GOLD, font=(T.FONT, 8, "bold"))
+        # click to pin / unpin: a pinned window never closes by itself
+        self.lock_text = tk.Label(foot, text="", bg=T.GLASS, fg=T.GOLD, font=(T.FONT, 8, "bold"), cursor="hand2")
         self.lock_text.pack(side="right", padx=6)
+        self.lock_text.bind("<Button-1>", lambda e: self.set_locked(not self.locked))
         self.timing_text = tk.Label(foot, text="", bg=T.GLASS, fg=T.DIM, font=(T.FONT, 8))
         self.timing_text.pack(side="right", padx=6)
         # shown only while an update exists: click opens Settings > Updates
@@ -287,8 +290,8 @@ class App:
     def wake(self, cursor=None, mon=None, locked=False):
         self._wake_time = time.time()
         self._anchor = cursor
-        self.locked = bool(locked)
-        self.lock_text.configure(text="\u25cf LOCKED \u00b7 Esc closes" if self.locked else "")
+        self._entered = False
+        self.set_locked(locked)
         if cursor:
             self.place_near(cursor, mon)
         self.root.deiconify()
@@ -297,6 +300,14 @@ class App:
         self.visible = True
         if self.cfg.get("no_focus_steal", True) and not self._text_mode:
             winutil.set_noactivate(self.root, True)
+
+    def set_locked(self, on):
+        """Pinned windows never close by themselves; the footer label shows the state and toggles it on click."""
+        self.locked = bool(on)
+        if self.locked:
+            self.lock_text.configure(text="● PINNED · Esc closes", fg=T.GOLD)
+        else:
+            self.lock_text.configure(text="○ pin", fg=T.DIM)
 
     def wake_manual(self):
         self.wake(None, None, True)             # opened by hand: stay open
@@ -356,8 +367,7 @@ class App:
         w = self.header.winfo_width()
         self._drag = None if e.x >= w - 70 else (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
         if self._drag:
-            self.locked = True                          # you moved it by hand: it should stay
-            self.lock_text.configure(text="\u25cf LOCKED \u00b7 Esc closes")
+            self.set_locked(True)                       # you moved it by hand: it should stay
 
     def _drag_move(self, e):
         if getattr(self, "_drag", None):
@@ -382,7 +392,8 @@ class App:
         entry.bind("<Return>", lambda e: (self.end_text(), self.root.focus_set()), add="+")
 
     def begin_text(self):
-        self.locked = True                              # typing in the window: never auto-close
+        # typing: the window cannot close while text mode is on (see _poll_leave), but it is not pinned for good -
+        # once the cursor leaves it, it closes like any other transient window
         if self.cfg.get("no_focus_steal", True) and not self._text_mode:
             self._prev_fg = winutil.foreground_window()       # the game, to give focus back afterwards
             self._text_mode = True
@@ -409,29 +420,19 @@ class App:
                 return
             w = w.master
 
-    def _rect_distance(self, cx, cy, x, y, w, h):
-        dx = max(x - cx, 0, cx - (x + w))
-        dy = max(y - cy, 0, cy - (y + h))
-        return math.hypot(dx, dy)
-
     def _poll_leave(self):
-        """A transient window closes once the cursor strays from both the window (and its card panel) and the
-        item it was opened for. Holding Ctrl keeps it open."""
+        """A transient window closes once the cursor strays (rules in leave.py). Holding Ctrl keeps it open."""
         try:
             if (self.visible and not self.locked and not self._text_mode
-                    and time.time() - self._wake_time > 0.6 and not winutil.key_down(winutil.VK_CONTROL)):
-                cx, cy = winutil.cursor_pos()
-                margin = float(self.cfg.get("leave_margin", 70))
+                    and time.time() - self._wake_time > 0.6 and not winutil.ctrl_held()):
                 r = self.root
-                near = self._rect_distance(cx, cy, r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(),
-                                           r.winfo_height()) <= margin
-                if not near and self.flyout.progress > 0:
+                rects = [(r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height())]
+                if self.flyout.progress > 0:
                     f = self.flyout.win
-                    near = self._rect_distance(cx, cy, f.winfo_x(), f.winfo_y(), f.winfo_width(),
-                                               f.winfo_height()) <= margin
-                if not near and self._anchor:
-                    near = math.hypot(cx - self._anchor[0], cy - self._anchor[1]) <= margin
-                if not near:
+                    rects.append((f.winfo_x(), f.winfo_y(), f.winfo_width(), f.winfo_height()))
+                close, self._entered = leave.decide(winutil.cursor_pos(), rects, self._anchor,
+                                                    float(self.cfg.get("leave_margin", 70)), self._entered)
+                if close:
                     self.hide()
         except Exception:
             log.exception("leave poll failed")

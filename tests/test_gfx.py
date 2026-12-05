@@ -1,5 +1,6 @@
 import os, sys, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
 from PIL import Image
 from shrimp.ui import gfx, theme as T
 from shrimp.ui.graphmodel import GraphModel

@@ -5,9 +5,9 @@ import datetime as dt
 import threading
 import tkinter as tk
 
-from .. import trade
+from .. import pseudo, trade
 from ..filters import or_ids, slider_domain
-from ..statmatch import extract_numbers
+from ..statmatch import extract_numbers, norm_stat
 from . import theme as T
 from . import fx, gfx
 from .fx import Button, Check, Chip, RangeSlider
@@ -44,6 +44,20 @@ def next_variant(row):
     g, wide = states[(states.index(cur) + 1) % len(states)] if cur in states else states[0]
     row["group"], row["id"] = g, variants[g]
     row["any_of"] = or_ids(g, variants) if wide else None
+
+
+def searched_norms(state):
+    """Normalised texts of the modifiers the last search required (ticked stat rows, plus the mods a ticked
+    combined total was built from) - used to mark them in a listed item."""
+    out = set()
+    for r in (state or {}).get("rows") or ():
+        if not r.get("enabled"):
+            continue
+        if r["kind"] == "stat":
+            out.add(norm_stat(r["text"]))
+        elif r["kind"] == "pseudo":
+            out |= pseudo.source_norms(r["text"])
+    return frozenset(out)
 
 
 def pseudo_sources_text(row):
@@ -405,8 +419,9 @@ class PriceTab(tk.Frame):
             Button(row, "Loosen rolls 20%", self._loosen, kind="glass", height=26, size=8).pack(side="left")
             Button(row, "Price the base only", self._base_only, kind="glass", height=26, size=8,
                    color=T.CYAN).pack(side="left", padx=6)
+        wanted = searched_norms(state)
         for l in listings[:self._engine().cfg.get("listings_fetch", 10)]:
-            self._listing_row(l)
+            self._listing_row(l, wanted)
         self.note.configure(text=self._scope_text(state, res))
 
     def _scope_text(self, state, res):
@@ -422,6 +437,15 @@ class PriceTab(tk.Frame):
         else:
             what = f"base type {state['item'].get('type') or state['display_name']}"
         text = f"Searched: {what}  \u00b7  {mods}"
+        if res.get("collapsed"):
+            text += "  \u00b7  one listing per seller"
+        if res.get("listed_within"):
+            text += f"  \u00b7  listed within {LISTED_LABEL.get(res['listed_within'], res['listed_within'])}"
+        if res.get("cached"):
+            text += "  \u00b7  from the last minute"
+        if state.get("learned"):
+            n = state["learned"]
+            text += f"  \u00b7  {n} filter{'s' if n != 1 else ''} ticked by your habits (bulb)"
         if stage not in (None, "exact"):
             text = f"No exact matches - modifiers kept, but {stage}.   " + text
         return text
@@ -445,22 +469,82 @@ class PriceTab(tk.Frame):
         self._build_filters(st)
         self.search()
 
-    def _listing_row(self, l):
-        f = card(self.results)
-        f.pack(fill="x", pady=2)
+    def _listing_row(self, l, wanted=frozenset()):
+        outer = tk.Frame(self.results, bg=T.GLASS)
+        outer.pack(fill="x", pady=2)
+        f = card(outer)
+        f.pack(fill="x")
         dot = STATUS_COLOR.get(l.get("status") or "online", T.EMERALD)
-        _lbl(f, "\u25cf", dot, 8, False, T.GLASS2).pack(side="left", padx=(10, 4), pady=6)
+        _lbl(f, "●", dot, 8, False, T.GLASS2).pack(side="left", padx=(10, 4), pady=6)
         icon = self._engine().currency_icon(l["currency"])
         m = Money(f, self.app.icons, bg=T.GLASS2, size=10)
         m.set([(f"{l['amount']:g}" + ("" if icon else f" {l['currency']}"), icon, T.GOLD, 10)])
         m.pack(side="left")
         if l.get("stock"):
             _lbl(f, f"stock {l['stock']}", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=(0, 8))
-        _lbl(f, l.get("account", "")[:24], T.MUTED, 8, False, T.GLASS2).pack(side="left", padx=(6, 0))
-        btn = tk.Label(f, text="\u29c9 whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
+        info = l.get("item")
+        seller = _lbl(f, l.get("account", "")[:24] + ("  ▾" if info else ""), T.MUTED, 8, False, T.GLASS2)
+        seller.pack(side="left", padx=(6, 0))
+        btn = tk.Label(f, text="⧉ whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
         btn.pack(side="right", padx=10)
         btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
         _lbl(f, age_text(l.get("indexed", "")), T.DIM, 8, False, T.GLASS2).pack(side="right", padx=4)
+        if not info:
+            return
+        detail = {"frame": None}
+
+        def toggle(_e=None):
+            if detail["frame"] is not None:
+                detail["frame"].destroy()
+                detail["frame"] = None
+                seller.configure(text=l.get("account", "")[:24] + "  ▾", fg=T.MUTED)
+                return
+            detail["frame"] = self._listing_detail(outer, info, wanted)
+            seller.configure(text=l.get("account", "")[:24] + "  ▴", fg=T.TEXT)
+        outer.toggle_detail = toggle
+        for w in (f, seller, m) + tuple(f.winfo_children()):
+            if w is not btn:
+                w.configure(cursor="hand2")
+                w.bind("<Button-1>", toggle, add="+")
+
+    def _listing_detail(self, parent, info, wanted):
+        """The listed item, as its tooltip would show it: name, base, item level, sockets, mods. A mod that one of
+        your ticked filters searched for is marked, so you can see what else this copy has (or lacks)."""
+        d = tk.Frame(parent, bg=T.GLASS, highlightthickness=1, highlightbackground=T.EDGE)
+        d.pack(fill="x", padx=(14, 4), pady=(0, 2))
+        head = tk.Frame(d, bg=T.GLASS)
+        head.pack(fill="x", padx=10, pady=(6, 2))
+        col = T.rarity_color(info.get("rarity"))
+        if info.get("name"):
+            _lbl(head, info["name"], col, 9, True).pack(side="left")
+        _lbl(head, info.get("type", ""), col if not info.get("name") else T.MUTED, 9, not info.get("name")).pack(
+            side="left", padx=(6 if info.get("name") else 0, 0))
+        facts = []
+        if info.get("ilvl"):
+            facts.append(f"iLvl {info['ilvl']}")
+        if (info.get("links") or 0) >= 5:
+            facts.append(f"{info['links']}L")
+        elif info.get("sockets"):
+            facts.append(info["sockets"])
+        line = tk.Frame(d, bg=T.GLASS)
+        line.pack(fill="x", padx=10)
+        if facts:
+            _lbl(line, "  ·  ".join(facts), T.DIM, 8).pack(side="left")
+        for fl in info.get("flags") or ():
+            _lbl(line, fl.title(), T.FLAG_COLORS.get(fl, T.MUTED), 8).pack(side="left", padx=(8, 0))
+        if not info.get("identified", True):
+            _lbl(line, "Unidentified", T.CORAL, 8).pack(side="left", padx=(8, 0))
+        for mod in info.get("mods") or ():
+            row = tk.Frame(d, bg=T.GLASS)
+            row.pack(fill="x", padx=10)
+            hit = norm_stat(mod["text"]) in wanted
+            _lbl(row, "✓" if hit else "", T.GOLD, 8, True, width=2).pack(side="left")
+            _lbl(row, mod["text"], T.MOD_COLORS.get(mod["kind"], T.TEXT), 8, False, anchor="w", justify="left",
+                 wraplength=470).pack(side="left", fill="x")
+        if info.get("note"):
+            _lbl(d, info["note"], T.DIM, 8).pack(anchor="w", padx=10)
+        tk.Frame(d, bg=T.GLASS, height=4).pack()
+        return d
 
     def _copy(self, l, btn):
         text = trade.whisper_text(l)
@@ -596,6 +680,11 @@ class PriceTab(tk.Frame):
                     slider_row.pack_forget()
             self._changed()
         Check(line, var, toggled).pack(side="left", padx=(0, 4))
+        if row.get("learned"):
+            # this tick (or untick) was learned from how you usually price this kind of item - never silent
+            if not getattr(self, "_bulb", None):
+                self._bulb = fx.to_photo(gfx.bulb_img(14))
+            tk.Label(line, image=self._bulb, bg=T.GLASS, bd=0).pack(side="left", padx=(0, 4))
         if len(row.get("variants") or {}) > 1:
             badge = tk.Label(line, text=variant_badge(row), fg=T.VIOLET,
                              bg=T.blend(T.VIOLET, T.GLASS, 0.85), font=(T.FONT, 7, "bold"), padx=4, cursor="hand2")

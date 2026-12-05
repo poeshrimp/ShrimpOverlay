@@ -14,7 +14,7 @@ Level: 70
 Str: 98 (gem)
 Int: 155 (gem)
 --------
-Sockets: R-G-B-B-G-R 
+Sockets: R-G-B-B 
 --------
 Item Level: 86
 --------

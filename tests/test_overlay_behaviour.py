@@ -1,0 +1,232 @@
+"""Window closing rules, the Ctrl check, listed-item details and the filter-habit learning (bulb)."""
+import os, sys, tempfile, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
+import _isolate  # noqa: F401,E402  (must run before any shrimp import)
+import stub_tk  # noqa: F401
+import samples as S
+from shrimp import learning, trade, winutil
+from shrimp.ui import gfx, leave
+
+WIN = (100, 100, 400, 300)          # x, y, w, h
+
+
+class LeaveRules(unittest.TestCase):
+    def test_moving_away_from_item_and_window_closes(self):
+        self.assertEqual(leave.decide((1500, 900), [WIN], (560, 120), 70, False), (True, False))
+
+    def test_near_the_item_or_the_window_stays(self):
+        self.assertEqual(leave.decide((600, 130), [WIN], (560, 120), 70, False), (False, False))
+        self.assertEqual(leave.decide((540, 380), [WIN], None, 70, False), (False, False))
+
+    def test_entering_marks_the_window_as_yours(self):
+        self.assertEqual(leave.decide((200, 200), [WIN], (560, 120), 70, False), (False, True))
+
+    def test_after_entering_only_the_window_counts(self):
+        # back over the item (90 px right of the window): the item spot no longer keeps it open
+        self.assertEqual(leave.decide((590, 120), [WIN], (590, 120), 70, True), (True, True))
+        self.assertEqual(leave.decide((530, 200), [WIN], (590, 120), 70, True), (False, True))
+
+    def test_side_panel_counts_as_window(self):
+        panel = (-200, 100, 290, 300)
+        self.assertEqual(leave.decide((-100, 200), [WIN, panel], None, 70, True), (False, True))
+
+
+class CtrlHeld(unittest.TestCase):
+    def setUp(self):
+        self.orig = winutil.key_down
+
+    def tearDown(self):
+        winutil.key_down = self.orig
+        sys.modules.pop("keyboard", None)
+
+    def _kb(self, pressed):
+        import types
+        kb = types.ModuleType("keyboard")
+        kb.is_pressed = lambda k: pressed
+        sys.modules["keyboard"] = kb
+
+    def test_a_stuck_windows_key_state_does_not_count(self):
+        winutil.key_down = lambda vk: True
+        self._kb(False)                   # the hook saw Ctrl go up: Windows' state is stale
+        self.assertFalse(winutil.ctrl_held())
+
+    def test_both_agree(self):
+        winutil.key_down = lambda vk: True
+        self._kb(True)
+        self.assertTrue(winutil.ctrl_held())
+        winutil.key_down = lambda vk: False
+        self.assertFalse(winutil.ctrl_held())
+
+
+FETCHED = {"id": "x", "listing": {"price": {"amount": 40, "currency": "chaos"}, "indexed": "2026-12-01T10:00:00Z",
+                                  "account": {"name": "Seller#1", "online": {"league": "L"}}, "whisper": "@a hi"},
+           "item": {"name": "Doom Grip", "typeLine": "Apothecary's Gloves", "frameType": 2, "ilvl": 85,
+                    "identified": True, "corrupted": True, "influences": {"hunter": True},
+                    "implicitMods": ["+6% to Chaos Damage over Time Multiplier"],
+                    "explicitMods": ["+80 to maximum Life", "+40% to Fire Resistance"],
+                    "craftedMods": ["+15% to Cold Resistance"],
+                    "sockets": [{"group": 0, "sColour": "R"}, {"group": 0, "sColour": "G"}, {"group": 1, "sColour": "B"}]}}
+
+
+class ListedItem(unittest.TestCase):
+    def test_details_are_kept_with_the_listing(self):
+        lst = trade.parse_listing(FETCHED)
+        info = lst["item"]
+        self.assertEqual((info["name"], info["type"], info["rarity"], info["ilvl"]),
+                         ("Doom Grip", "Apothecary's Gloves", "rare", 85))
+        self.assertEqual([(m["kind"], m["text"]) for m in info["mods"]],
+                         [("implicit", "+6% to Chaos Damage over Time Multiplier"), ("explicit", "+80 to maximum Life"),
+                          ("explicit", "+40% to Fire Resistance"), ("crafted", "+15% to Cold Resistance")])
+        self.assertEqual((info["sockets"], info["links"]), ("R-G B", 2))
+        self.assertEqual(info["flags"], ["corrupted", "hunter"])
+        self.assertEqual(lst["status"], "online")
+
+    def test_offline_and_instant_buyout_status(self):
+        off = dict(FETCHED, listing=dict(FETCHED["listing"], account={"name": "a"}))
+        self.assertEqual(trade.parse_listing(off)["status"], "offline")
+        fee = dict(FETCHED, listing=dict(FETCHED["listing"], account={"name": "a"}, fee=5))
+        self.assertEqual(trade.parse_listing(fee)["status"], "online")
+
+    def test_mods_your_search_required_are_marked(self):
+        from shrimp.statmatch import norm_stat
+        from shrimp.ui.tab_price import searched_norms
+        state = {"rows": [
+            {"kind": "stat", "text": "+# to maximum Life", "enabled": True},
+            {"kind": "stat", "text": "+# to Dexterity", "enabled": False},
+            {"kind": "pseudo", "text": "+#% total Elemental Resistance", "enabled": True}]}
+        w = searched_norms(state)
+        self.assertIn(norm_stat("+80 to maximum Life"), w)
+        self.assertIn(norm_stat("+40% to Fire Resistance"), w)          # feeds the ticked resistance total
+        self.assertNotIn(norm_stat("+41 to Dexterity"), w)
+
+
+def gloves_state(rows, rarity="rare"):
+    return {"rarity": rarity, "display_name": "X", "category": "armour",
+            "parsed": {"item_class": "Gloves", "props": {"Armour": "200", "Energy Shield": "80"}, "is_armour": True,
+                       "flags": set(), "base": "Apothecary's Gloves"},
+            "rows": [dict(r) for r in rows]}
+
+
+ROWS = [{"kind": "stat", "text": "+# to Dexterity", "enabled": False},
+        {"kind": "pseudo", "id": "pseudo.life", "text": "+# total maximum Life", "enabled": True},
+        {"kind": "equip", "equip": "ar", "text": "Armour", "enabled": True}]
+
+
+class Learning(unittest.TestCase):
+    def setUp(self):
+        self.t = [1_000_000.0]
+        self.path = os.path.join(tempfile.mkdtemp(), "learning.json")
+        self.L = learning.Learner(self.path, now=lambda: self.t[0])
+
+    def check(self, dex_on, life_on=True, rows=ROWS):
+        st = gloves_state(rows)
+        for r in st["rows"]:
+            if r["kind"] == "stat":
+                r["enabled"] = dex_on
+            elif r["kind"] == "pseudo":
+                r["enabled"] = life_on
+        self.L.observe(st)
+        self.L.commit()
+        self.t[0] += 3600
+
+    def test_context_levels(self):
+        self.assertEqual(learning.context(gloves_state(ROWS)),
+                         ["g", "rare|Gloves", "rare|Gloves|str/int", "rare|Gloves|str/int|-"])
+        u = gloves_state(ROWS, "unique")
+        self.assertEqual(learning.context(u), ["g", "u|X"])
+
+    def test_one_check_changes_nothing_two_do(self):
+        self.check(dex_on=True)
+        st = gloves_state(ROWS)
+        self.assertEqual(self.L.apply(st), 0)
+        self.check(dex_on=True)
+        st = gloves_state(ROWS)
+        self.assertEqual(self.L.apply(st), 1)
+        dex = st["rows"][0]
+        self.assertEqual((dex["enabled"], dex.get("learned")), (True, True))
+        self.assertNotIn("learned", st["rows"][2])                       # armour/DPS rows are not learned
+
+    def test_unticking_is_learned_too(self):
+        for _ in range(3):
+            self.check(dex_on=False, life_on=False)
+        st = gloves_state(ROWS)
+        self.L.apply(st)
+        self.assertFalse(st["rows"][1]["enabled"])
+        self.assertTrue(st["rows"][1]["learned"])
+
+    def test_careful_mode_needs_five_checks_and_off_does_nothing(self):
+        for _ in range(3):
+            self.check(dex_on=True)
+        self.assertEqual(self.L.apply(gloves_state(ROWS), "careful"), 0)
+        self.assertEqual(self.L.apply(gloves_state(ROWS), "off"), 0)
+        for _ in range(2):
+            self.check(dex_on=True)
+        self.assertEqual(self.L.apply(gloves_state(ROWS), "careful"), 1)
+
+    def test_only_the_last_search_of_a_check_counts(self):
+        st = gloves_state(ROWS)
+        st["rows"][0]["enabled"] = True
+        self.L.observe(st)
+        st["rows"][0]["enabled"] = False                                # refined, searched again
+        self.L.observe(st)
+        self.L.commit()
+        rec = self.L.counters["rare|Gloves"]["s:# to dexterity"]
+        self.assertEqual(rec[:2], [0.0, 1.0])
+
+    def test_habits_fade(self):
+        self.check(dex_on=True)
+        self.check(dex_on=True)
+        self.t[0] += 60 * 7 * 86400                                    # most of a year later
+        self.assertEqual(self.L.apply(gloves_state(ROWS)), 0)
+
+    def test_saved_and_forgotten(self):
+        self.check(dex_on=True)
+        self.check(dex_on=True)
+        self.L.save()
+        again = learning.Learner(self.path, now=lambda: self.t[0])
+        self.assertEqual(again.apply(gloves_state(ROWS)), 1)
+        again.reset()
+        self.assertEqual(learning.Learner(self.path, now=lambda: self.t[0]).apply(gloves_state(ROWS)), 0)
+
+    def test_folded_rows_keep_their_default(self):
+        rows = [dict(ROWS[0], folded=True)]
+        self.check(dex_on=True, rows=rows)
+        self.check(dex_on=True, rows=rows)
+        st = gloves_state(rows)
+        self.assertEqual(self.L.apply(st), 0)
+
+
+class EngineLearning(unittest.TestCase):
+    def test_engine_ticks_by_habit_after_two_searched_checks(self):
+        from test_core import EngineFlow
+        EngineFlow.setUp(self)
+        self.eng.learner = learning.Learner(os.path.join(tempfile.mkdtemp(), "l.json"))
+        orig = trade.search_and_fetch
+        trade.search_and_fetch = lambda league, body, n=10: {"id": "s", "total": 1, "listings": [], "icon": None,
+                                                             "url": "u"}
+        try:
+            for _ in range(2):
+                st = EngineFlow.state(self, S.RARE_GLOVES)
+                dex = next(r for r in st["rows"] if r["text"] == "+# to Dexterity" and r["kind"] == "stat")
+                self.assertFalse(dex.get("learned"))
+                dex["enabled"] = True                       # the user always ticks Dexterity
+                self.eng.search(st)
+                self.eng.learner.commit()                   # the next check would do this
+            st = EngineFlow.state(self, S.RARE_GLOVES)
+        finally:
+            trade.search_and_fetch = orig
+        dex = next(r for r in st["rows"] if r["text"] == "+# to Dexterity" and r["kind"] == "stat")
+        self.assertTrue(dex["enabled"] and dex["learned"])
+        self.assertEqual(st["learned"], 1)
+
+
+class Bulb(unittest.TestCase):
+    def test_bulb_icon_renders(self):
+        im = gfx.bulb_img(14)
+        self.assertEqual(im.size, (14, 14))
+        self.assertIsNotNone(im.getbbox())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -125,6 +125,7 @@ def main():
 
     app.apply_hotkeys = apply_hotkeys
     app.on_quit.append(unhook)
+    app.on_quit.append(lambda: engine.learner.commit() and engine.learner.save())
     note = apply_hotkeys()
     if note:
         log.warning(note)

@@ -314,10 +314,35 @@ def parse_listing(ent):
         return None
     acc = lst.get("account") or {}
     item = ent.get("item") or {}
+    status = "online" if lst.get("fee") is not None else (
+        ((acc.get("online") or {}).get("status") or "online") if acc.get("online") else "offline")
     return {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"),
-            "account": acc.get("name", ""), "whisper": lst.get("whisper", ""),
-            "status": (acc.get("online") or {}).get("status", ""),
-            "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon")}
+            "account": acc.get("name", ""), "whisper": lst.get("whisper", ""), "status": status,
+            "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon"),
+            "item": item_details(item)}
+
+
+FRAME_RARITY = {0: "normal", 1: "magic", 2: "rare", 3: "unique", 4: "gem", 5: "currency", 6: "card"}
+MOD_GROUPS = (("enchantMods", "enchant"), ("implicitMods", "implicit"), ("fracturedMods", "fractured"),
+              ("explicitMods", "explicit"), ("craftedMods", "crafted"), ("veiledMods", "veiled"))
+
+
+def item_details(item):
+    """What the listing panel shows about the listed item itself: why THIS one costs what it costs."""
+    if not item:
+        return None
+    mods = [{"kind": kind, "text": t} for key, kind in MOD_GROUPS for t in (item.get(key) or []) if t]
+    groups = {}
+    for sk in item.get("sockets") or []:
+        groups.setdefault(sk.get("group", 0), []).append((sk.get("sColour") or "?")[:1])
+    links = max((len(g) for g in groups.values()), default=0)
+    sockets = " ".join("-".join(g) for _, g in sorted(groups.items()))
+    flags = [f for f in ("corrupted", "mirrored", "fractured", "synthesised", "split") if item.get(f)]
+    flags += sorted(k for k, v in (item.get("influences") or {}).items() if v)
+    return {"name": item.get("name") or "", "type": item.get("typeLine") or item.get("baseType") or "",
+            "rarity": FRAME_RARITY.get(item.get("frameType"), ""), "ilvl": item.get("ilvl"),
+            "identified": item.get("identified", True), "sockets": sockets, "links": links, "flags": flags,
+            "mods": mods, "note": item.get("note") or ""}
 
 
 # -- bulk exchange (currency, cards, scarabs, fragments ...) ----------------------------

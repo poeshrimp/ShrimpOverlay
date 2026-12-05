@@ -11,7 +11,7 @@ import os
 import threading
 import time
 
-from . import clipboard, itemtext, items, trade, winutil
+from . import clipboard, itemtext, items, learning, trade, winutil
 from .config import TMP, log
 from .filters import build_chips, build_filters, compute_equipment_filters, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
@@ -39,6 +39,7 @@ class Engine:
         self.state = None
         self._busy = threading.Lock()
         self.history = self._load_history()
+        self.learner = learning.Learner()        # which filters you keep ticked, per kind of item
         self.last_text = ""
         self.last_parsed = None
         self.timings = {}
@@ -166,6 +167,8 @@ class Engine:
 
     def _price_text(self, text, locked, t0, t_clip):
         """Parse the item text, build the filters and run the pricing pipeline."""
+        if self.learner.commit():                # the previous check's final ticks become one observation
+            self.learner.save()
         parsed = itemtext.parse(text)
         self.last_parsed = parsed
         if not parsed["ok"]:
@@ -253,7 +256,7 @@ class Engine:
 
         display = p["name"] or p["base"]
         base_line = p["base"] if display != p["base"] else (p["item_class"] or rarity.title())
-        return {"item": item, "parsed": p, "rarity": rarity, "display_name": display, "base_line": base_line,
+        state = {"item": item, "parsed": p, "rarity": rarity, "display_name": display, "base_line": base_line,
                 "ctx": ctx, "props": itemtext.display_props(p), "rows": rows, "chips": chips,
                 "matched": matched, "unmatched": unmatched, "unmatched_info": unmatched_info,
                 "category": cat, "ninja": None, "result": None, "league": self.league,
@@ -261,6 +264,8 @@ class Engine:
                 "trade_category": None if item.get("unique") else items.trade_category(p["item_class"], p["base"]),
                 "exact_base": False,
                 "time": time.time(), "locked": locked, "icon_url": None, "art_url": None, "how": how}
+        state["learned"] = self.learner.apply(state, self.cfg.get("learn_filters", "normal"))
+        return state
 
     # -- pricing ---------------------------------------------------------------------------------------------
     def price_state(self, state):
@@ -312,6 +317,8 @@ class Engine:
             self.ui.post(self.ui.price_search_error, state, f"{exc}")
             return
         state["result"] = res
+        if res.get("stage") != "bulk exchange":
+            self.learner.observe(state)
         if not state.get("icon_url") and res.get("icon"):
             state["icon_url"] = res["icon"]               # the listing's own picture of this item / base
         self.timings["total"] = round(time.time() - state.get("t0", time.time()), 2)
@@ -470,7 +477,7 @@ class Engine:
             "floor": val.get("floor"), "realistic": val.get("realistic"), "total": res.get("total"),
             "stage": res.get("stage"), "div_rate": res.get("div_rate"), "ninja_chaos": ninja.get("chaos"),
             "ninja_change": ninja.get("change"),
-            "listings": [{k: l.get(k) for k in ("amount", "currency", "account", "indexed", "status", "stock")}
+            "listings": [{k: l.get(k) for k in ("amount", "currency", "account", "indexed", "status", "stock", "item")}
                          for l in (res.get("listings") or [])[:5]],
         }
 
