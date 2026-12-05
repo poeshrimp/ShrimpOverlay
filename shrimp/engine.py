@@ -50,6 +50,7 @@ class Engine:
         self.drops_error = None
         self.divcards, self.divcards_error = None, None   # explorer model (divcards.py)
         self.lootfilter = None                            # (blocks, source label) for card chip styles
+        self.tracker = None                               # maptracker.Tracker: price checks count as map loot
         self._drops_busy = False
         self.drops_error = None
 
@@ -754,6 +755,7 @@ class Engine:
             entry["detail"] = self.snapshot(state, res)
         except Exception:
             log.exception("history snapshot failed")
+        self._track_loot(state, entry)
         self.history.insert(0, entry)
         del self.history[100:]
         try:
@@ -762,6 +764,20 @@ class Engine:
         except Exception:
             pass
         self.ui.post(self.ui.history_updated)
+
+    def _track_loot(self, state, entry):
+        """A price check during (or just after) a map adds the item's value x stack to that run (maptracker.py)."""
+        tr = self.tracker
+        if tr is None:
+            return
+        each = entry.get("chaos") or ((state.get("ninja") or {}).get("chaos"))
+        if not each:
+            return
+        stack = ((state.get("parsed") or {}).get("stack")) or 1
+        try:
+            tr.loot(entry.get("name") or "item", float(each) * max(1, int(stack)))
+        except Exception:
+            log.exception("map tracker loot failed")
 
     def _load_history(self):
         try:

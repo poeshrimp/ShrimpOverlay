@@ -227,6 +227,25 @@ def main(out):
     mock_ninja(eng)
     eng.drops = {"The Doctor": {"areas": ["Strand", "Tower"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None},
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
+    from shrimp import maptracker as MT
+    import tempfile as _tf
+    _clock = [time.time() - 4 * 3600]
+    app.tracker = MT.Tracker(os.path.join(_tf.mkdtemp(), "mt.json"), now=lambda: _clock[0])
+    _t = _clock[0]
+    for _i, (_sid, _map, _mins, _loot) in enumerate([("essence_alch", "Dunes", 4.5, [("Essence of Envy", 12.0), ("Divine Orb", 210.0)]),
+                                                     ("essence_alch", "Strand", 3.8, [("Essence of Scorn", 45.0)]),
+                                                     ("essence_alch", "City Square", 5.1, [("Deafening Essence of Misery", 95.0), ("Stacked Deck", 24.0)]),
+                                                     ("ritual_ten", "City Square", 7.0, [("Omen of Fortune", 1400.0)]),
+                                                     ("ritual_ten", "Dunes", 6.4, [("Ritual Vessel", 30.0)])]):
+        app.tracker.set_strategy(_sid)
+        app.tracker.feed(f'{time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(_t))} 1 a [DEBUG Client 1] Generating level 83 area "MapWorlds{_map.replace(" ", "")}" with seed {_i}')
+        app.tracker.feed(f'{time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(_t))} 1 a [INFO Client 1] : You have entered {_map}.')
+        _clock[0] = _t + _mins * 60
+        for _n, _c in _loot:
+            app.tracker.loot(_n, _c)
+        if _i < 4:
+            app.tracker.feed(f'{time.strftime("%Y/%m/%d %H:%M:%S", time.localtime(_clock[0]))} 1 a [INFO Client 1] : You have entered Luxurious Hideout.')
+        _t = _clock[0] + 90
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
                      ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("atlas", lambda: AtlasTab(app, host)), ("regex", lambda: RegexTab(app, host)),
@@ -299,6 +318,12 @@ def main(out):
             at.show_map("City Square")
             app.root.update()
             grab(os.path.join(out, "atlas_maps.png"), app.root)
+            at.set_view("tracker")
+            app.root.update()
+            grab(os.path.join(out, "atlas_tracker.png"), app.root)
+            at.set_mech("niche")
+            app.root.update()
+            grab(os.path.join(out, "atlas_niche.png"), app.root)
             at.set_view("strategies")
             continue
         if key == "live":

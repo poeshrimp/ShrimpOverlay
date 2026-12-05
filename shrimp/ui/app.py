@@ -309,6 +309,11 @@ class App:
                 t.data_updated()
         self.flyout.refresh()
 
+    def tracker_changed(self):
+        t = self.tabs.get("atlas")
+        if t and hasattr(t, "tracker_updated"):
+            t.tracker_updated()
+
     def history_updated(self):
         t = self.tabs.get("history")
         if t:

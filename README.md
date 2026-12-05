@@ -110,14 +110,20 @@ Each kind of item starts with the filters that decide its price:
   the filter the game uses is picked up by itself - online FilterBlade filters too, from the copy the game saves when
   it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
-* **Atlas** - strategies for 19 league mechanics, two each: what the strategy is, how to run it, which mechanics it
-  pairs with, the five atlas maps that suit it best (from each map's layout / density / boss ratings and layout facts
-  such as boss rushable or linear, plus card value for card strategies), and a notes box per strategy. **Atlas tree ↗**
-  opens the 3.30 atlas passive tree beside the overlay with the guide's nodes taken: zoom with the wheel, drag to move,
-  click a node to take it (with its path) or drop it; points are counted against 150 and your picks are kept per
-  strategy. *Maps* lists the atlas maps sorted by layout, density, boss or card value, filtered by layout facts; click
-  one for its boss, neighbours and the strategies it suits. Strategies are written from public atlas guides (linked);
-  the ratings are of the map itself, before map mods and mechanics.
+* **Atlas** - 65 farming strategies over 24 mechanics (two to four each, from league start to high budget, plus a
+  **★ Niche** list of lesser-known ones), each with how to run it, the threads it uses, what it pairs with, the five
+  atlas maps that suit it best (layout / density / boss ratings, layout facts such as boss rushable or linear, card
+  value for card strategies) and a notes box. **Atlas tree ↗** opens a complete 150-point atlas tree for that strategy
+  beside the overlay: the guide's notables, then map drops, the mechanic's other notables and map juice, with the
+  options to pick on notables that have them (Blended Realities, Path of Worship ...). Zoom with the wheel, drag to
+  move, click a node to take it (with its path) or drop it; your picks are kept per strategy. *Maps* lists the atlas
+  maps sorted by layout, density, boss or card value; click one for its boss, neighbours and the strategies it suits.
+  Strategies are summarised from public guides (linked on each); the ratings are of the map itself.
+* **Map tracker** (Atlas > Tracker) - press *Track this* on a strategy and play: map time comes from the game's log
+  (a new map instance starts a run, side areas like a Mirage count, the hideout stops the clock), loot is what you
+  price-check during the map or in the hideout right after it (price x stack; add currency by hand as 50c or 1.5div).
+  Shows div per map, div per hour in maps and per session (with the hideout time between maps), per strategy, with a
+  cost per map taken off. The stash is never read.
 * **Map regex** - click map modifiers red (never run it) or green (want it), set minimum quantity / rarity / pack
   size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
   250-character limit, and picks can be saved as presets. Each modifier gets the shortest piece of its text that no

@@ -35,8 +35,10 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
   `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
   supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `atlastree.py` the atlas passive tree (`assets/data/atlas_tree.json` from GGG's atlastree-export via
-  `tools/build_atlas_tree.py`; `allocate` greedy paths, `connected` after a node is dropped); `atlas_guide.py` Atlas tab strategies
-  (19 mechanics x 2 strategies + synergies, written from linked guides; `best_maps` scores divcards' map ratings / tags);
+  `tools/build_atlas_tree.py`; `allocate` greedy paths, `plan` = a full 150-point tree, `connected` after a node is dropped); `atlas_guide.py` Atlas tab
+  strategies (24 mechanics, 65 strategies incl. niche, written from linked guides; `tree_for` / `choices_for`; `best_maps` scores
+  divcards' map ratings / tags); `maptracker.py` div/map + div/h per strategy (Client.txt area lines -> runs, loot = price checks
+  during / just after a map via `engine._track_loot`, fed by `TradeCompanion.listeners`);
   `livesearch.py` live searches (query builders for maps /
   warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page, or the plain page with `live=False`;
   `scan_warrant` / `mod_stars` warrant market scan (stars = commoner on the dearest instant buyouts under `SCAN_CAP_DIV` than on the
@@ -89,6 +91,8 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   Delirium reward types as explicit map stats (`explicit.delirium_reward_*`) are taken from the trade stat list, not seen on a map yet.
   Atlas strategies come from public guides, not our own testing; the map ratings are Maps of Exile's (the map itself).
   The atlas tree file must be rebuilt when a league changes the tree.
+  Map tracker: the Client.txt "Generating level N area \"MapWorlds...\" with seed" format and hideout / town area ids are
+  taken from older logs; Kingsmarch's area id is not known (`maptracker.area_kind`).
   Strongbox-filled and calcified special maps are not in the regex data: their exact item text is still unknown.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
 

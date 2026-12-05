@@ -73,32 +73,70 @@ class TreeData(unittest.TestCase):
 class Guide(unittest.TestCase):
     def test_every_named_node_exists(self):
         t = AT.load()
-        names = {n["n"].lower() for n in t["nodes"].values() if n["k"] != "s"}
+        names = {n["n"].strip().lower() for n in t["nodes"].values() if n["k"] != "s"}
+        for nm in G.FOUNDATION + G.GENERIC + G.ALWAYS_AVOID:
+            self.assertIn(nm.lower(), names, nm)
+        for st in G.STRATEGIES.values():
+            for nm in st["nodes"] + st["avoid"] + list(st["choices"]) + [x for g in st["fill"] for x in g]:
+                self.assertIn(nm.lower(), names, f"{st['id']}: {nm}")
         for mech in G.MECHANICS:
-            for nm in mech.get("nodes") or ():
-                self.assertIn(nm.lower(), names, f"{mech['id']}: {nm}")
-            if mech.get("pattern"):
-                self.assertTrue(AT.matching(t, mech["pattern"]), mech["id"])
+            self.assertTrue(AT.matching(t, mech["pattern"]), mech["id"])
 
     def test_structure(self):
         ids = set()
         for mech in G.MECHANICS:
-            self.assertEqual(len(mech["strategies"]), 2, mech["id"])
+            self.assertTrue(mech["strategies"], mech["id"])
             self.assertTrue(1 <= len(mech["synergies"]) <= 2, mech["id"])
             for syn in mech["synergies"]:
                 self.assertIn(syn["with"], G.BY_ID, mech["id"])
             for s in mech["strategies"]:
                 self.assertNotIn(s["id"], ids)
                 ids.add(s["id"])
-                self.assertTrue(s["summary"] and s["how"])
-            for src in mech["sources"]:
-                self.assertIn(src, G.SOURCES)
+                self.assertTrue(s["summary"] and len(s["how"]) >= 2 and s["nodes"] and s["sources"], s["id"])
+                self.assertIn(s["tier"], G.TIERS, s["id"])
+                for src in s["sources"]:
+                    self.assertIn(src, G.SOURCES, s["id"])
         self.assertEqual(set(G.STRATEGIES), ids)
+        self.assertGreaterEqual(len(ids), 60)
+        big = [m for m in G.MECHANICS if len(m["strategies"]) >= 3]
+        self.assertGreaterEqual(len(big), 12)                         # most mechanics have three or more
+        self.assertGreaterEqual(len(G.niche()), 15)
+        self.assertTrue(all(s["niche"] for s in G.niche()))
+
+    def test_every_strategy_has_a_full_tree(self):
+        t = AT.load()
+        for st in G.STRATEGIES.values():
+            a = G.tree_for(st, t)
+            core = set(AT.by_name(t, st["nodes"]))
+            self.assertTrue(core <= a, st["id"])                       # the guide's nodes are all taken
+            self.assertEqual(AT.connected(t, a), a, st["id"])         # one connected tree
+            pts = AT.points(t, a)
+            self.assertLessEqual(pts, t["points"], st["id"])
+            self.assertGreaterEqual(pts, t["points"] - 5, st["id"])   # filled out, not just the core
+            taken = {t["nodes"][i]["n"].strip().lower() for i in a}
+            for nm in st["avoid"] + G.ALWAYS_AVOID:
+                if nm.lower() not in {x.lower() for x in st["nodes"]}:
+                    self.assertNotIn(nm.lower(), taken, f"{st['id']} took avoided {nm}")
+
+    def test_choices_inferred_from_the_mechanic(self):
+        t = AT.load()
+        st = G.STRATEGIES["harvest_t16"]
+        ch = G.choices_for(st, G.tree_for(st, t), t)
+        self.assertIn("Arboriculture", ch)                           # the guide's own pick
+        if "Blended Realities" in ch:
+            self.assertIn("Sacred Flora", ch["Blended Realities"])     # inferred: the Harvest option
+
+    def test_plan_respects_budget_and_avoid(self):
+        t = AT.load()
+        a = AT.plan(t, ["Crystal Resonance"], [G.FOUNDATION, r"Essence"], avoid=["Commensurate Corruption"], budget=40)
+        self.assertLessEqual(AT.points(t, a), 40)
+        self.assertNotIn(AT.by_name(t, ["Commensurate Corruption"])[0], a)
+        self.assertIn(AT.by_name(t, ["Crystal Resonance"])[0], a)
 
     def test_boss_rush_ranks_rushable_easy_bosses(self):
         top = G.best_maps(MAPS, G.STRATEGIES["boss_rush"], n=3)
         names = [mp["name"] for mp, _, _ in top]
-        self.assertEqual(names[0], "City Square")                   # rushable + named in guides
+        self.assertEqual(set(names[:2]), {"City Square", "Dunes"})  # rushable + named in guides
         self.assertNotIn("Crimson Temple", names)                  # weak boss, phases
         self.assertIn("named in guides", top[0][2])
 
@@ -154,6 +192,8 @@ class Tab(unittest.TestCase):
         for mech in G.MECHANICS:
             self.tab.set_mech(mech["id"])
             self.assertEqual(self.app.cfg["atlas_mech"], mech["id"])
+        self.tab.set_mech("niche")
+        self.assertEqual(self.app.cfg["atlas_mech"], "niche")
         self.tab.show_map("Dunes")
         self.assertEqual(self.tab.view, "maps")
         self.assertEqual(self.tab.open_map, "Dunes")
@@ -175,6 +215,7 @@ class Tab(unittest.TestCase):
         self.tab.open_tree(mech, st)
         p = self.app.__dict__["atlas_panel"]
         self.assertTrue(p.wanted and p.wanted <= p.alloc)
+        self.assertEqual(p.alloc, G.tree_for(G.STRATEGIES[st["id"]], p.tree))          # the full tree
         t = p.tree
         before = set(p.alloc)
         extra = next(i for i, n in t["nodes"].items() if i not in before and any(j in before for j in n["l"]))
@@ -190,7 +231,7 @@ class Tab(unittest.TestCase):
         self.tab.open_tree(mech, st)
         self.assertIn(extra, p.alloc)
         p.reset()
-        self.assertNotIn(extra, p.alloc)
+        self.assertEqual(p.alloc, before)
 
 
 if __name__ == "__main__":

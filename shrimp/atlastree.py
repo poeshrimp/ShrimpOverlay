@@ -37,13 +37,17 @@ def load(path=None):
 
 
 def by_name(tree, names):
-    """Node ids for names (notables / keystones are unique by name; unknown names are skipped)."""
-    want = {n.lower() for n in names}
-    return [i for i, n in tree["nodes"].items() if n["n"].lower() in want and n["k"] != "s"]
+    """Node ids for names (notables / keystones are unique by name; unknown names are skipped), in the order given."""
+    want = [n.strip().lower() for n in names]
+    found = {}
+    for i, n in tree["nodes"].items():
+        if n["k"] != "s":
+            found.setdefault(n["n"].strip().lower(), i)
+    return [found[w] for w in want if w in found]
 
 
 def matching(tree, pattern, kinds=("n", "k")):
-    """Notables / keystones whose name or stats match a regex (e.g. r"\\bBreach")."""
+    """Notables / keystones whose name or stats match a regex (e.g. r"\bBreach")."""
     rx = re.compile(pattern, re.I)
     out = []
     for i, n in tree["nodes"].items():
@@ -52,21 +56,21 @@ def matching(tree, pattern, kinds=("n", "k")):
     return out
 
 
-def _path(tree, sources, target):
-    """Shortest node path from any source to target (BFS over links), excluding the source node itself."""
+def _reach(tree, sources, blocked=frozenset()):
+    """BFS from the allocated set: {node: previous node} (sources map to None); blocked nodes are never entered."""
     nodes = tree["nodes"]
     prev = {s: None for s in sources}
     q = deque(sources)
     while q:
         c = q.popleft()
-        if c == target:
-            break
         for nb in nodes[c]["l"]:
-            if nb not in prev:
+            if nb not in prev and nb not in blocked:
                 prev[nb] = c
                 q.append(nb)
-    if target not in prev:
-        return None
+    return prev
+
+
+def _walk(prev, target):
     path = []
     c = target
     while prev[c] is not None:
@@ -75,22 +79,69 @@ def _path(tree, sources, target):
     return path[::-1]
 
 
-def allocate(tree, wanted, base=()):
+def _path(tree, sources, target, blocked=frozenset()):
+    """Shortest node path from any source to target (BFS over links), excluding the source node itself."""
+    prev = _reach(tree, sources, blocked)
+    return _walk(prev, target) if target in prev else None
+
+
+def allocate(tree, wanted, base=(), blocked=frozenset()):
     """-> set of allocated node ids reaching every wanted node from the start (plus `base`, already allocated and
-    connected). Wanted ids not in the tree are ignored."""
+    connected). Wanted ids not in the tree (or only reachable through `blocked`) are ignored."""
     nodes = tree["nodes"]
     alloc = set(tree["start"]) | {b for b in base if b in nodes}
     todo = [w for w in dict.fromkeys(wanted) if w in nodes and w not in alloc]
     while todo:
-        best = None
-        for w in todo:
-            p = _path(tree, list(alloc), w)
-            if p is not None and (best is None or len(p) < len(best[1])):
-                best = (w, p)
+        prev = _reach(tree, list(alloc), blocked)
+        best = min((w for w in todo if w in prev), key=lambda w: (len(_walk(prev, w)), w), default=None)
         if best is None:
             break
-        alloc.update(best[1])
+        alloc.update(_walk(prev, best))
         todo = [w for w in todo if w not in alloc]
+    return alloc
+
+
+# small passives worth a spare point in any strategy (map drops, pack size, more monsters, modifier effect)
+SMALL_FILL = r"Maps found in your Maps|^\d+% increased Pack Size|number of (?:Rare|Magic) Monsters|effect of Explicit Modifiers|1 tier higher"
+SMALL_LAST = r"Threads found|Rarity of Items|Surpassing Chance|increased chance"
+
+
+def plan(tree, core, fill=(), avoid=(), budget=None, max_step=8, small=None):
+    """A complete tree for a strategy: the core notables (always, even past the budget), then each `fill` group in
+    order - a group is a list of notable names or a regex over notable text - taking the cheapest reachable notable of
+    the group while it fits the budget and costs at most `max_step` points; last, single small passives next to the
+    tree - first those matching `small` (the strategy's own mechanic), then map drops / pack size / monsters. `avoid` names are never taken nor walked through.
+    -> set of allocated ids (start included)."""
+    budget = tree.get("points", 150) if budget is None else budget
+    nodes = tree["nodes"]
+    blocked = set(by_name(tree, avoid))
+    alloc = allocate(tree, by_name(tree, core), blocked=blocked)
+    used = lambda: points(tree, alloc)                                           # noqa: E731
+    for group in fill:
+        if isinstance(group, str):
+            cand = [i for i in matching(tree, group, kinds=("n",)) if i not in blocked]
+        else:
+            cand = [i for i in by_name(tree, group) if i not in blocked and nodes[i]["k"] == "n"]
+        while True:
+            left = budget - used()
+            todo = [c for c in cand if c not in alloc]
+            if left <= 0 or not todo:
+                break
+            prev = _reach(tree, list(alloc), blocked)
+            costs = [(len(_walk(prev, c)), c) for c in todo if c in prev]
+            costs = [x for x in costs if x[0] <= min(left, max_step)]
+            if not costs:
+                break
+            alloc.update(_walk(prev, min(costs)[1]))
+    for pat in ([small] if small else []) + [SMALL_FILL, SMALL_LAST]:
+        rx = re.compile(pat, re.I)
+        while used() < budget:
+            edge = sorted(nb for a in alloc for nb in nodes[a]["l"]
+                          if nb not in alloc and nb not in blocked and nodes[nb]["k"] == "s"
+                          and any(rx.search(t) for t in nodes[nb]["s"]))
+            if not edge:
+                break
+            alloc.add(edge[0])
     return alloc
 
 

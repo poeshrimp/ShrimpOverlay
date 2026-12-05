@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import tkinter as tk
 
+from .. import atlas_guide as G
 from .. import atlastree as AT
 from . import theme as T
 from .fx import Button
@@ -31,6 +32,7 @@ class AtlasPanel(SidePanel):
     W = 560
     PREFER = "right"
     R = {"k": 9, "n": 6, "s": 3}                          # node radius in tree units x zoom (minimums below)
+    HELP = "Wheel zooms, drag moves, click a node to take it (with its path) or drop it."
 
     def _build(self):
         self.tree = AT.load()
@@ -53,8 +55,7 @@ class AtlasPanel(SidePanel):
         self.points.pack(fill="x", padx=10)
         self.canvas = TreeCanvas(self.body, self, bg=T.GLASS2)
         self.canvas.pack(fill="both", expand=True, padx=6, pady=4)
-        self.info = _lbl(self.body, "Wheel zooms, drag moves, click a node to take it (with its path) or drop it.",
-                         T.DIM, 8, anchor="nw", justify="left", wraplength=self.W - 30, height=4)
+        self.info = _lbl(self.body, self.HELP, T.DIM, 8, anchor="nw", justify="left", wraplength=self.W - 30, height=5)
         self.info.pack(fill="x", padx=10, pady=(0, 8))
         c = self.canvas
         c.bind("<ButtonPress-1>", self._press)
@@ -67,15 +68,23 @@ class AtlasPanel(SidePanel):
     def show_strategy(self, strategy, mechanic, alloc=None):
         """strategy / mechanic: atlas_guide entries; alloc: the user's saved picks (None = the guide's)."""
         self.strategy, self.mechanic = strategy, mechanic
-        self.wanted = set(AT.by_name(self.tree, mechanic.get("nodes") or ()))
+        self.wanted = set(AT.by_name(self.tree, strategy.get("nodes") or ()))
         self.related = set(AT.matching(self.tree, mechanic["pattern"])) if mechanic.get("pattern") else set()
-        self.alloc = set(alloc) if alloc else AT.allocate(self.tree, sorted(self.wanted))
+        self.alloc = set(alloc) if alloc else G.tree_for(dict(strategy, mechanic=mechanic["id"]), self.tree)
         self.title.configure(text=f"{mechanic['name']} - {strategy['name']}")
+        self._show_choices()
         self.fit()
+
+    def _show_choices(self):
+        ch = G.choices_for(dict(self.strategy, mechanic=self.mechanic["id"]), self.alloc, self.tree)             if self.strategy else {}
+        taken = {self.tree["nodes"][i]["n"] for i in self.alloc if i in self.tree["nodes"]}
+        picks = [f"{k}: {v}" for k, v in ch.items() if k in taken]
+        self.info.configure(text=("Options to pick: " + ";  ".join(picks) + "\n" if picks else "") + self.HELP,
+                            fg=T.DIM)
 
     def reset(self):
         if self.strategy:
-            self.alloc = AT.allocate(self.tree, sorted(self.wanted))
+            self.alloc = G.tree_for(dict(self.strategy, mechanic=self.mechanic["id"]), self.tree)
             self._changed()
 
     def toggle(self, nid):
@@ -90,6 +99,7 @@ class AtlasPanel(SidePanel):
 
     def _changed(self):
         self.redraw()
+        self._show_choices()
         if self.on_change and self.strategy:
             self.on_change(self.strategy["id"], sorted(self.alloc))
 
