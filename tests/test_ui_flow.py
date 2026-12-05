@@ -655,6 +655,40 @@ class UIFlow(unittest.TestCase):
         self.assertIn(f"◆ {dust.for_item(p):,} DUST", texts)
         self.assertTrue(dust.for_item(p))
 
+    def test_vaal_it_button_on_unique_price_check(self):
+        eng = self.eng
+        eng.stat_idx = StatIndex([])
+        eng.item_idx = items.ItemIndex([{"text": "Kaom's Heart Glorious Plate", "name": "Kaom's Heart",
+                                         "type": "Glorious Plate", "unique": True, "category": "armour", "disc": None}])
+        p = itemtext.parse(S.UNIQUE)
+        st = eng.build_state(p, *eng.item_idx.resolve(p))
+        from shrimp.ui import tab_price
+        from shrimp import watch
+        texts, real = [], tab_price._lbl
+        tab_price._lbl = lambda parent, text="", *a, **k: (texts.append(text), real(parent, text, *a, **k))[1]
+        scans = []
+
+        def scan(name, imps, done, force=False):
+            scans.append(name)
+            ls = [{"id": str(i), "c": c, "item": {"mods": [{"kind": "implicit", "text": t}]}}
+                  for i, (c, t) in enumerate([(80, "x"), (90, "x"), (300, "+1 to Level of Socketed Gems"),
+                                              (400, "+1 to Level of Socketed Gems")])]
+            done({"total": 4, "listings": ls}, watch.corruption_summary(ls, ["x"], lambda l: l["c"]))
+        eng.scan_corruptions = scan
+        tab = self.tabs["price"]
+        try:
+            tab.show_item(st)
+            self.assertTrue(any("expected value of a Vaal Orb" in t for t in texts))
+            tab._vaal_scan(st)                                   # no price yet: nothing is searched
+            self.assertEqual(scans, [])
+            tab._vaal_price = 100
+            tab._vaal_scan(st)
+        finally:
+            tab_price._lbl = real
+        self.assertEqual(scans, ["Kaom's Heart"])
+        self.assertTrue(any(t.startswith("Vaal EV") and "worth less" in t for t in texts))
+        self.assertTrue(any("even-split odds" in t for t in texts))
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

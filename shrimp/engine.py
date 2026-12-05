@@ -508,6 +508,13 @@ class Engine:
     # -- Items tab: corrupted implicits from live listings --------------------------------------------------------------
     CORRUPT_CACHE_S = 3600
 
+    def cached_corruptions(self, name):
+        """The last corruption scan of this unique if it is still fresh: (result, rows) or None. Costs no request."""
+        hit = self.__dict__.get("_corrupt_cache", {}).get(name)
+        if hit and time.time() - hit[0] < self.CORRUPT_CACHE_S:
+            return hit[1], hit[2]
+        return None
+
     def scan_corruptions(self, name, normal_implicits, done, force=False):
         """One trade search for corrupted copies of a unique (cheapest first, 40 listings), grouped by the implicit
         the corruption added. done(result | None, rows | error text) runs on the UI thread."""

@@ -87,3 +87,36 @@ def price_rare(app, eng):
         if hasattr(w, "toggle_detail"):
             w.toggle_detail()
             break
+
+
+def price_unique(app, eng):
+    """An uncorrupted unique (Kaom's Heart) with a cached corruption scan, so the Vaal EV line shows."""
+    import os
+    import sys
+    import time
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+    import samples as S
+    from shrimp import items, trade, watch
+    from shrimp.statmatch import StatIndex
+    eng.stat_idx = StatIndex([])
+    eng.item_idx = items.ItemIndex([{"text": "Kaom's Heart Glorious Plate", "name": "Kaom's Heart", "type": "Glorious Plate",
+                                     "unique": True, "category": "armour", "disc": None}])
+    p = itemtext.parse(S.UNIQUE)
+    st = eng.build_state(p, *eng.item_idx.resolve(p))
+    st["raw"] = S.UNIQUE
+    eng.state = st
+    corrupt = [(55, None), (60, None), (64, None), (190, "+1 to Level of Socketed Gems"), (240, "+1 to Level of Socketed Gems"),
+               (70, "+1 to maximum Endurance Charges"), (48, "5% increased maximum Life"), (52, "5% increased maximum Life")]
+    ls = [{"id": f"c{i}", "c": c, "item": {"mods": [{"kind": "implicit", "text": t}] if t else []}}
+          for i, (c, t) in enumerate(corrupt)]
+    eng.__dict__.setdefault("_corrupt_cache", {})["Kaom's Heart"] = (
+        time.time(), {"total": 31, "listings": ls}, watch.corruption_summary(ls, [], lambda l: l["c"]))
+    pt = app.tabs["price"]
+    pt.show_item(st)
+    res = {"listings": [{"amount": a, "currency": "chaos", "account": f"Seller{i}#20{i}", "whisper": "@x hi",
+                         "status": "online", "indexed": "2026-12-01T10:00:00Z", "stock": None, "icon": None}
+                        for i, a in enumerate((68, 70, 72, 75, 80))],
+           "total": 64, "url": "http://x", "stage": "all filters", "div_rate": 122.0, "icon": None}
+    res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 122.0})
+    pt.show_results(st, res)
+    app.root.update()

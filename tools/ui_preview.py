@@ -204,6 +204,9 @@ def main(out):
         scroll_to(app.tabs["price"], 0.0)
         app.tabs["price"].show_error("The game did not copy anything.\nHover an item in the game window and press the hotkey again.")
         grab(os.path.join(out, "price_error.png"), app.root)
+        from preview_data import price_unique
+        price_unique(app, eng)
+        grab(os.path.join(out, "price_unique.png"), app.root)
         app.tabs["price"]._show_idle()
     except ImportError:
         pass

@@ -143,6 +143,9 @@ class PriceTab(tk.Frame):
         self.props.pack(fill="x", padx=14, pady=(8, 0))
         self.flags = tk.Frame(inner, bg=T.GLASS2)
         self.flags.pack(fill="x", padx=14)
+        self.vaal_box = tk.Frame(inner, bg=T.GLASS2)            # "Should I vaal it?" on uncorrupted uniques
+        self.vaal_box.pack(fill="x", padx=14)
+        self._vaal_price = None
         self.ninja_line = Money(inner, app.icons, bg=T.GLASS2, size=8, bold=False)
         self.ninja_line.pack(fill="x", padx=14, pady=(4, 12), anchor="w")
         self.msg = _lbl(inner, "", T.CORAL, 9, False, T.GLASS2, anchor="w", justify="left", wraplength=500)
@@ -344,6 +347,8 @@ class PriceTab(tk.Frame):
         d = dust.for_item(state.get("parsed") or {})
         if d:                                            # what Faustus gives for it (its own ilvl / quality / influence)
             _lbl(self.flags, f"◆ {d:,} DUST", T.GOLD_LO, 7, True, T.GLASS2).pack(side="right", pady=(4, 0))
+        self._vaal_price = None
+        self._vaal_start(state)
         self.graph.clear("Loading price history...")
         self._build_options(state)
         self._build_filters(state)
@@ -351,6 +356,60 @@ class PriceTab(tk.Frame):
         _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
         self.note.configure(text="")
         self.scroll.to_top()
+
+    # -- should I vaal it? ----------------------------------------------------------------------------------------
+    def _vaal_start(self, state):
+        from .. import vaal
+        self._clear(self.vaal_box)
+        parsed = state.get("parsed") or {}
+        if not vaal.can_vaal(parsed):
+            return
+        row = tk.Frame(self.vaal_box, bg=T.GLASS2)
+        row.pack(fill="x", pady=(6, 0))
+        Button(row, "Vaal it?", lambda: self._vaal_scan(state), kind="glass", height=24, size=8,
+               color=T.CORAL).pack(side="left")
+        _lbl(row, "expected value of a Vaal Orb, from one search of corrupted copies", T.DIM, 8, False,
+             T.GLASS2).pack(side="left", padx=8)
+
+    def _vaal_scan(self, state):
+        from .. import vaal
+        if state is not self.state:
+            return
+        if not self._vaal_price:
+            self.app.status("Wait for the price first - the expected value is compared with it", "info")
+            return
+        self._clear(self.vaal_box)
+        _lbl(self.vaal_box, "Searching corrupted copies...", T.MUTED, 8, False, T.GLASS2).pack(anchor="w", pady=(6, 0))
+        parsed = state["parsed"]
+
+        def done(res, rows):
+            if state is not self.state:
+                return
+            if res is None:
+                self._clear(self.vaal_box)
+                _lbl(self.vaal_box, f"Corruption search failed: {rows}", T.CORAL, 8, False, T.GLASS2,
+                     wraplength=500, justify="left").pack(anchor="w", pady=(6, 0))
+                return
+            self._vaal_show(state, rows)
+        self._engine().scan_corruptions(parsed["name"], vaal.normal_implicits(parsed), done)
+
+    def _vaal_show(self, state, rows):
+        from .. import vaal
+        if state is not self.state or not vaal.can_vaal(state.get("parsed") or {}):
+            return
+        res = vaal.expected(self._vaal_price, rows)
+        self._clear(self.vaal_box)
+        if not res:
+            return
+        fmt = lambda v: (T.fmt_amount(v) if v else "0") + "c"
+        _lbl(self.vaal_box, vaal.summary(res, fmt), T.EMERALD if res["gain"] >= 0 else T.CORAL, 9, True,
+             T.GLASS2, anchor="w").pack(anchor="w", pady=(6, 0))
+        parts = "  ·  ".join(f"{label} {fmt(v)}" for label, _c, v, _n in res["outcomes"])
+        _lbl(self.vaal_box, parts, T.MUTED, 8, False, T.GLASS2, anchor="w", justify="left",
+             wraplength=520).pack(anchor="w")
+        _lbl(self.vaal_box, f"1/4 each: {vaal.ODDS_NOTE}; asking prices of {res['n']} corrupted copies"
+             + ("; " + "; ".join(res["notes"]) if res["notes"] else ""), T.DIM, 7, False, T.GLASS2, anchor="w",
+             justify="left", wraplength=520).pack(anchor="w")
 
     def _show_filter_chip(self, state):
         from .filtermenu import ctx_from_state
@@ -436,6 +495,11 @@ class PriceTab(tk.Frame):
             self.price_big.set([("no matches", None, T.AMBER, 14)])
             self.price_alt.set([])
             self.price_sub.configure(text="nothing is listed with these filters", fg=T.MUTED)
+        if val:
+            self._vaal_price = val["realistic"]
+            cached = self._engine().cached_corruptions((state.get("parsed") or {}).get("name"))
+            if cached and cached[0] is not None:
+                self._vaal_show(state, cached[1])
         if val and not (state.get("ninja") or {}).get("series") and len(val["values"]) >= 2:
             vals = val["values"]
             marker = min(vals.index(min(vals, key=lambda v: abs(v - val["realistic"]))) / (len(vals) - 1), 1)
