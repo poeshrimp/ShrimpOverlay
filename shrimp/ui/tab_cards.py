@@ -10,7 +10,7 @@ from . import fx, gfx
 from . import theme as T
 from .fx import Chip
 from .tab_market import MarketTab
-from .widgets import ScrollFrame, make_entry
+from .widgets import ScrollFrame, make_entry, shown
 
 PAGE = 30                                 # map rows drawn at a time (more on "Show more")
 MAP_COL = 96                              # width of the map block on the left of a row
@@ -138,7 +138,7 @@ class DivCardTab(tk.Frame):
         self.rebuild()
 
     def data_updated(self):
-        if self.winfo_ismapped():
+        if shown(self):
             self.rebuild()
 
     def force_refresh(self):
@@ -397,7 +397,7 @@ class DivCardTab(tk.Frame):
         the list is not redrawn)."""
         if not slot.winfo_exists() or slot.winfo_children():
             return
-        ph = self.app.icons.photo(self.art_url(name), size, cover=True,
+        ph = self.app.icons.photo(self.art_url(name), size, cover=True, lazy=True,
                                   on_ready=lambda: self._fill_art(slot, name, size))
         if ph is not None:
             self._art.append(ph)

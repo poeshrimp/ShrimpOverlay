@@ -109,7 +109,7 @@ class TrendGraph(tk.Canvas):
         self._shine = frac
         if self.model and self._progress >= 1.0 and self.anim.enabled:
             try:
-                if self.winfo_ismapped():
+                if shown(self):
                     self._render()
             except tk.TclError:
                 pass
@@ -155,7 +155,7 @@ class TrendGraph(tk.Canvas):
         self._ring = None
 
     def _tick(self, now):
-        if not self.model or not self.winfo_ismapped():
+        if not self.model or not shown(self):
             return
         if self._progress < 1.0:
             self._progress = min(1.0, (now - self._t0) / self.DURATION)
@@ -233,6 +233,21 @@ class TrendGraph(tk.Canvas):
 
 
 # -- sparkline (static) -----------------------------------------------------------------------
+def shown(w):
+    """Is `w` on screen? Like winfo_ismapped, but a tab lying under the current one (tabs stay laid out, see
+    App.show_tab) counts as hidden, so it neither refreshes nor animates."""
+    try:
+        if not w.winfo_ismapped():
+            return False
+    except tk.TclError:
+        return False
+    while w is not None:
+        if w.__dict__.get("_hidden_tab"):
+            return False
+        w = getattr(w, "master", None)
+    return True
+
+
 def draw_sparkline(cv, x, y, w, h, series, color=None):
     """Tiny line chart inside a canvas rectangle."""
     if not series or len(series) < 2:
@@ -287,10 +302,26 @@ class _CardFace:
         if w < 8 or h < 8 or key == self._key:
             return
         self._key = key
-        from .fx import to_photo
-        self._img = to_photo(gfx.card_img(w, h, self.fill, bg, accent=self.accent_color))
+        self._img = card_photo(w, h, self.fill, bg, self.accent_color)
         if self._img is not None:
             self.label.configure(image=self._img)
+
+
+_card_photos = {}
+
+
+def card_photo(w, h, fill, bg, accent):
+    """One Tk image per card size and colours, shared by every card that has them (a Tk image can be shown by any
+    number of labels). Each face also holds its own reference, so dropping one here never blanks a card."""
+    key = (w, h, fill, bg, accent)
+    ph = _card_photos.get(key)
+    if ph is None:
+        from .fx import to_photo
+        ph = to_photo(gfx.card_img(w, h, fill, bg, accent=accent))
+        if len(_card_photos) >= 96:
+            _card_photos.pop(next(iter(_card_photos)))
+        _card_photos[key] = ph
+    return ph
 
 
 class _Accent:
@@ -914,7 +945,7 @@ class RowTable(tk.Canvas):
     def _icon(self, url, size):
         if not url or not self.icons:
             return None
-        return self.icons.photo(url, size, on_ready=self._icon_ready)
+        return self.icons.photo(url, size, on_ready=self._icon_ready, lazy=True)
 
     def _failed(self, url):
         f = getattr(self.icons, "failed", None)

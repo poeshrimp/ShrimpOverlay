@@ -12,7 +12,7 @@ from .. import trends
 from .. import watch as W
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import RowTable, TrendGraph, card, make_entry
+from .widgets import RowTable, TrendGraph, card, make_entry, shown
 
 VIEWS = (("uniques", "Uniques"), ("corrupted", "Corrupted"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
          ("bases", "Bases"), ("dust", "Dust"))
@@ -249,7 +249,7 @@ class ItemsTab(tk.Frame):
         self.rebuild()
 
     def data_updated(self):
-        if self.winfo_ismapped():
+        if shown(self):
             self.rebuild()
 
     def force_refresh(self):

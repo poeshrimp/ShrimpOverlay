@@ -178,12 +178,29 @@ class App:
         self.tabs[key] = widget
 
     def show_tab(self, key):
+        """While the window is open, a tab you leave stays laid out under the one you go to, which is raised:
+        un-mapping and re-mapping a tab's hundreds of widgets was most of the cost of switching back and forth.
+        A tab underneath is marked `_hidden_tab` (so `widgets.shown()` - refreshes, animations - treats it as
+        hidden) and pinned at its size (`_pin`). When the window hides, or a resize starts, the tabs underneath
+        are taken down (`_unstack_hidden`): opening the window maps one tab, as before."""
         if key == self.current_tab or key not in self.tabs:
             return
-        if self.current_tab in self.tabs:
-            self.tabs[self.current_tab].pack_forget()
+        old = self.tabs.get(self.current_tab)
+        if old is not None:
+            old._hidden_tab = True
+            self._pin(old)
+            try:
+                f = self.root.focus_get()
+                if f is not None and str(f).startswith(str(old)):
+                    self.root.focus_set()                 # typing must not land in a tab you cannot see
+            except (KeyError, tk.TclError):
+                pass
         self.current_tab = key
-        self.tabs[key].pack(fill="both", expand=True)
+        w = self.tabs[key]
+        w._hidden_tab = False
+        w.place(x=0, y=0, relwidth=1, relheight=1, width=0, height=0)     # follows the window again
+        w._stacked = True
+        w.lift()
         if hasattr(self.tabs[key], "on_show"):
             self.tabs[key].on_show()
         if key not in ("cards", "scry"):
@@ -195,6 +212,52 @@ class App:
     def start(self):
         self.show_tab(self.cfg.get("last_tab") if self.cfg.get("last_tab") in self.tabs else "price")
         self.tabbar.select(self.current_tab, notify=False)
+        self.root.after(600, self._prewarm, [k for k in self.tabs if k != self.current_tab])
+
+    def _pin(self, w):
+        """A tab underneath keeps a fixed size (the content area's now) instead of following the window."""
+        try:
+            cw, ch = self.content.winfo_width(), self.content.winfo_height()
+        except tk.TclError:
+            return
+        if cw > 1 and ch > 1:
+            w.place(x=0, y=0, relwidth=0, relheight=0, width=cw, height=ch)
+        else:
+            w.place(x=0, y=0, relwidth=1, relheight=1, width=0, height=0)
+
+    def _unstack_hidden(self):
+        for k, w in self.tabs.items():
+            if k != self.current_tab and w.__dict__.get("_stacked"):
+                w.place_forget()
+                w._stacked = False
+
+    def _prewarm(self, keys):
+        """After start-up, lay out each other tab once underneath the current one (one per idle moment) so its
+        glass faces are drawn and cached before the first click, then take it down again: the first visit of a
+        tab only maps its widgets and fills in its data. A tab already shown meanwhile is skipped."""
+        while keys:
+            w = self.tabs.get(keys.pop(0))
+            if w is None or w.__dict__.get("_stacked"):
+                continue
+            w._hidden_tab = True
+            self._pin(w)
+            w._stacked = True
+            cur = self.tabs.get(self.current_tab)
+            if cur is not None:
+                w.lower(cur)
+            try:
+                self.root.update_idletasks()
+            except tk.TclError:
+                return
+            self.root.after(150, self._prewarm_done, w, keys)       # its <Configure> -> face draws run meanwhile
+            return
+
+    def _prewarm_done(self, w, keys):
+        if self.tabs.get(self.current_tab) is not w and w.__dict__.get("_stacked"):
+            w.place_forget()
+            w._stacked = False
+        if keys:
+            self.root.after(60, self._prewarm, keys)
 
     # -- thread-safe bridge for the engine ------------------------------------------------------------
     def post(self, fn, *args):
@@ -337,6 +400,7 @@ class App:
     def hide(self, *_):
         self.end_text()
         self.root.withdraw()
+        self._unstack_hidden()
         self.flyout.hide_now()
         self.visible = False
 
@@ -428,6 +492,7 @@ class App:
             self.flyout.sync()
 
     def _rs_start(self, e):
+        self._unstack_hidden()                            # only the tab you see follows the new size
         self._rs = (e.x_root, e.y_root, self.root.winfo_width(), self.root.winfo_height())
 
     def _rs_move(self, e):

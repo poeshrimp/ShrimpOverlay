@@ -12,7 +12,7 @@ from .. import clipboard, trade, updater as upd, winutil
 from ..config import GITHUB_REPO, RING, TMP, VERSION, save_config
 from . import theme as T
 from .fx import Button, Switch
-from .widgets import Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label
+from .widgets import Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label, shown
 
 
 def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
@@ -222,7 +222,7 @@ class HistoryTab(tk.Frame):
             self.graph.clear("No graph stored for this check")
 
     def _refresh(self, h):
-        if self.cur is h and self.winfo_ismapped():
+        if self.cur is h and shown(self):
             self._show_detail(h)
 
     def _recheck(self, raw):

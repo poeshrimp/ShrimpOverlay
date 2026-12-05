@@ -11,7 +11,7 @@ from .. import ninja as nj
 from .. import radar, trends
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import RowTable, TrendGraph, card
+from .widgets import RowTable, TrendGraph, card, shown
 
 ALL = "All categories"
 MINS = (("≥ 5c", 5.0), ("≥ 50c", 50.0), ("≥ 1 div", "div"))
@@ -243,7 +243,7 @@ class TrendsTab(tk.Frame):
         self.rebuild()
 
     def data_updated(self):
-        if self.winfo_ismapped():
+        if shown(self):
             self.rebuild()
 
     def _load_missing(self, force=False):

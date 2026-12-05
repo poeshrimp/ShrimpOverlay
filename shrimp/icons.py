@@ -92,6 +92,7 @@ class IconStore:
         self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="icons")
         self._mem = {}
         self._waiting = {}                     # url -> [callbacks]
+        self._decoding = {}                    # key -> [callbacks] while a cached file is decoded off the Tk thread
         self._inflight = set()
         self._bad = {}                         # url -> time of failure
         self._lock = threading.Lock()
@@ -112,9 +113,11 @@ class IconStore:
         return bool(url) and os.path.exists(self.path_for(normalize(url)))
 
     # -- public --------------------------------------------------------------------------------------------
-    def photo(self, url, size=28, on_ready=None, cover=False):
+    def photo(self, url, size=28, on_ready=None, cover=False, lazy=False):
         """PhotoImage for `url` fitted into size (int = max side, or (w, h)); None until downloaded.
-        cover=True fills the whole size and crops the middle (card-art strips)."""
+        cover=True fills the whole size and crops the middle (card-art strips).
+        lazy=True (lists): a file already on disk is decoded and scaled on a worker thread too (~4 ms each on the
+        Tk thread was a visible stutter for a tab of 50 icons); None now, `on_ready` once it is in memory."""
         url = normalize(url)
         if not url:
             return None
@@ -124,6 +127,9 @@ class IconStore:
             return ph
         path = self.path_for(url)
         if os.path.exists(path):
+            if lazy and on_ready:
+                self._decode_later(path, key, on_ready)
+                return None
             ph = self._load(path, key)
             if ph is not None:
                 return ph
@@ -133,30 +139,65 @@ class IconStore:
         self._fetch(url)
         return None
 
+    @staticmethod
+    def _prepare(path, key):
+        """Decode and scale a cached file (plain PIL: safe on any thread)."""
+        from PIL import Image
+        img = Image.open(path).convert("RGBA")
+        w, h = key[1]
+        if len(key) > 2 and key[2] == "cover":
+            r = max(w / img.width, h / img.height)
+            img = img.resize((max(w, int(img.width * r + 0.5)), max(h, int(img.height * r + 0.5))), Image.LANCZOS)
+            x0, y0 = (img.width - w) // 2, (img.height - h) // 2
+            img = img.crop((x0, y0, x0 + w, y0 + h))
+        else:
+            r = min(w / img.width, h / img.height)
+            if r != 1:
+                img = img.resize((max(1, int(img.width * r)), max(1, int(img.height * r))), Image.LANCZOS)
+        return img
+
+    def _remember(self, key, img):
+        """PIL image -> PhotoImage in the memory cache (Tk thread only)."""
+        from .ui import fx
+        ph = fx.to_photo(img)
+        if ph is not None:
+            if len(self._mem) > 600:
+                self._mem.clear()
+            self._mem[key] = ph
+        return ph
+
     def _load(self, path, key):
         try:
-            from PIL import Image
-            from .ui import fx
-            img = Image.open(path).convert("RGBA")
-            w, h = key[1]
-            if len(key) > 2 and key[2] == "cover":
-                r = max(w / img.width, h / img.height)
-                img = img.resize((max(w, int(img.width * r + 0.5)), max(h, int(img.height * r + 0.5))), Image.LANCZOS)
-                x0, y0 = (img.width - w) // 2, (img.height - h) // 2
-                img = img.crop((x0, y0, x0 + w, y0 + h))
-            else:
-                r = min(w / img.width, h / img.height)
-                if r != 1:
-                    img = img.resize((max(1, int(img.width * r)), max(1, int(img.height * r))), Image.LANCZOS)
-            ph = fx.to_photo(img)
-            if ph is not None:
-                if len(self._mem) > 600:
-                    self._mem.clear()
-                self._mem[key] = ph
-            return ph
+            return self._remember(key, self._prepare(path, key))
         except Exception as exc:
             log.debug("icon load failed %s: %s", path, exc)
             return None
+
+    def _decode_later(self, path, key, on_ready):
+        with self._lock:
+            waiting = self._decoding.get(key)
+            if waiting is not None:
+                if on_ready not in waiting:
+                    waiting.append(on_ready)
+                return
+            self._decoding[key] = [on_ready]
+
+        def work():
+            try:
+                img = self._prepare(path, key)
+            except Exception as exc:
+                log.debug("icon decode failed %s: %s", path, exc)
+                img = None
+            self.post(self._decoded, key, img)
+        self._pool.submit(work)
+
+    def _decoded(self, key, img):
+        if img is not None and key not in self._mem:
+            self._remember(key, img)
+        with self._lock:
+            waiting = self._decoding.pop(key, [])
+        for cb in waiting:
+            cb()
 
     def _fetch(self, url):
         with self._lock:

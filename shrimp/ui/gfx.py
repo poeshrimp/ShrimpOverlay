@@ -10,6 +10,7 @@ gradient for the primary action, and nothing that moves unless you are interacti
 from __future__ import annotations
 
 import math
+from collections import OrderedDict
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
@@ -100,9 +101,47 @@ def _gloss(W, H, top=0.52, alpha=64):
 
 
 # -- cards ------------------------------------------------------------------------------------------
+_card_cache = OrderedDict()
+CARD_CACHE_PIXELS = 6_000_000             # ~24 MB of RGBA: every card size the tabs use, many times over
+
+
 def card_img(w, h, fill=None, bg=None, radius=None, accent=None):
     """A rounded glass card: the fill lightens a little toward the top, a rim of light runs along the top edge and
-    fades down the sides, corners show `bg`. `accent` paints a slim rounded strip on the left (item rarity)."""
+    fades down the sides, corners show `bg`. `accent` paints a slim rounded strip on the left (item rarity).
+    Cached by size and colours (least recently used dropped first): a tab shown again, or a list of cards of the
+    same size, costs nothing. Callers must not draw on the returned image."""
+    key = (max(int(w), 4), max(int(h), 4), fill, bg, radius, accent)
+    img = _card_cache.get(key)
+    if img is not None:
+        _card_cache.move_to_end(key)
+        return img
+    img = _card_img(*key)
+    _card_cache[key] = img
+    total = sum(k[0] * k[1] for k in _card_cache)
+    while total > CARD_CACHE_PIXELS and len(_card_cache) > 1:
+        old, _ = _card_cache.popitem(last=False)
+        total -= old[0] * old[1]
+    return img
+
+
+def _card_img(w, h, fill=None, bg=None, radius=None, accent=None):
+    """Across its width a card is one column repeated: everything but the corners and the left accent strip is the
+    same at every x. So a narrow card is drawn (supersampled) and its middle column stretched - the same picture
+    at a fraction of the cost of a wide one (a Settings card went from ~110 ms to a few)."""
+    w, h = max(int(w), 4), max(int(h), 4)
+    r = min(radius if radius is not None else T.RADIUS, h / 2, w / 2)
+    half = int(math.ceil(r)) + 8                          # corner + accent strip + the downscale filter's reach
+    if w <= 2 * half + 8:
+        return _card_img_full(w, h, fill, bg, radius, accent)
+    narrow = _card_img_full(2 * half + 1, h, fill, bg, r, accent)
+    out = Image.new("RGBA", (w, h))
+    out.paste(narrow.crop((0, 0, half, h)), (0, 0))
+    out.paste(narrow.crop((half, 0, half + 1, h)).resize((w - 2 * half, h), Image.NEAREST), (half, 0))
+    out.paste(narrow.crop((half + 1, 0, 2 * half + 1, h)), (w - half, 0))
+    return out
+
+
+def _card_img_full(w, h, fill=None, bg=None, radius=None, accent=None):
     w, h = max(int(w), 4), max(int(h), 4)
     W, H = w * S, h * S
     r = int(min(radius if radius is not None else T.RADIUS, h / 2, w / 2) * S)

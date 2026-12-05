@@ -16,7 +16,7 @@ class FakeIcons:
     def __init__(self):
         self.asked = []
 
-    def photo(self, url, size=28, on_ready=None, cover=False):
+    def photo(self, url, size=28, on_ready=None, cover=False, lazy=False):
         self.asked.append((url, size))
         return None
 
@@ -413,6 +413,32 @@ class UIFlow(unittest.TestCase):
         t.rebuild()
         self.assertEqual(len(draws), 2)
 
+    def test_tabs_stay_laid_out_and_a_hidden_one_does_not_refresh(self):
+        app = self.app
+        app.show_tab("economy")
+        app.show_tab("trends")
+        eco, trends = self.tabs["economy"], self.tabs["trends"]
+        self.assertTrue(eco.__dict__.get("_hidden_tab"))
+        self.assertFalse(trends.__dict__.get("_hidden_tab"))
+        self.assertTrue(eco.__dict__.get("_stacked"))
+        calls = []
+        eco.rebuild = lambda: calls.append("eco")
+        trends.rebuild = lambda: calls.append("trends")
+        eco.data_updated()                                   # poe.ninja refreshed while Economy is underneath
+        trends.data_updated()
+        self.assertEqual(calls, ["trends"])
+        app.show_tab("economy")                              # shown again: rebuilt then, with the new data
+        self.assertEqual(calls, ["trends", "eco"])
+
+    def test_other_tabs_are_laid_out_after_start(self):
+        app = self.app
+        for _ in range(len(app.tabs)):
+            app._prewarm([k for k in app.tabs if k != app.current_tab])
+        for k, t in app.tabs.items():
+            self.assertTrue(t.__dict__.get("_stacked"), k)
+            if k != app.current_tab:
+                self.assertTrue(t.__dict__.get("_hidden_tab"), k)
+
     def test_card_art_arrives_in_its_slot_without_redrawing_the_list(self):
         import tkinter as tk
         t = self.tabs["cards"]
@@ -420,7 +446,7 @@ class UIFlow(unittest.TestCase):
         waiting, ph = [], object()
         icons = self.app.icons
         orig_photo = icons.photo
-        icons.photo = lambda url, size=28, on_ready=None, cover=False: waiting.append(on_ready)
+        icons.photo = lambda url, size=28, on_ready=None, cover=False, lazy=False: waiting.append(on_ready)
         try:
             slot = tk.Frame(None)
             draws = []
@@ -428,7 +454,7 @@ class UIFlow(unittest.TestCase):
             t._art = []
             t._fill_art(slot, "The Doctor")
             self.assertEqual((len(waiting), t._art), (1, []))
-            icons.photo = lambda url, size=28, on_ready=None, cover=False: ph
+            icons.photo = lambda url, size=28, on_ready=None, cover=False, lazy=False: ph
             waiting[0]()                                         # the picture downloaded
             self.assertEqual((t._art, draws), ([ph], []))
         finally:

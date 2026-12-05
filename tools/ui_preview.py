@@ -64,7 +64,7 @@ def fake_art(url, size):
 
 
 def install_fake_icons():
-    def photo(self, url, size=28, on_ready=None, cover=False):
+    def photo(self, url, size=28, on_ready=None, cover=False, lazy=False):
         url = icons_mod.normalize(url)
         if not url:
             return None

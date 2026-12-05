@@ -11,7 +11,7 @@ from .. import ninja as nj
 from . import theme as T
 from .fx import Button, Chip
 from .graphmodel import smooth_samples
-from .widgets import RowTable, TrendGraph, card, make_entry
+from .widgets import RowTable, TrendGraph, card, make_entry, shown
 
 
 def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
@@ -39,7 +39,7 @@ class Ticker(tk.Canvas):
         self.redraw()
 
     def _tick(self, now):
-        if self._reveal < 1.0 and self.winfo_ismapped():
+        if self._reveal < 1.0 and shown(self):
             self._reveal = min(1.0, (now - self._t0) / 1.0)
             self.redraw()
 
@@ -56,7 +56,12 @@ class Ticker(tk.Canvas):
         return cache[key]
 
     def _icon_ready(self):
-        self.after(60, self.redraw)
+        if not self.__dict__.get("_icon_job"):                  # icons arrive in bursts: one redraw for all
+            self._icon_job = self.after(60, self._icon_redraw)
+
+    def _icon_redraw(self):
+        self._icon_job = None
+        self.redraw()
 
     def redraw(self):
         self.delete("all")
@@ -79,7 +84,7 @@ class Ticker(tk.Canvas):
                 self.create_image(x0, y0, image=face, anchor="nw")
             else:
                 self.create_rectangle(x0, y0, x0 + tw, y1, fill=T.GLASS2, outline=T.EDGE)
-            ph = self.app.icons.photo(e.get("icon"), 26, on_ready=self._icon_ready)
+            ph = self.app.icons.photo(e.get("icon"), 26, on_ready=self._icon_ready, lazy=True)
             tx = x0 + 12
             if ph is not None:
                 self._refs.append(ph)
@@ -88,7 +93,7 @@ class Ticker(tk.Canvas):
             self.create_text(tx, y0 + 12, text=e["label"], fill=T.MUTED, anchor="w", font=(T.DISPLAY, 11, "bold"))
             self.create_text(x0 + 12, y0 + 44, text=T.fmt_amount(e["chaos"]), fill=T.GOLD, anchor="w",
                              font=(T.FONT, 14, "bold"))
-            cph = self.app.icons.photo(ci, 18, on_ready=self._icon_ready) if ci else None
+            cph = self.app.icons.photo(ci, 18, on_ready=self._icon_ready, lazy=True) if ci else None
             if cph is not None:
                 self._refs.append(cph)
                 self.create_image(x0 + 12 + 8 * len(T.fmt_amount(e["chaos"])) + 20, y0 + 45, image=cph)
@@ -213,7 +218,7 @@ class MarketTab(tk.Frame):
         self.rebuild()
 
     def data_updated(self):
-        if self.winfo_ismapped():
+        if shown(self):
             self.rebuild()
 
     def _ensure(self):
