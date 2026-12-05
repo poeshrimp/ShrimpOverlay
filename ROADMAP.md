@@ -33,6 +33,53 @@ start - free, local, no accounts.
 * **Chat macros**: any command on a hotkey, `{last}` = last whisperer, several commands per key.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
 
+## GGG's rules (checked December 2026, pathofexile.com/developer/docs#policy) - every feature must keep these
+* A macro is invoked manually, has one fixed function and performs **one action that touches the game** per key press /
+  click. Timers and "reacting to file changes" may not trigger game actions. (Fixed in 1.4: no chained commands, one
+  Ctrl+C per price check, Thanks and Kick are separate buttons.)
+* Screen / clipboard / game-log data: only read while the user knows what is done with it; clipboard **once per key press**.
+* No reading or touching the game's memory or files beyond its logs; required notice "not affiliated with or endorsed by GGG".
+* Official APIs need an OAuth client (GGG is "currently unable to process new applications"); the trade site's search is an
+  internal endpoint every price checker uses user-initiated and rate-limited. **So: no background crawling of the trade site.**
+  Market data comes from poe.ninja / poe.watch (they hold Public Stash API access), from searches the user starts, and from
+  the user's own Client.txt. A Public Stash API collector stays a later option if GGG grants a client.
+
+## Market intelligence (the big plan)
+Asking prices are not sales. Everything below says "listed" / "asking"; only the user's own accepted trades are sales.
+
+**Architecture**
+1. Collectors - poe.ninja (whole economy every refresh, daily series), poe.watch (uniques, bases, vestigial), trade searches
+   the user runs anyway (price checks, corruption scans: every listing seen is recorded, zero extra requests), Client.txt
+   (your trades and their prices).
+2. Local history DB - SQLite in %LOCALAPPDATA% (stdlib, no server): snapshots, listings by item id (relists and
+   disappearances are visible), rolls, implicits, prices, your trades. Collection priority = what the user looks at.
+3. Analysis - valuation (quantiles, outliers, relist de-duplication), trends, anomalies, expected value, confidence.
+4. Overlay - Price check, Market Radar, Corruption Lab, Profit Lab read the DB; a click never costs extra trade requests
+   when the DB already has a fresh answer.
+
+**Phase 1** (next)
+* **Regex module**: map rolling first (wanted / unwanted map mods, quantity / rarity / pack size thresholds, tiers,
+  corrupted / not), then vendor (links, sockets, movement speed) and stash item regex. Our own token search over the
+  game's mod texts (RePoE data, fetched like NeverSink's filter); poe.re itself is AGPL, not copied.
+* **Vaal EV** on a unique's price check: outcomes of a Vaal Orb (unchanged / new implicit / reroll / sockets) priced from
+  corruption scans + poe.watch -> "corrupting is worth ~X on average, Y% chance to brick". Double-corrupt (Temple) later.
+* **History DB plumbing**: record every search result; show "seen N times in 14 days, asking fell 20%" on the price check.
+* **Market Radar v1** (from poe.ninja only, so free): shortages (listing count collapsing), spikes and dumps with
+  liquidity, each signal with its reason and a confidence, marked Investigate / Monitor.
+
+**Phase 2**
+* **Corruption Lab**: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
+  implicits, rolls that matter, floor per outcome; built from scans (yours, cached) + poe.watch.
+* **Tiers and roll percentiles** for every mod (RePoE) -> default ticking and minimum rolls by tier, "this roll is top 5%".
+* **Your trades**: sales log and profit from Client.txt (real prices), time-to-sell from listing ages.
+
+**Phase 3** (very high effort)
+* **Modifier-combination valuation**: learn price from the mods of listings the user has seen (per base category), show
+  which mods drive the price.
+* **Crafting profit scanner**: base + craft cost (poe.ninja) vs outcome asking prices, starting narrow (cluster jewels,
+  essence crafts), with the regex module producing the search string for the good outcomes.
+* **Build demand**: poe.ninja build usage vs price movement, "rising demand" signals.
+
 ## Next round (ideas, in order)
 1. **Economy audit**: bulk retier a whole section of your loot filter from poe.ninja prices (div cards, uniques by base,
    currency, scarabs / Threads) with a preview of what moves, built on `filteredit` (one undoable override section).
