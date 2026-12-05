@@ -633,12 +633,13 @@ class UIFlow(unittest.TestCase):
                                               "items": [{"name": "Dear", "mean": 900}]}]}
         t = ItemsTab(self.app, self.app.content)
         scans = []
-        self.eng.scan_corruptions = lambda name, imps, done, force=False: scans.append((name, imps, done))
+        self.eng.scan_corruptions = lambda name, imps, done, force=False, **k: scans.append((name, imps, done, k))
         t._set_view("corrupted")
         self.assertEqual([r["name"] for r in t.table.rows], ["Headhunter"])        # plain uniques only
         t._selected(0, t.table.rows[0])
         t._scan(t.table.rows[0]["_rec"])
         self.assertEqual(scans[0][:2], ("Headhunter", ["+(25-40) to maximum Life"]))
+        self.assertEqual(scans[0][3]["mode"], "cheap")
         res = {"total": 12, "listings": [{}] * 3, "url": "https://example.invalid/trade"}
         scans[0][2](res, [{"implicit": "+1 to Level of Socketed Gems", "n": 2, "floor": 150000.0}])
         t._set_view("foulborn")
@@ -675,7 +676,7 @@ class UIFlow(unittest.TestCase):
                                                      "history": [60000] * 7, "activeListingCount": 20}, "accessory")],
                                "weapon": [], "armour": [], "jewel": [], "flask": [], "bases": [], "vestigial": []}
         self.eng.unique_base = lambda name: "Leather Belt"
-        self.eng.cached_corruptions = lambda name: None
+        self.eng.cached_corruptions = lambda name, mode="cheap": None
         texts, orig = [], tab_items._lbl
         tab_items._lbl = lambda parent, text, *a, **k: (texts.append(text), orig(parent, text, *a, **k))[1]
         try:
@@ -688,6 +689,47 @@ class UIFlow(unittest.TestCase):
         self.assertIn("ODDS", texts)
         self.assertTrue(any(x.endswith("%") for x in texts))                   # the game's odds, no scan needed
         self.assertTrue(any("spawn weights for Leather Belt" in x for x in texts))
+
+    def test_corruptions_dearest_and_double_scans(self):
+        from shrimp import watch as W
+        from shrimp.ui import tab_items
+        self.eng.watch = W.WatchStore(fetch=lambda url: (_ for _ in ()).throw(AssertionError("network")))
+        self.eng.watch.data = {"accessory": [W.norm({"id": 1, "name": "Headhunter", "group": "belts", "mean": 1000,
+                                                     "history": [1000] * 7, "activeListingCount": 20}, "accessory")],
+                               "weapon": [], "armour": [], "jewel": [], "flask": [], "bases": [], "vestigial": []}
+        self.eng.unique_base = lambda name: "Leather Belt"
+        self.eng.cached_corruptions = lambda name, mode="cheap": None
+        scans = []
+        self.eng.scan_corruptions = lambda name, imps, done, force=False, **k: scans.append((k, done))
+        texts, orig = [], tab_items._lbl
+        tab_items._lbl = lambda parent, text, *a, **k: (texts.append(text), orig(parent, text, *a, **k))[1]
+        try:
+            t = tab_items.ItemsTab(self.app, self.app.content)
+            t._set_view("corrupted")
+            t._selected(0, t.table.rows[0])
+            r = t.table.rows[0]["_rec"]
+            t._scan(r, mode="double")
+            self.assertEqual((scans[-1][0]["mode"], scans[-1][0]["ref_chaos"]), ("double", 1000))
+            ls = [{"id": "a", "chaos": 4000, "item": {"mods": [{"kind": "implicit", "text": "+26% to Item Rarity"},
+                                                              {"kind": "implicit", "text": "Pride has 20% increased Aura Effect"}]}}]
+            texts.clear()
+            scans[-1][1]({"total": 1, "listings": ls}, W.double_summary(ls, [], lambda l: l["chaos"]))
+            self.assertIn("IMPLICITS", texts)
+            self.assertTrue(any("Pride has 20% increased Aura Effect" in x for x in texts))
+            self.assertIn("×4.0", texts)
+            t._scan(r, mode="dear")
+            texts.clear()
+            rows = [{"implicit": "+1 to Level of Socketed Gems", "key": "# to level of socketed gems", "n": 2,
+                     "floor": 2000, "top": 9000, "median": 2000, "listings": []}]
+            scans[-1][1]({"total": 9, "listings": [{}, {}]}, rows)
+            self.assertIn("UP TO", texts)
+            t._scan(r, mode="cheap")
+            stale = scans[-2][1]                                               # the dearest scan answers late
+            texts.clear()
+            stale({"total": 9, "listings": []}, rows)
+            self.assertNotIn("UP TO", texts)                                   # ignored: cheapest was asked for since
+        finally:
+            tab_items._lbl = orig
 
     def test_trade_companion_popup_buttons_and_macros(self):
         from shrimp import whispers as W

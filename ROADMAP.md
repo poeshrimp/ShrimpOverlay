@@ -146,8 +146,9 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
 
 **Phase 2**
 * ~~**Corruption Lab**~~ in 1.13 as *Corruptions* (`corruptions.py`, `assets/data/corruptions.json` from
-  `tools/build_corruptions.py`; game spawn weights per base x the corruption scan; feeds the Vaal EV). Still open:
-  double corruption (Temple), abyss-jewel corruptions. Was: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
+  `tools/build_corruptions.py`; game spawn weights per base x the corruption scan; feeds the Vaal EV). In 1.13.2:
+  Dearest and Doubles scans (`watch.corrupted_query(mode=)`, doubles by the trade site's "# Implicit Modifiers" >= 2,
+  `watch.double_summary`). Still open: double-corruption odds (not published), abyss-jewel corruptions. Was: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
   implicits, rolls that matter, floor per outcome; built from scans (yours, cached) + poe.watch.
 * **Tiers and roll percentiles** (in: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`): the item
   text carries each mod's tier and its tier's range, so no mod database is needed - T1-T2 ticked on rares, roll position

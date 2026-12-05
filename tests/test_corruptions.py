@@ -23,6 +23,76 @@ def listing(i, chaos, implicits):
     return {"id": f"l{i}", "chaos": chaos, "item": {"mods": [{"kind": "implicit", "text": t} for t in implicits]}}
 
 
+class ScanModes(unittest.TestCase):
+    def test_queries(self):
+        cheap = watch.corrupted_query("Headhunter", "Leather Belt")
+        self.assertEqual(cheap["sort"], {"price": "asc"})
+        self.assertNotIn("stats", cheap["query"])
+        dear = watch.corrupted_query("Headhunter", "Leather Belt", mode="dear", max_chaos=1500.7)
+        self.assertEqual(dear["sort"], {"price": "desc"})
+        self.assertEqual(dear["query"]["filters"]["trade_filters"]["filters"]["price"], {"max": 1500})   # no 999-mirror asks
+        dbl = watch.corrupted_query("Headhunter", "Leather Belt", mode="double")
+        self.assertEqual(dbl["query"]["stats"][0]["filters"],
+                         [{"id": "pseudo.pseudo_number_of_implicit_mods", "value": {"min": 2}}])
+        self.assertEqual(dbl["sort"], {"price": "asc"})
+        for q in (cheap, dear, dbl):
+            self.assertEqual(q["query"]["filters"]["misc_filters"]["filters"]["corrupted"], {"option": "true"})
+
+    def test_double_pairs(self):
+        ls = [listing(0, 500, ["+26% to Item Rarity", "12% increased Movement Speed during any Flask Effect"]),
+              listing(1, 300, ["9% increased Movement Speed during any Flask Effect", "+20% to Item Rarity"]),
+              listing(2, 900, ["Hatred has 15% increased Aura Effect", "Determination has 16% increased Aura Effect"]),
+              listing(3, 50, ["+40 to maximum Life"]),                              # its own implicit only
+              listing(4, 60, ["+40 to maximum Life", "+1 to Level of Socketed Gems"])]  # a single corruption added
+        rows = watch.double_summary(ls, ["+(25-40) to maximum Life"], lambda l: l["chaos"])
+        self.assertEqual(len(rows), 2)                                          # order of the two does not matter
+        aura, rar = rows                                                        # dearest floor first
+        self.assertEqual((aura["n"], aura["floor"]), (1, 900))
+        self.assertEqual((rar["n"], rar["floor"], rar["median"], rar["top"]), (2, 300, 500, 500))
+        self.assertIn("20-26% to Item Rarity", rar["implicit"])
+        self.assertIn("9-12% increased Movement Speed", rar["implicit"])
+        self.assertEqual(len(rar["parts"]), 2)
+
+    def test_engine_scans_each_mode_once(self):
+        import threading
+        from shrimp import engine as E
+        calls = []
+
+        def fake_search(league, body, n_fetch=10, spread=False):
+            calls.append((body, n_fetch, spread))
+            return {"total": 1, "listings": [listing(0, 10, ["+1 to Level of Socketed Gems", "Cannot be Poisoned"])]}
+
+        class Fake:
+            DEAR_CAP, CORRUPT_CACHE_S, league = 50, 3600, "Standard"
+            ninja = type("N", (), {"rates": {}, "league": "Standard"})()
+            ui = type("U", (), {"post": staticmethod(lambda fn: fn())})()
+            unique_base = lambda self, name: "Leather Belt"
+            scan_corruptions, cached_corruptions = E.Engine.scan_corruptions, E.Engine.cached_corruptions
+        f, orig, orig_chaos = Fake(), trade.search_and_fetch, trade.to_chaos
+        trade.search_and_fetch, trade.to_chaos = fake_search, lambda l, rates: l["chaos"]
+        try:
+            got = {}
+            for mode in ("cheap", "dear", "double"):
+                ev = threading.Event()
+                f.scan_corruptions("Headhunter", [], lambda res, rows, m=mode: (got.__setitem__(m, rows), ev.set()),
+                                   mode=mode, ref_chaos=100)
+                self.assertTrue(ev.wait(5))
+            self.assertEqual([(c[1], c[2]) for c in calls], [(40, True), (20, False), (20, False)])
+            self.assertEqual(calls[1][0]["query"]["filters"]["trade_filters"]["filters"]["price"], {"max": 5000})
+            self.assertEqual(got["double"][0]["n"], 1)                          # grouped by pair
+            self.assertIn(" + ", got["double"][0]["implicit"])
+            self.assertIsNotNone(f.cached_corruptions("Headhunter", "dear"))
+            f.scan_corruptions("Headhunter", [], lambda res, rows: None, mode="double")
+            self.assertEqual(len(calls), 3)                                     # cached: no new request
+        finally:
+            trade.search_and_fetch, trade.to_chaos = orig, orig_chaos
+
+    def test_summary_has_top(self):
+        ls = [listing(0, 100, ["+1 to Level of Socketed Gems"]), listing(1, 140, ["+1 to Level of Socketed Gems"])]
+        g = watch.corruption_summary(ls, [], lambda l: l["chaos"])[0]
+        self.assertEqual((g["floor"], g["top"]), (100, 140))
+
+
 class Odds(unittest.TestCase):
     def test_first_matching_tag_decides(self):
         self.assertEqual(C.weight(DATA["mods"][5], ["body_armour", "armour"]), 0)   # "armour" comes first: 0

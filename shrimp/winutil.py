@@ -142,6 +142,23 @@ def set_noactivate(widget, on: bool = True, toolwindow: bool = True) -> bool:
 _ICONS = []                                   # HICONs kept alive for the process' lifetime
 
 
+def refresh_shell_icon(path) -> bool:
+    """Tell Explorer the file's icon changed (an update keeps the exe's path, so the shell's icon cache - taskbar,
+    tray grouping, Explorer - can keep showing an old picture)."""
+    if not IS_WIN or not path:
+        return False
+    try:
+        sh = ctypes.windll.shell32
+        sh.SHChangeNotify.argtypes = [ctypes.c_long, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
+        buf = ctypes.create_unicode_buffer(os.path.abspath(path))
+        sh.SHChangeNotify(0x00002000, 0x0005, ctypes.cast(buf, ctypes.c_void_p), None)   # UPDATEITEM, PATHW
+        sh.SHChangeNotify(0x08000000, 0x0000, None, None)                                # ASSOCCHANGED
+        return True
+    except Exception as exc:
+        log.debug("icon refresh failed: %s", exc)
+        return False
+
+
 def set_window_icon(widget, ico_path) -> bool:
     """Put the .ico on a Tk toplevel's real window and its window class (big + small): the taskbar button and Task
     Manager take the icon from there; Tk's own iconphoto does not reach an overrideredirect window's frame."""

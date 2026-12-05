@@ -234,7 +234,7 @@ def main(out):
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
-                     ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("atlas", lambda: AtlasTab(app, host)), ("regex", lambda: RegexTab(app, host)),
+                     ("trends", lambda: TrendsTab(app, host)), ("items", lambda: __import__("shrimp.ui.tab_items", fromlist=["ItemsTab"]).ItemsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("atlas", lambda: AtlasTab(app, host)), ("regex", lambda: RegexTab(app, host)),
                      ("live", lambda: LiveTab(app, host, LS.Store(os.path.join(out, "live.json")))), ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
@@ -306,6 +306,13 @@ def main(out):
                     w.toggle_detail()
                     break
         grab(os.path.join(out, f"{key}.png"), app.root)
+        if key == "items":
+            try:
+                from preview_data import items_doubles
+                items_doubles(app, app.engine)
+                grab(os.path.join(out, "items_doubles.png"), app.root)
+            except Exception as exc:
+                import traceback; traceback.print_exc()
         if key == "atlas":
             at = app.tabs["atlas"]
             at.set_mech("essence")

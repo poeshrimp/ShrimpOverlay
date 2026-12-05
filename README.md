@@ -93,8 +93,10 @@ Each kind of item starts with the filters that decide its price:
   many more or fewer are listed.
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
 * **Items** - uniques, *Corruptions* (pick any unique: every implicit a Vaal Orb can add to its base with the game's
-  odds at once; *Scan prices* runs one trade search of 40 corrupted copies and adds how many are listed, the cheapest
-  and that against the normal price), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
+  odds at once; three scans, one trade search each and only when clicked: *Cheapest* (40 copies: how many with each
+  implicit, the cheapest, against the normal price), *Dearest* (the 20 dearest, asks over 50x the normal price left
+  out) and *Doubles* (double-corrupted copies grouped by their pair of implicits; the game publishes no odds for
+  those)), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
   carry them, *Bases* by influence and item level, and *Dust*: which uniques give the most Thaumaturgic Dust at
   Faustus for their price (per chaos, per inventory slot, or most dust; your loot filter's tier for each, so you
   know which cheap ones it hides). Prices from poe.watch; low-confidence prices hidden.

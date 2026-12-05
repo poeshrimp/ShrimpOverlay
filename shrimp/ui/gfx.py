@@ -750,6 +750,18 @@ def asset_path(name):
 _LOGO = {}
 
 
+def tray_img(size=64):
+    """The shrimp for the notification-area icon: the .ico's own 64 px picture, else the 48 px png scaled."""
+    try:
+        ico = Image.open(asset_path("shrimp.ico"))
+        if (size, size) in (ico.info.get("sizes") or ()):
+            ico.size = (size, size)
+            return ico.convert("RGBA")
+    except (OSError, ValueError):
+        pass
+    return logo_img(size)
+
+
 def logo_img(size=24):
     """The shrimp at `size` px (drawn at 24 and 48; other sizes scaled from the nearer one), None if it is missing."""
     if size not in _LOGO:

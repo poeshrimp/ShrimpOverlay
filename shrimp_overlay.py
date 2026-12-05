@@ -164,10 +164,12 @@ def main():
             log.info("tray icon unavailable: %s", exc)
             return
         try:
-            img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-            d = ImageDraw.Draw(img)
-            d.ellipse((4, 4, 60, 60), fill=(16, 24, 38, 255), outline=(232, 200, 121, 255), width=4)
-            d.polygon([(32, 14), (46, 32), (32, 50), (18, 32)], fill=(232, 200, 121, 255))
+            from shrimp.ui import gfx
+            img = gfx.tray_img()                           # the shrimp, as on the exe and the window
+            if img is None:
+                img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+                d = ImageDraw.Draw(img)
+                d.ellipse((4, 4, 60, 60), fill=(16, 24, 38, 255), outline=(232, 200, 121, 255), width=4)
 
             def show(icon=None, item=None):
                 app.post(app.wake_manual)
@@ -188,6 +190,11 @@ def main():
             log.exception("tray icon failed")
 
     start_tray()
+    if getattr(sys, "frozen", False) and cfg.get("icon_refreshed") != VERSION:   # once per version: Explorer drops
+        winutil.refresh_shell_icon(sys.executable)                                # an old cached exe icon
+        cfg["icon_refreshed"] = VERSION
+        from shrimp.config import save_config
+        save_config(cfg)
     msg = trade.start()
     log.info("trade companion: %s", msg)
     app.tabs["settings"].trade_status.configure(text=msg)

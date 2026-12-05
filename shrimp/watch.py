@@ -218,18 +218,65 @@ def corruption_summary(listings, normal_implicits, to_chaos):
             tmpl = re.sub(r"\d+(\.\d+)?", "#", g["_text"], count=1) if len(g["_rolls"]) == g["n"] else g["_text"]
             g["implicit"] = _display(tmpl, g["_rolls"]) if len(g["_rolls"]) == g["n"] else g["_text"]
         prices = sorted(p for p, _ in g["listings"])
-        g["median"] = prices[len(prices) // 2]
+        g["median"], g["top"] = prices[len(prices) // 2], prices[-1]
         out.append({k: v for k, v in g.items() if not k.startswith("_")})
     out.sort(key=lambda g: -(g["floor"] or 0))
     return out
 
 
-def corrupted_query(name, base_type, online=True):
+IMPLICIT_COUNT = "pseudo.pseudo_number_of_implicit_mods"   # the trade site's "# Implicit Modifiers"
+SCAN_MODES = ("cheap", "dear", "double")
+
+
+def corrupted_query(name, base_type, online=True, mode="cheap", max_chaos=None):
+    """Corrupted copies of a unique. mode "cheap" = cheapest first; "dear" = dearest first (with max_chaos the
+    joke asks - 999 mirrors - stay out on the trade site's side); "double" = two or more implicits (a double
+    corruption gives two), cheapest first."""
     q = {"status": {"option": "available" if online else "any"}, "name": name,
          "filters": {"misc_filters": {"filters": {"corrupted": {"option": "true"}}}}}
     if base_type:
         q["type"] = base_type
-    return {"query": q, "sort": {"price": "asc"}}
+    if mode == "double":
+        q["stats"] = [{"type": "and", "filters": [{"id": IMPLICIT_COUNT, "value": {"min": 2}}]}]
+    if mode == "dear" and max_chaos:
+        q["filters"]["trade_filters"] = {"filters": {"price": {"max": int(max_chaos)}}}
+    return {"query": q, "sort": {"price": "desc" if mode == "dear" else "asc"}}
+
+
+def double_summary(listings, normal_implicits, to_chaos):
+    """Group double-corrupted listings by their pair of new implicits (numbers ignored, order ignored).
+    -> [{"implicit": "A + B", "parts": [A, B], "key", "n", "floor", "median", "top", "listings"}], dearest floor first."""
+    normal = {_template(t) for t in normal_implicits or ()}
+    groups = {}
+    for l in listings:
+        c = to_chaos(l)
+        if c is None:
+            continue
+        imps = [m["text"] for m in (l.get("item") or {}).get("mods", []) if m.get("kind") == "implicit"]
+        new = [t for t in imps if _template(t) not in normal]
+        if len(new) < 2:
+            continue                                       # a unique with two implicits of its own, not a double
+        new.sort(key=_template)
+        key = " + ".join(_template(t) for t in new)
+        g = groups.setdefault(key, {"key": key, "parts": [], "n": 0, "floor": None, "listings": [], "_rolls": {}})
+        g["n"] += 1
+        g["floor"] = c if g["floor"] is None else min(g["floor"], c)
+        g["listings"].append((c, l))
+        for t in new:
+            g["_rolls"].setdefault(_template(t), []).append(t)
+    out = []
+    for g in groups.values():
+        parts = []
+        for tmpl, texts in g.pop("_rolls").items():
+            rolls = [float(x) for t in texts for x in re.findall(r"\d+(?:\.\d+)?", t)[:1]]
+            one = all(len(re.findall(r"\d+(?:\.\d+)?", t)) == 1 for t in texts)
+            parts.append(_display(re.sub(r"\d+(\.\d+)?", "#", texts[0], count=1), rolls) if one and rolls else texts[0])
+        g["parts"], g["implicit"] = parts, " + ".join(parts)
+        prices = sorted(p for p, _ in g["listings"])
+        g["median"], g["top"] = prices[len(prices) // 2], prices[-1]
+        out.append(g)
+    out.sort(key=lambda g: -(g["floor"] or 0))
+    return out
 
 
 # -- loading ----------------------------------------------------------------------------------------------------------------

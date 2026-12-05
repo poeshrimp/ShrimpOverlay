@@ -657,36 +657,42 @@ class Engine:
         ent = (idx.by_name.get(items.norm(name)) or [{}])[0] if idx and name else {}
         return ent.get("type")
 
-    def cached_corruptions(self, name):
-        """The last corruption scan of this unique if it is still fresh: (result, rows) or None. Costs no request."""
-        hit = self.__dict__.get("_corrupt_cache", {}).get(name)
+    DEAR_CAP = 50                                     # dearest scan: asks above 50x the normal price left out
+
+    def cached_corruptions(self, name, mode="cheap"):
+        """The last corruption scan of this unique in this mode if it is still fresh: (result, rows) or None.
+        Costs no request."""
+        hit = self.__dict__.get("_corrupt_cache", {}).get(name if mode == "cheap" else (name, mode))
         if hit and time.time() - hit[0] < self.CORRUPT_CACHE_S:
             return hit[1], hit[2]
         return None
 
-    def scan_corruptions(self, name, normal_implicits, done, force=False):
-        """One trade search for corrupted copies of a unique (cheapest first, 40 listings), grouped by the implicit
-        the corruption added. done(result | None, rows | error text) runs on the UI thread."""
+    def scan_corruptions(self, name, normal_implicits, done, force=False, mode="cheap", ref_chaos=None):
+        """One trade search for corrupted copies of a unique, grouped by the implicit the corruption added.
+        mode: "cheap" (40 cheapest), "dear" (20 dearest under DEAR_CAP x ref_chaos), "double" (20 cheapest with two
+        or more implicits, grouped by pair). done(result | None, rows | error text) runs on the UI thread."""
         from . import watch
         cache = self.__dict__.setdefault("_corrupt_cache", {})
-        hit = cache.get(name)
+        ck = name if mode == "cheap" else (name, mode)
+        hit = cache.get(ck)
         if hit and not force and time.time() - hit[0] < self.CORRUPT_CACHE_S:
             self.ui.post(lambda: done(hit[1], hit[2]))
             return
 
         def run():
             try:
-                idx = getattr(self, "item_idx", None)
-                ent = (idx.by_name.get(items.norm(name)) or [{}])[0] if idx else {}
-                body = watch.corrupted_query(name, ent.get("type"), online=True)
+                cap = ref_chaos * self.DEAR_CAP if mode == "dear" and ref_chaos else None
+                body = watch.corrupted_query(name, self.unique_base(name), online=True, mode=mode, max_chaos=cap)
                 league = self.league or self.ninja.league
-                res = trade.search_and_fetch(league, body, n_fetch=40, spread=True)
-                rows = watch.corruption_summary(res["listings"], normal_implicits,
-                                                lambda l: trade.to_chaos(l, self.ninja.rates))
-                cache[name] = (time.time(), res, rows)
+                res = trade.search_and_fetch(league, body, n_fetch=40 if mode == "cheap" else 20,
+                                             spread=mode == "cheap")
+                res["mode"], res["cap"] = mode, cap
+                summary = watch.double_summary if mode == "double" else watch.corruption_summary
+                rows = summary(res["listings"], normal_implicits, lambda l: trade.to_chaos(l, self.ninja.rates))
+                cache[ck] = (time.time(), res, rows)
                 self.ui.post(lambda: done(res, rows))
             except Exception as exc:
-                log.info("corruption scan for %s failed: %s", name, exc)
+                log.info("corruption scan (%s) for %s failed: %s", mode, name, exc)
                 self.ui.post(lambda: done(None, str(exc)))
         threading.Thread(target=run, daemon=True, name="corrupt-scan").start()
 

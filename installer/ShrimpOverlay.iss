@@ -62,6 +62,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags
 [Run]
 ; normal install: offer to start it; silent install (= an automatic update): start it again without asking.
 ; shellexec so the "always run as administrator" choice is honoured (a plain start fails with "elevation required")
+; Windows keeps the old exe icon cached for the same path: refresh the shell's icons (also on silent updates)
+Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden waituntilterminated skipifdoesntexist
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent shellexec
 Filename: "{app}\{#AppExe}"; Flags: nowait skipifnotsilent shellexec
 

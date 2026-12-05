@@ -376,57 +376,111 @@ class ItemsTab(tk.Frame):
         if m["n"] > 8:
             _lbl(self.panel, f"+{m['n'] - 8} more", T.DIM, 8).pack(anchor="w")
 
+    SCAN_MODES = (("cheap", "Cheapest", f"the {SCAN_N} cheapest corrupted copies"),
+                  ("dear", "Dearest", "the 20 dearest corrupted copies (asks over 50x the normal price left out)"),
+                  ("double", "Doubles", "the 20 cheapest double-corrupted copies (two corruption implicits)"))
+
+    def _scan_head(self, r, pady=0):
+        """'Corrupting X' and the three scans: one trade search each, only when clicked (cached an hour)."""
+        head = tk.Frame(self.panel, bg=T.GLASS2)
+        head.pack(fill="x", pady=(0, pady))
+        _lbl(head, f"Corrupting {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
+        mode = self.__dict__.get("_scan_mode")
+        for key, label, _what in reversed(self.SCAN_MODES):
+            Button(head, label, lambda k=key: self._scan(r, mode=k), kind="gold" if key == mode else "glass",
+                   height=24, size=8).pack(side="right", padx=(4, 0))
+        return head
+
     def _scan_panel(self, r):
         self._scan_for = r["name"]
         self._clear_panel()
-        head = tk.Frame(self.panel, bg=T.GLASS2)
-        head.pack(fill="x")
-        _lbl(head, f"Corrupting {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
-        Button(head, "Scan prices", lambda: self._scan(r), kind="gold", height=26, size=8).pack(side="right")
         eng = self.app.engine
-        cached = eng.cached_corruptions(r["name"]) if eng and hasattr(eng, "cached_corruptions") else None
+        mode = self.__dict__.get("_scan_mode") or "cheap"
+        cached = eng.cached_corruptions(r["name"], mode) if eng and hasattr(eng, "cached_corruptions") else None
         if cached and cached[0] is not None:
-            self._scan_done(r, *cached)
+            self._scan_done(r, *cached, mode=mode)
             return
-        _lbl(self.panel, f"Scan prices reads the {SCAN_N} cheapest corrupted copies listed now (one trade search).",
-             T.DIM, 8, wraplength=540, justify="left").pack(anchor="w", pady=(2, 2))
+        self.__dict__["_scan_mode"] = None
+        self._scan_head(r)
+        _lbl(self.panel, "Each button is one trade search: " + ";  ".join(f"{label} = {what}"
+                                                                             for _k, label, what in self.SCAN_MODES)
+             + ".", T.DIM, 8, wraplength=540, justify="left").pack(anchor="w", pady=(2, 2))
         self._odds_grid(r, None, None)
 
-    def _scan(self, r, force=False):
+    def _scan(self, r, force=False, mode="cheap"):
         eng = self.app.engine
         if not eng:
             return
-        self._clear_panel("Searching corrupted listings...")
-        eng.scan_corruptions(r["name"], r.get("implicits"), lambda res, rows: self._scan_done(r, res, rows), force)
+        self.__dict__["_scan_mode"] = mode
+        what = next(w for k, _l, w in self.SCAN_MODES if k == mode)
+        self._clear_panel(f"Searching {what}...")
+        eng.scan_corruptions(r["name"], r.get("implicits"), lambda res, rows: self._scan_done(r, res, rows, mode=mode),
+                             force, mode=mode, ref_chaos=r.get("chaos"))
 
-    def _scan_done(self, r, res, rows):
+    def _scan_done(self, r, res, rows, mode="cheap"):
         if self._scan_for != r["name"] or self.view != "corrupted":
             return
+        if self.__dict__.get("_scan_mode") not in (None, mode):
+            return                                         # another scan was asked for meanwhile
+        self.__dict__["_scan_mode"] = mode
         self._clear_panel()
         if res is None:
+            self._scan_head(r)
             _lbl(self.panel, f"Search failed: {rows}", T.CORAL, 9, wraplength=540, justify="left").pack(anchor="w")
             return
-        head = tk.Frame(self.panel, bg=T.GLASS2)
-        head.pack(fill="x", pady=(0, 2))
-        _lbl(head, f"Corrupting {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
-        if res.get("url"):
-            link = _lbl(head, "open on trade site ↗", T.GOLD, 8, cursor="hand2")
-            link.pack(side="right")
-            link.bind("<Button-1>", lambda e: webbrowser.open(res["url"]))
+        head = self._scan_head(r, pady=2)
         rows = rows or []
-        plain_c = next((g for g in rows if g["implicit"] == "no new implicit"), None)
+        plain_c = next((g for g in rows if g.get("implicit") == "no new implicit"), None) if mode == "cheap" else None
         if plain_c and plain_c["n"] >= 2:                          # same search, same variant mix: the fairest base
             plain, ref = plain_c["floor"], f"corrupted copies that kept the normal implicit (from {_c(plain_c['floor'])})"
         else:
             plain, ref = r["chaos"], f"poe.watch's uncorrupted price ({_c(r['chaos'])})"
-        _lbl(self.panel, f"{res['total']:,} corrupted copies listed, {len(res['listings'])} read  ·  × = against {ref}; "
-                         "prices mix all variants of the unique", T.DIM, 8, wraplength=540, justify="left"
-             ).pack(anchor="w", pady=(0, 2))
+        what = next(w for k, _l, w in self.SCAN_MODES if k == mode)
+        line = tk.Frame(self.panel, bg=T.GLASS2)
+        line.pack(fill="x", pady=(0, 2))
+        _lbl(line, f"{res['total']:,} listed, {len(res['listings'])} read: {what}  ·  × = against {ref}; "
+                   "prices mix all variants of the unique", T.DIM, 8, wraplength=470, justify="left").pack(side="left")
+        if res.get("url"):
+            link = _lbl(line, "trade site ↗", T.GOLD, 8, cursor="hand2")
+            link.pack(side="right", anchor="n")
+            link.bind("<Button-1>", lambda e: webbrowser.open(res["url"]))
         if not rows:
-            _lbl(self.panel, "No corrupted copies listed right now.", T.DIM, 9).pack(anchor="w")
-        self._odds_grid(r, rows, plain)
+            _lbl(self.panel, "No corrupted copies like that listed right now.", T.DIM, 9).pack(anchor="w")
+        if mode == "double":
+            self._pairs_grid(rows, plain)
+        elif mode == "dear":
+            self._odds_grid(r, [dict(g, floor=g.get("top", g["floor"])) for g in rows], plain, price_head="UP TO")
+        else:
+            self._odds_grid(r, rows, plain)
 
-    def _odds_grid(self, r, rows, plain, limit=9):
+    def _pairs_grid(self, rows, plain, limit=10):
+        """Double corruptions: each pair of implicits seen, how many are listed, the cheapest and that against the
+        reference price. The game does not publish double-corruption odds, so there is no odds column."""
+        if not rows:
+            return
+        grid = tk.Frame(self.panel, bg=T.GLASS2)
+        grid.pack(fill="x")
+        grid.columnconfigure(0, weight=1)
+        for c, text in enumerate(("IMPLICITS", "LISTED", "FROM", "×")):
+            _lbl(grid, text, T.DIM, 7, True).grid(row=0, column=c, sticky="w" if c == 0 else "e", padx=(0, 8))
+        i = 1
+        for g in rows[:limit]:
+            ratio = (g["floor"] / plain) if plain and g.get("floor") else None
+            col = T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1 else T.TEXT)
+            parts = [p if len(p) <= 52 else p[:51].rstrip() + "\u2026" for p in g["parts"]]
+            _lbl(grid, "\n".join(parts), T.TEXT, 8, anchor="w", justify="left").grid(row=i, column=0, sticky="w",
+                                                                                     padx=(0, 8), pady=(0, 3))
+            _lbl(grid, str(g["n"]), T.MUTED, 8).grid(row=i, column=1, sticky="ne", padx=(0, 8))
+            _lbl(grid, _c(g["floor"]), T.GOLD, 8, True).grid(row=i, column=2, sticky="ne", padx=(0, 8))
+            _lbl(grid, f"×{ratio:.1f}" if ratio else "", col, 8, True).grid(row=i, column=3, sticky="ne")
+            i += 1
+        note = "Pairs of implicits from a double corruption (Temple of Atzoatl's Locus of Corruption); the game does not " \
+               "publish their odds."
+        if len(rows) > limit:
+            note += f"  {len(rows) - limit} more pairs on the trade site."
+        _lbl(self.panel, note, T.DIM, 7, anchor="w", justify="left", wraplength=540).pack(anchor="w", pady=(2, 0))
+
+    def _odds_grid(self, r, rows, plain, limit=9, price_head="FROM"):
         """Every implicit a Vaal Orb can add to the unique's base: the game's odds, and once scanned how many are
         listed, the cheapest, and that against the reference price. Listed implicits the game data does not have for
         this base (older versions, double corruptions) follow at the end."""
@@ -445,7 +499,7 @@ class ItemsTab(tk.Frame):
         grid = tk.Frame(self.panel, bg=T.GLASS2)                  # one grid: headers and rows share the columns
         grid.pack(fill="x")
         grid.columnconfigure(1, weight=1)
-        for c, text in enumerate(("ODDS", "IMPLICIT", "LISTED", "FROM", "×")):
+        for c, text in enumerate(("ODDS", "IMPLICIT", "LISTED", price_head, "×")):
             _lbl(grid, text, T.DIM, 7, True).grid(row=0, column=c, sticky="w" if c < 2 else "e", padx=(0, 8))
         allrows = outs + extra
 

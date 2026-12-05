@@ -629,7 +629,7 @@ class PriceTab(tk.Frame):
             for c, (t, fg, bold) in enumerate(cells):
                 _lbl(grid, t, fg, 8, bold, T.GLASS2, anchor="w").grid(row=i, column=c, sticky="w", padx=(0, 10))
         notes = ["odds = the game's spawn weights, given the Vaal Orb adds an implicit",
-                 "green = sells above your price"]
+                 "green = sells above your price", "dearest copies and double corruptions: Items › Corruptions"]
         if not tab["ilvl_known"]:
             notes.append(f"item level unknown - item level {corruptions_default()} assumed")
         if tab["unmatched"]:

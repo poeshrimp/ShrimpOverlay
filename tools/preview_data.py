@@ -188,3 +188,29 @@ def price_currency(app, eng):
            "icon": None, "valuation": trade.valuation(offers, rates), "depth": trade.exchange_depth(offers, rates)}
     pt.show_results(st, res)
     app.root.update()
+
+
+def items_doubles(app, eng):
+    """Items > Corruptions with a cached double-corruption scan of Kaom's Heart."""
+    import time
+    from shrimp import watch
+    eng.watch = watch.WatchStore(fetch=lambda url: (_ for _ in ()).throw(OSError("offline preview")))
+    eng.watch.data = {"armour": [watch.norm({"id": 1, "name": "Kaom's Heart", "group": "chest", "mean": 180,
+                                             "history": [170, 175, 180, 182, 178, 180, 180], "activeListingCount": 64},
+                                            "armour")],
+                      "accessory": [], "weapon": [], "jewel": [], "flask": [], "bases": [], "vestigial": []}
+    pairs = [(2400, "+1 to Level of Socketed Gems", "+1% to all maximum Resistances"),
+             (900, "+1 to Level of Socketed Gems", "8% increased maximum Life"),
+             (1100, "+1 to Level of Socketed Gems", "6% increased maximum Life"),
+             (420, "+1 to maximum Endurance Charges", "5% reduced Chaos Damage taken"),
+             (380, "+1 to maximum Endurance Charges", "Grants Level 22 Determination Skill")]
+    ls = [{"id": f"d{i}", "c": c, "item": {"mods": [{"kind": "implicit", "text": a}, {"kind": "implicit", "text": b}]}}
+          for i, (c, a, b) in enumerate(pairs)]
+    eng.__dict__.setdefault("_corrupt_cache", {})[("Kaom's Heart", "double")] = (
+        time.time(), {"total": 23, "listings": ls, "url": "http://x"}, watch.double_summary(ls, [], lambda l: l["c"]))
+    it = app.tabs["items"]
+    it._set_view("corrupted")
+    app.root.update()
+    it.__dict__["_scan_mode"] = "double"
+    it._selected(0, it.table.rows[0])
+    app.root.update()
