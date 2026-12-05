@@ -39,7 +39,8 @@ def _tokens(s):
 
 
 def parse(text):
-    """-> [block]: {"show": bool, "conds": [(name, op, [values])], "style": {...}, "continue": bool, "tier": str}."""
+    """-> [block]: {"show": bool, "conds": [(name, op, [values])], "style": {...}, "continue": bool, "tier": str,
+    "type": str (NeverSink's $type->...), "lines": [the block's own lines, header first]}."""
     blocks, cur = [], None
     for raw in text.splitlines():
         line = raw.strip()
@@ -52,12 +53,14 @@ def parse(text):
         head = toks[0]
         if head in ("Show", "Hide", "Minimal"):
             m = re.search(r"\$tier->(\S+)", comment)
+            ty = re.search(r"\$type->(\S+)", comment)
             cur = {"show": head != "Hide", "conds": [], "style": {}, "continue": False,
-                   "tier": m.group(1) if m else ""}
+                   "tier": m.group(1) if m else "", "type": ty.group(1) if ty else "", "lines": [line]}
             blocks.append(cur)
             continue
         if cur is None:
             continue
+        cur["lines"].append(line)
         if head in STYLE_KEYS:
             try:
                 nums = [int(t) for t in toks[1:]]
@@ -91,21 +94,76 @@ def _match_list(op, values, item):
     return any(v.lower() in item_l for v in values)       # "=" / bare: substring, as the game does
 
 
-def style_for(blocks, item_class, base_type):
-    """-> {"text", "bg", "border", "size", "hidden", "tier"} or None when no block styles this item."""
+RARITY_RANK = {"normal": 0, "magic": 1, "rare": 2, "unique": 3}
+NUMERIC = {"ItemLevel": "ilvl", "StackSize": "stack", "Quality": "quality", "LinkedSockets": "links",
+           "Sockets": "sockets", "DropLevel": "drop_level", "AreaLevel": "area_level", "GemLevel": "gem_level",
+           "MapTier": "map_tier"}
+BOOLEAN = {"Corrupted": "corrupted", "Identified": "identified", "Mirrored": "mirrored", "Fractured": "fractured",
+           "Synthesised": "synthesised", "Foulborn": "foulborn", "Mutated": "foulborn"}
+
+
+def _cmp(op, a, b):
+    return {"<": a < b, ">": a > b, "<=": a <= b, ">=": a >= b, "!=": a != b, "!": a != b}.get(op, a == b)
+
+
+def judge(name, op, values, ctx):
+    """Does condition (name, op, values) hold for the item in ctx? None = cannot tell (the item lacks that fact)."""
+    if name == "Class":
+        return _match_list(op, values, ctx.get("class") or "") if ctx.get("class") else None
+    if name == "BaseType":
+        return _match_list(op, values, ctx.get("base") or "") if ctx.get("base") else None
+    if name == "Rarity":
+        r = (ctx.get("rarity") or "").lower()
+        if r not in RARITY_RANK:
+            return None
+        ranks = [RARITY_RANK[v.lower()] for v in values if v.lower() in RARITY_RANK]
+        if not ranks:
+            return None
+        if op in ("=", "=="):
+            return RARITY_RANK[r] in ranks
+        return any(_cmp(op, RARITY_RANK[r], x) for x in ranks)
+    if name in NUMERIC:
+        v = ctx.get(NUMERIC[name])
+        if v is None:
+            return None
+        try:
+            nums = [int(x) for x in values]
+        except ValueError:
+            return None
+        return any(_cmp(op if op not in ("=",) else "==", int(v), x) for x in nums) if nums else None
+    if name in BOOLEAN:
+        v = ctx.get(BOOLEAN[name])
+        if v is None or not values:
+            return None
+        want = values[0].lower() == "true"
+        return bool(v) == want if op not in ("!=", "!") else bool(v) != want
+    return None
+
+
+def match_block(b, ctx):
+    """True when every condition of block b holds for ctx; a condition the item cannot be judged on fails it
+    (a lone card in the explorer has no stack size, item level ...)."""
+    for name, op, values in b["conds"]:
+        if not judge(name, op, values, ctx):
+            return False
+    return True
+
+
+def first_match(blocks, ctx):
+    """-> (index, block) of the block that decides how the item looks (Continue blocks skipped), or (None, None)."""
+    for i, b in enumerate(blocks):
+        if not b["continue"] and match_block(b, ctx):
+            return i, b
+    return None, None
+
+
+def style_for(blocks, item_class, base_type, **facts):
+    """-> {"text", "bg", "border", "size", "hidden", "tier"} or None when no block styles this item.
+    facts: more about the item when known (rarity, ilvl, stack, quality, corrupted, links ...)."""
+    ctx = {"class": item_class, "base": base_type, **facts}
     acc = {}
     for b in blocks:
-        ok = True
-        for name, op, values in b["conds"]:
-            if name == "Class":
-                ok = _match_list(op, values, item_class)
-            elif name == "BaseType":
-                ok = _match_list(op, values, base_type)
-            else:
-                ok = False                                 # a condition a lone card cannot be judged on
-            if not ok:
-                break
-        if not ok:
+        if not match_block(b, ctx):
             continue
         merged = {**b["style"], **acc} if b["continue"] else {**DEFAULT_STYLE, **b["style"], **acc}
         if b["continue"]:
@@ -180,11 +238,20 @@ def filter_name(path):
     return base[:-7] if base.lower().endswith(".filter") else base
 
 
-def find_user_filter(folder=None, override=""):
+def find_user_filter(folder=None, override="", redirect=True):
     """Path of the filter the game uses, or None. Like Scalpel: the game's selected filter (production_Config.ini) as a
-    local file or as the copy the game keeps of an online filter; else the online filter the game saved last."""
+    local file or as the copy the game keeps of an online filter; else the online filter the game saved last.
+    redirect: an online filter you edited in the overlay is read from its local copy (filteredit)."""
     if override and os.path.isfile(override):
         return override
+    p = _find_user_filter(folder)
+    if redirect and p:
+        from . import filteredit
+        return filteredit.local_for(p) or p
+    return p
+
+
+def _find_user_filter(folder=None):
     folder = folder or game_dir()
     name = selected_filter_name(folder)
     online = _online_files(folder)

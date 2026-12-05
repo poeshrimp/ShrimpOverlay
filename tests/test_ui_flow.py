@@ -465,6 +465,34 @@ class UIFlow(unittest.TestCase):
         self.assertEqual(doc["icon_fallback"], icons.card_icon())
         self.assertTrue(icons.card_icon().endswith("/Divination/InventoryIcon.png"))
 
+    def test_filter_chip_and_tier_menu(self):
+        import tkinter as tk
+        from shrimp import lootfilter
+        from shrimp.ui.filtermenu import FilterChip, card_ctx, ctx_from_state, open_menu
+        nl = chr(10)
+        text = nl.join(['Show # $type->divination $tier->t1', ' Class == "Divination Cards"', ' BaseType == "The Doctor"',
+                        ' SetTextColor 0 0 255', ' SetBackgroundColor 255 255 255', '',
+                        'Hide # $type->divination $tier->t5', ' Class == "Divination Cards"', ' BaseType == "Humility"',
+                        ' SetTextColor 39 141 192', ' SetBackgroundColor 20 20 0', ''])
+        self.eng.lootfilter = (lootfilter.parse(text), "NeverSink filter (FilterBlade's default tiers)")
+        self.assertIsNone(self.eng.filter_options(card_ctx("The Doctor")))          # NeverSink's copy: read only
+        open_menu(self.app, tk.Label(None), card_ctx("The Doctor"))                 # explains instead of failing
+        self.eng.lootfilter = (lootfilter.parse(text), "your filter: Test")
+        info = self.eng.filter_options(card_ctx("Humility"))
+        self.assertEqual((info["tier"], info["hidden"]), ("t5", True))
+        self.assertEqual([o["tier"] for o in info["options"]], ["t1", "t5"])
+        open_menu(self.app, tk.Label(None), card_ctx("Humility"))
+        chip = FilterChip(tk.Frame(None), self.app)
+        self.assertTrue(chip.show_for(card_ctx("The Doctor")))
+        self.assertEqual((chip.cget("text"), chip.cget("bg"), chip.cget("fg")), ("FILTER T1 ▾", "#ffffff", "#0000ff"))
+        chip.show_for(card_ctx("Humility"))
+        self.assertTrue(chip.cget("text").startswith("HIDDEN T5"))
+        state = {"parsed": {"item_class": "Belts", "rarity": "Unique", "base": "Studded Belt", "item_level": 84,
+                            "stack": None, "links": 0}, "item": {"type": "Studded Belt"}, "corrupted": True}
+        ctx = ctx_from_state(state)
+        self.assertEqual((ctx["class"], ctx["base"], ctx["rarity"], ctx["ilvl"], ctx["corrupted"]),
+                         ("Belts", "Studded Belt", "Unique", 84, True))
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

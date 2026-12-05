@@ -137,6 +137,8 @@ class PriceTab(tk.Frame):
         self.price_alt.pack(anchor="e")
         self.price_sub = _lbl(right, "", T.MUTED, 8, False, T.GLASS2)
         self.price_sub.pack(anchor="e")
+        from .filtermenu import FilterChip
+        self.filter_chip = FilterChip(right, app, bg=T.GLASS2)    # how your loot filter shows it; click to retier
         self.props = tk.Frame(inner, bg=T.GLASS2)
         self.props.pack(fill="x", padx=14, pady=(8, 0))
         self.flags = tk.Frame(inner, bg=T.GLASS2)
@@ -326,6 +328,7 @@ class PriceTab(tk.Frame):
         self.price_sub.configure(text="")
         self.ninja_line.set([])
         self._update_preview(state)
+        self._show_filter_chip(state)
         self._clear(self.props)
         from ..items import PROP_COLORS
         for k, v in state["props"][:8]:
@@ -344,6 +347,13 @@ class PriceTab(tk.Frame):
         _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
         self.note.configure(text="")
         self.scroll.to_top()
+
+    def _show_filter_chip(self, state):
+        from .filtermenu import ctx_from_state
+        if self.filter_chip.show_for(ctx_from_state(state)):
+            self.filter_chip.pack(anchor="e", pady=(5, 0))
+        else:
+            self.filter_chip.pack_forget()
 
     def show_ninja(self, state):
         if state is not self.state:

@@ -56,7 +56,7 @@ class Var:
 
 def install():
     tk = types.ModuleType("tkinter")
-    for n in ("Tk", "Toplevel", "Frame", "Canvas", "Label", "Button", "Entry", "Checkbutton", "Text", "PhotoImage"):
+    for n in ("Tk", "Toplevel", "Frame", "Canvas", "Label", "Button", "Entry", "Checkbutton", "Text", "PhotoImage", "Menu"):
         setattr(tk, n, type(n, (W,), {}))
     tk.StringVar = tk.BooleanVar = tk.IntVar = Var
     tk.TclError = type("TclError", (Exception,), {})

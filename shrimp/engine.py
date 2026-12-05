@@ -479,9 +479,13 @@ class Engine:
 
     def load_lootfilter_async(self, force=False):
         """Loot filter styles for card chips: your filter if the game's choice is on disk, else NeverSink's."""
-        from . import lootfilter
+        from . import filteredit, lootfilter
         if getattr(self, "_lf_busy", False):
             return
+        try:
+            filteredit.sync()                               # FilterBlade updated your filter: rebuild our copy
+        except Exception as exc:
+            log.info("filter sync failed: %s", exc)
         sig = lootfilter.signature(self.cfg.get("loot_filter_path", ""))
         if getattr(self, "lootfilter", None) and not force and sig == getattr(self, "_lf_sig", None):
             return                                          # same file, same version: nothing to do
@@ -498,6 +502,42 @@ class Engine:
                 self._lf_busy = False
                 self.ui.post(self.ui.economy_updated)
         threading.Thread(target=run, daemon=True, name="lootfilter").start()
+
+    # -- retier / hide in your loot filter ----------------------------------------------------------------------------
+    def filter_editable(self):
+        lf = getattr(self, "lootfilter", None)
+        return bool(lf and lf[1].startswith("your filter"))
+
+    def filter_options(self, ctx):
+        """Tier choices for an item in your filter (filteredit.tier_options), or None when your own filter is not
+        loaded (NeverSink's fallback copy cannot be edited)."""
+        from . import filteredit
+        if not self.filter_editable():
+            return None
+        info = filteredit.tier_options(self.lootfilter[0], ctx)
+        info["edit"] = filteredit.edit_for(ctx)
+        return info
+
+    def filter_edit(self, ctx, action, tier=None, info=None, done=None):
+        """Save the change, then make the game load it (chat command while the game is in front)."""
+        from . import filteredit
+
+        def run():
+            try:
+                res = filteredit.apply_edit(ctx, action, tier, info, override=self.cfg.get("loot_filter_path", ""))
+            except Exception as exc:
+                log.exception("filter edit failed")
+                res = {"ok": False, "message": f"Filter edit failed: {exc}", "command": None}
+            if res.get("ok") and res.get("command"):
+                sent = clipboard.chat_command(res["command"])
+                res["message"] += " - reloaded in the game" if sent else f" - type {res['command']} in the game"
+            self.ui.status(res["message"], "ok" if res.get("ok") else "error")
+            if res.get("ok"):
+                self._lf_sig = None
+                self.load_lootfilter_async(force=False)
+            if done:
+                self.ui.post(lambda: done(res))
+        threading.Thread(target=run, daemon=True, name="filter-edit").start()
 
     # -- history -------------------------------------------------------------------------------------------------------
     @staticmethod

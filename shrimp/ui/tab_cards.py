@@ -68,6 +68,7 @@ class DivCardTab(tk.Frame):
         self._styles = {}                  # card name -> loot filter style
         self._note_text = ""
         self._filter_source = None
+        self._filter_ident = None          # (source, id of the parsed blocks): changes when you retier a card
         self._drawn = None                 # what the map list shows now (skip identical redraws)
         self._gen = 0                      # bumps on every redraw; stale chunks stop
         self.rows = None                   # frame holding the map rows (swapped whole, not emptied widget by widget)
@@ -184,12 +185,14 @@ class DivCardTab(tk.Frame):
             self.map_note.configure(text=msg)
             return
         lf = getattr(self.eng, "lootfilter", None)
-        if (lf[1] if lf else None) != self._filter_source:
+        ident = (lf[1], id(lf[0])) if lf else None
+        if ident != self._filter_ident:
+            self._filter_ident = ident
             self._filter_source = lf[1] if lf else None
             self._styles = {}
         hidden = {k for k, c in model["cards"].items() if self.card_style(c["name"], prices.get(k)).get("hidden")
                   and not self.card_style(c["name"]).get("by_price")}
-        sig = (id(model), id(prices_src := self._prices_src()), self._filter_source, tuple(sorted(
+        sig = (id(model), id(prices_src := self._prices_src()), self._filter_ident, tuple(sorted(
             self._flags().items())), self.query, self.shown)
         if sig == self._drawn and self.rows is not None:
             return                              # nothing changed since the list was drawn: opening the tab is instant
@@ -229,8 +232,10 @@ class DivCardTab(tk.Frame):
         self._note_text = (f"{len(maps)} maps · value of the cards that only drop there, per 1,000 cards · {src}"
                            + (f" · {err}" if err else ""))
         self.map_note.configure(text=self._note_text, fg=T.DIM)
+        editable = bool(self.eng and getattr(self.eng, "filter_editable", lambda: False)())
         self.look_note.configure(text=f"Card colours: {look}" + (" · cards it hides are not counted"
-                                                                  if self._filter_source else ""))
+                                                                  if self._filter_source else "")
+                                 + (" · right-click a card to retier or hide it" if editable else ""))
         div = self.eng.ninja.chaos_per_div() if self.eng.ninja else 0
         top_q = sorted((m["ev"] for m in maps), reverse=True)[max(len(maps) // 4 - 1, 0)] if maps else 0
         self._draw_chunk(self._gen, maps[:self.shown], div, top_q, len(maps))
@@ -362,9 +367,14 @@ class DivCardTab(tk.Frame):
         for w in (ch, holder, name, *holder.winfo_children()):
             w.configure(cursor="hand2")
             w.bind("<Button-1>", lambda e, n=r["name"]: self._open_card(n))
+            w.bind("<Button-3>", lambda e, n=r["name"]: self._retier(n, e))
             w.bind("<Enter>", lambda e, t=tip: self._hint(t), add="+")
             w.bind("<Leave>", lambda e: self._hint(None), add="+")
         return ch
+
+    def _retier(self, name, e):
+        from .filtermenu import card_ctx, open_menu
+        open_menu(self.app, e.widget, card_ctx(name), x=e.x_root, y=e.y_root)
 
     def _hint(self, text):
         base = self._note_text
