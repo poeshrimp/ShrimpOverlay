@@ -1,0 +1,232 @@
+"""Turn parsed tooltip data into editable search filters.
+
+A *filter row* is a dict: kind ('stat'|'equip'|'pseudo'), id/equip, text, value,
+nums, enabled, min_default, section, variants, roll_pct ...
+A *chip* is an item-level toggle (influence, fractured, iLvl, gem level, map tier).
+"""
+from __future__ import annotations
+
+import math
+import re
+
+from . import pseudo
+from .gamedata import enrich
+
+CHIP_DEFS = {
+    # key: (label, filters-group, trade filter id)
+    "shaper": ("Shaper", "misc_filters", "shaper_item"),
+    "elder": ("Elder", "misc_filters", "elder_item"),
+    "crusader": ("Crusader", "misc_filters", "crusader_item"),
+    "redeemer": ("Redeemer", "misc_filters", "redeemer_item"),
+    "hunter": ("Hunter", "misc_filters", "hunter_item"),
+    "warlord": ("Warlord", "misc_filters", "warlord_item"),
+    "exarch": ("Exarch", "misc_filters", "searing_exarch_item"),
+    "eater": ("Eater", "misc_filters", "eater_of_worlds_item"),
+    "synthesised": ("Synthesised", "misc_filters", "synthesised_item"),
+    "fractured": ("Fractured", "misc_filters", "fractured_item"),
+}
+
+
+def compute_equipment_filters(lines):
+    """DPS / defence filters (weapon_filters / armour_filters). Values are normalised
+    to 20% quality because the trade site's columns are quoted at max quality."""
+    def rng(kw):
+        for ln in lines:
+            m = re.search(kw + r"\s*:?\s*(\d+(?:\.\d+)?)\s*[-\u2013]\s*(\d+(?:\.\d+)?)", ln, re.I)
+            if m:
+                return (float(m.group(1)) + float(m.group(2))) / 2.0
+        return 0.0
+
+    def num(kw):
+        for ln in lines:
+            m = re.search(kw + r"\s*:?\s*(\d+(?:\.\d+)?)", ln, re.I)
+            if m:
+                return float(m.group(1))
+        return 0.0
+
+    aps = num(r"attacks per second")
+    phys = rng(r"physical damage")
+    ele = rng(r"fire damage") + rng(r"cold damage") + rng(r"lightning damage")
+    if ele == 0:
+        for ln in lines:
+            mel = re.search(r"elemental damage\s*:?\s*(.+)", ln, re.I)
+            if mel:
+                pairs = re.findall(r"(\d+(?:\.\d+)?)\s*[-\u2013]\s*(\d+(?:\.\d+)?)", mel.group(1))
+                ele = sum((float(a) + float(b)) / 2 for a, b in pairs)
+                break
+    chaos = rng(r"chaos damage")
+    ar = num(r"\barmou?r\s*(?=:)")
+    ev = num(r"evasion rating\s*(?=:)")
+    es = num(r"energy shield\s*(?=:)")
+
+    q = 0.0
+    for ln in lines:
+        mq = re.search(r"qualit[yi]\s*:?\s*\+?(\d+)", ln, re.I)
+        if mq:
+            q = float(mq.group(1))
+            break
+    qf = (100 + 20) / (100 + q) if q < 20 else 1.0
+    sfx = " (Q20)" if qf > 1.0001 else ""
+
+    rows = []
+    if aps > 0 and (phys or ele or chaos):
+        dps = round((phys * qf + ele + chaos) * aps, 1)
+        pdps = round(phys * qf * aps, 1)
+        edps = round(ele * aps, 1)
+        if dps > 0:
+            rows.append(("dps", f"Total DPS{sfx}", dps, True))
+        if pdps > 0:
+            rows.append(("pdps", f"Physical DPS{sfx}", pdps, False))
+        if edps > 0:
+            rows.append(("edps", "Elemental DPS", edps, False))
+    for eid, label, v in (("ar", "Armour", ar), ("ev", "Evasion", ev), ("es", "Energy Shield", es)):
+        if v > 0:
+            rows.append((eid, f"{label}{sfx}", round(v * qf, 1), True))
+    return [{"kind": "equip", "equip": eid, "text": f"{label}: {v:g}", "value": v, "pseudo": False,
+             "enabled": en, "min_default": round(v * 0.9, 2), "variants": {},
+             "section": "Damage" if eid in ("dps", "pdps", "edps") else "Defenses",
+             "sort": (-2, i)} for i, (eid, label, v, en) in enumerate(rows)]
+
+
+# A modifier can exist in several forms with their own trade ids. A form that is at least as good as the one on the
+# item also counts as a match: a fractured copy of an explicit mod (it can never be removed), an explicit copy of a
+# crafted one (it does not use the crafting slot). Sent as a "count >= 1" group, the mod itself is still required.
+OR_FORMS = {"Explicit": ("Explicit", "Fractured"), "Crafted": ("Crafted", "Explicit", "Fractured")}
+
+
+def or_ids(group, variants):
+    """Trade ids to accept for a modifier of form `group`, or None when only its own id makes sense."""
+    ids = [variants[g] for g in OR_FORMS.get(group, ()) if g in (variants or {})]
+    return ids if len(ids) > 1 else None
+
+
+# local mods already folded into the weapon DPS / crit / APS numbers
+_WEAPON_LOCAL_RX = re.compile(
+    r"adds # to # \w+ damage|# increased physical damage|# to critical (strike|hit) chance"
+    r"|# increased attack speed|# increased critical strike chance", re.I)
+
+
+def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=None, corrupted=False):
+    """Editable filter rows grouped like in game; see module docstring.
+
+    `pseudo_lookup`: pseudo.pseudo_index() of the trade-stat catalogue. Modifiers that a combined ("pseudo") total
+    replaces stay listed (with their tier) but unticked and marked `folded`, so nothing is searched twice."""
+    is_u = bool(item.get("unique"))
+    rows = list(equip or [])
+    if any(f.get("equip") in ("dps", "pdps", "edps") for f in rows):
+        matched = [m for m in matched if not (m.get("local") and _WEAPON_LOCAL_RX.search(m["norm"]))]
+
+    pseudo_rows, folded = pseudo.compute(matched, pseudo_lookup, unique=is_u, corrupted=corrupted)
+    rows.extend(pseudo_rows)
+
+    for i, m in enumerate(matched):
+        grp = m.get("group", "Explicit")
+        info = enrich(m, game)
+        if m.get("affix_shown"):
+            info["affix"] = m["affix_shown"]
+        if grp == "Implicit":
+            section, rank = "Implicit", 0
+        elif grp == "Enchant":
+            section, rank = "Enchant", 1
+        else:
+            section, rank = {"prefix": ("Prefixes", 2), "suffix": ("Suffixes", 3)}.get(
+                info["affix"], ("Modifiers", 4))
+        v = m["value"]
+        # Uniques: keep the roll as a floor (a perfect roll is worth more). 90% keeps
+        # comparable listings while still excluding clearly worse rolls.
+        mn = None
+        if v is not None:
+            mn = math.floor(v * 0.9) if v > 0 else v
+        rows.append({
+            "kind": "stat", "id": m["id"], "text": m["text"], "value": v, "pseudo": False,
+            "nums": m.get("nums"), "approx": m.get("approx"), "variants": m.get("variants", {}),
+            "group": grp, "roll_pct": info["roll_pct"], "local": m.get("local"),
+            "note": m.get("note"), "suspect": bool(m.get("suspect")), "raw": m.get("raw"),
+            "tier_text": m.get("tier_shown") or info.get("tier_text"),
+            "enabled": bool(is_u and v is not None),
+            "min_default": mn, "section": section, "sort": (rank, i), "folded": id(m) in folded,
+            "any_of": or_ids(grp, m.get("variants", {}))})
+    rows.sort(key=lambda f: f["sort"])
+
+    if rarity == "magic":
+        # a magic item has one or two mods and *they are* its value: search for all of them
+        # (Awakened PoE Trade does the same)
+        for f in rows:
+            if f["kind"] in ("stat", "pseudo") and not f.get("folded"):
+                f["enabled"] = True
+    elif not is_u and not any(f["enabled"] for f in rows):
+        # strongest-looking mods first: by roll percentile when known, else tooltip order
+        mods = [f for f in rows if f["kind"] == "stat" and f["value"] is not None and not f.get("folded")]
+        mods.sort(key=lambda f: -(f["roll_pct"] or 0))
+        for f in mods[:2]:
+            f["enabled"] = True
+    elif not is_u:
+        # also switch on clearly top-tier rolls (>=85% of max) when RePoE knows them
+        for f in rows:
+            if f["kind"] == "stat" and (f.get("roll_pct") or 0) >= 85 and not f.get("folded"):
+                f["enabled"] = True
+    if not is_u:
+        # a modifier without a number ("Immunity to Freeze", "Cannot be Stunned") is either there or not - there is
+        # nothing to loosen, so it is searched for by default (Awakened PoE Trade treats these the same way)
+        for f in rows:
+            if f["kind"] == "stat" and f["value"] is None and f.get("group") != "Implicit":
+                f["enabled"] = True
+    return rows
+
+
+def build_chips(item, ctx, filter_ids=None):
+    """Item-level toggles. `filter_ids` (set) = ids the live trade API accepts;
+    chips whose filter id is unknown are dropped so a bad id can never break a search."""
+    chips = []
+
+    def ok(fid):
+        return filter_ids is None or fid in filter_ids
+
+    for key, (label, grp, fid) in CHIP_DEFS.items():
+        if key in ctx["flags"] and ok(fid):
+            chips.append({"key": key, "label": label, "group": grp, "fid": fid,
+                          "value": {"option": "true"}, "enabled": True})
+    cat = (item.get("category") or "")
+    links = ctx.get("links") or 0
+    if links >= 5 and ok("links"):
+        chips.append({"key": "links", "label": f"{links}L", "group": "socket_filters", "fid": "links",
+                      "value": {"min": links}, "enabled": True})
+    if ctx.get("item_level") and cat in ("weapons", "armour", "accessories", "jewels", "flasks") \
+            and not item.get("unique") and ok("ilvl"):
+        il = ctx["item_level"]
+        chips.append({"key": "ilvl", "label": f"iLvl \u2265 {il}", "group": "misc_filters",
+                      "fid": "ilvl", "value": {"min": il}, "enabled": False})
+    if cat == "gems":
+        if ctx.get("gem_level") and ok("gem_level"):
+            chips.append({"key": "gem_level", "label": f"Level \u2265 {ctx['gem_level']}",
+                          "group": "misc_filters", "fid": "gem_level",
+                          "value": {"min": ctx["gem_level"]}, "enabled": True})
+        if ctx.get("quality") and ok("quality"):
+            chips.append({"key": "quality", "label": f"Quality \u2265 {ctx['quality']}%",
+                          "group": "misc_filters", "fid": "quality",
+                          "value": {"min": ctx["quality"]}, "enabled": True})
+    if cat == "maps" and ctx.get("map_tier") and ok("map_tier"):
+        t = ctx["map_tier"]
+        chips.append({"key": "map_tier", "label": f"Tier {t}", "group": "map_filters",
+                      "fid": "map_tier", "value": {"min": t, "max": t}, "enabled": True})
+    return chips
+
+
+# -- slider domains ----------------------------------------------------------
+def _round_up(x, step):
+    return int(math.ceil(x / step) * step)
+
+
+def slider_domain(text, value):
+    if value is None:
+        return None
+    t = text.lower()
+    if "resistance" in t and "total" not in t:
+        hi = max(50, _round_up(value * 1.25, 5))
+    elif "total" in t and "resist" in t:
+        hi = _round_up(value * 1.4, 5)
+    elif "%" in text or "increased" in t or "reduced" in t or "more" in t:
+        hi = _round_up(value * 1.6, 5)
+    else:
+        hi = _round_up(value * 1.6, 1)
+    return 0, max(hi, _round_up(value * 1.1, 1), 1)

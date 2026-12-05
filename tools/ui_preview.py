@@ -1,0 +1,172 @@
+"""Developer tool: render every tab with mock data into PNG files (needs a display, e.g. Xvfb or a normal desktop).
+
+    xvfb-run -a python tools/ui_preview.py out_dir
+
+It never touches the network: icons are generated locally and the economy data is made up. Used to eyeball the
+look of the overlay without launching the game.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import random
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, ".."))
+os.environ.setdefault("LOCALAPPDATA", os.path.join(HERE, "_preview_data"))
+
+from PIL import Image, ImageDraw, ImageGrab  # noqa: E402
+
+from shrimp import icons as icons_mod, itemtext, ninja as nj  # noqa: E402
+from shrimp.config import load_config  # noqa: E402
+from shrimp.ui import fx  # noqa: E402
+
+
+def fake_icon(url, size):
+    """Deterministic little pictures standing in for the game's icons (preview only)."""
+    h = int(hashlib.md5((url or "x").encode()).hexdigest(), 16)
+    rnd = random.Random(h)
+    w, hgt = size if isinstance(size, tuple) else (size, size)
+    card = "divination-card" in (url or "") or "InventoryIcon" in (url or "")
+    if "divination-card" in (url or ""):
+        w, hgt = min(w, int(hgt * 0.72)), hgt
+    img = Image.new("RGBA", (max(w, 4), max(hgt, 4)), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    base = (rnd.randint(90, 230), rnd.randint(70, 200), rnd.randint(60, 200))
+    if card:
+        d.rounded_rectangle((1, 1, img.width - 2, img.height - 2), radius=4, fill=(40, 32, 26), outline=(200, 170, 100), width=2)
+        d.rectangle((6, 6, img.width - 7, img.height * 0.55), fill=base)
+    else:
+        r = min(img.width, img.height) / 2 - 2
+        cx, cy = img.width / 2, img.height / 2
+        d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=base, outline=(255, 240, 200), width=2)
+        d.ellipse((cx - r / 2, cy - r / 2, cx + r / 3, cy + r / 3), fill=tuple(min(255, c + 60) for c in base))
+    return img
+
+
+def install_fake_icons():
+    def photo(self, url, size=28, on_ready=None):
+        url = icons_mod.normalize(url)
+        if not url:
+            return None
+        if getattr(self, "_fail_urls", None) and url in self._fail_urls:
+            return None
+        key = (url, size if isinstance(size, tuple) else (size, size))
+        ph = self._mem.get(key)
+        if ph is None:
+            ph = self._mem[key] = fx.to_photo(fake_icon(url, size))
+        return ph
+    icons_mod.IconStore.photo = photo
+
+
+def mock_ninja(eng):
+    def spark(seed, up=True):
+        rnd = random.Random(seed)
+        v, out = 0.0, []
+        for _ in range(7):
+            v += rnd.uniform(-3, 6 if up else 2)
+            out.append(v)
+        return {"data": out, "totalChange": out[-1]}
+
+    cur = nj.parse_stash_currency({"lines": [
+        {"currencyTypeName": "Chaos Orb", "chaosEquivalent": 1},
+        {"currencyTypeName": "Divine Orb", "chaosEquivalent": 122, "receiveSparkLine": {"data": [0, -4, -9, -20, -28, -35, -40.9], "totalChange": -40.9}},
+        {"currencyTypeName": "Exalted Orb", "chaosEquivalent": 0.87, "receiveSparkLine": {"data": [0, -1, 0.5, 1, 1.4, 2, 2.3], "totalChange": 2.3}},
+        {"currencyTypeName": "Stacked Deck", "chaosEquivalent": 2.73, "receiveSparkLine": spark(5)},
+        {"currencyTypeName": "Mirror of Kalandra", "chaosEquivalent": 121633, "receiveSparkLine": spark(9)},
+        {"currencyTypeName": "Orb of Annulment", "chaosEquivalent": 41.2, "receiveSparkLine": spark(2)},
+        {"currencyTypeName": "Orb of Alchemy", "chaosEquivalent": 0.2, "receiveSparkLine": spark(3, False)},
+        {"currencyTypeName": "Vaal Orb", "chaosEquivalent": 1.6, "receiveSparkLine": spark(4)},
+        {"currencyTypeName": "Gemcutter's Prism", "chaosEquivalent": 1.1, "receiveSparkLine": spark(6)},
+        {"currencyTypeName": "Awakener's Orb", "chaosEquivalent": 63, "receiveSparkLine": spark(7, False)}],
+        "currencyDetails": [{"name": "Chaos Orb", "icon": "https://web.poecdn.com/c.png"},
+                            {"name": "Divine Orb", "icon": "https://web.poecdn.com/d.png"}]})
+    names = [("The Doctor", 162000), ("House of Mirrors", 40000), ("The Apothecary", 1900), ("Humility", 12),
+             ("The Nurse", 640), ("Rain of Chaos", 1.5), ("The Hoarder", 310), ("Unrequited Love", 92), ("The Fiend", 8800)]
+    items = [{"id": n.lower().replace(" ", "-"), "name": n, "image": ""} for n, _ in names]
+    lines = [{"id": n.lower().replace(" ", "-"), "primaryValue": float(v), "sparkline": spark(i, i % 3 != 0)}
+             for i, (n, v) in enumerate(names)]
+    cards = nj.parse_exchange({"core": {"primary": "chaos"}, "items": items, "lines": lines})
+    for c in cards:
+        c["icon"] = ""                                    # the real feed often has none -> exercise the fallback
+        c["stack"] = 8
+    n = eng.ninja
+    n.league = "Covens of Umbra"
+    n.lists["Currency"], n.lists["DivinationCard"] = cur, cards
+    n.updated_at = time.time()
+    n._update_rates(cur)
+    n._reindex()
+
+
+def grab(path, root):
+    root.update_idletasks()
+    root.update()
+    time.sleep(0.15)
+    root.update()
+    x, y, w, h = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width(), root.winfo_height()
+    im = ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=os.environ.get("DISPLAY"))
+    im.save(path)
+    return im
+
+
+def scroll_to(tab, frac):
+    """Scroll a tab's ScrollFrame (a fraction of its height) so the lower part of a long tab can be captured."""
+    sf = getattr(tab, "scroll", None)
+    if sf is not None:
+        tab.update_idletasks()
+        sf.cv.yview_moveto(frac)
+
+
+def main(out):
+    os.makedirs(out, exist_ok=True)
+    install_fake_icons()
+    from shrimp.engine import Engine
+    from shrimp.ui.app import App
+    from shrimp.ui.tab_market import MarketTab
+    from shrimp.ui.tab_misc import HistoryTab, SettingsTab
+    from shrimp.ui.tab_price import PriceTab
+    from shrimp.ui.tab_scry import ScryTab
+    cfg = load_config()
+    cfg["animations"] = False
+    cfg["window_alpha"] = 1.0                      # no compositor under Xvfb: alpha would render black
+    app = App(cfg)
+    eng = Engine(cfg, app)
+    app.engine = eng
+    mock_ninja(eng)
+    eng.drops = {"The Doctor": {"areas": ["Strand", "Tower"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None},
+                 "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
+    host = app.content
+    for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
+                     ("cards", lambda: MarketTab(app, host, "cards")), ("scry", lambda: ScryTab(app, host)),
+                     ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
+        app.add_tab(key, cls())
+    app.start()
+    app.wake_manual()                                  # locked: the leave-poll must not hide it
+    app.root.geometry("620x860+20+20")
+    app.root.update()
+    try:
+        from preview_data import populate, price_rare       # richer fixtures kept next to this script
+        populate(app, eng)
+        app.show_tab("price")
+        price_rare(app, eng)
+        grab(os.path.join(out, "price_item.png"), app.root)
+        scroll_to(app.tabs["price"], 0.55)
+        grab(os.path.join(out, "price_filters.png"), app.root)
+        scroll_to(app.tabs["price"], 0.0)
+        app.tabs["price"].show_error("The game did not copy anything.\nHover an item in the game window and press the hotkey again.")
+        grab(os.path.join(out, "price_error.png"), app.root)
+        app.tabs["price"]._show_idle()
+    except ImportError:
+        pass
+    for key in ("price", "economy", "cards", "scry", "history", "settings"):
+        app.show_tab(key)
+        grab(os.path.join(out, f"{key}.png"), app.root)
+    scroll_to(app.tabs["settings"], 0.55)
+    grab(os.path.join(out, "settings_lower.png"), app.root)
+    app.root.destroy()
+
+
+if __name__ == "__main__":
+    main(sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "_out"))

@@ -1,0 +1,78 @@
+"""Mock fixtures for ui_preview.py: a priced rare, a card, a history list with stored details."""
+import time
+
+from shrimp import itemtext
+
+
+def populate(app, eng):
+    now = time.time()
+    mods = [
+        {"text": "+92 to maximum Life", "kind": "explicit", "tier": 1},
+        {"text": "+46% to Fire Resistance", "kind": "explicit", "tier": 2},
+        {"text": "+38% to Cold Resistance", "kind": "fractured", "tier": 3},
+        {"text": "18% increased Movement Speed", "kind": "crafted"},
+        {"text": "+12% to Chaos Resistance", "kind": "implicit"},
+    ]
+    detail = {"name": "Doom Weaver", "base_line": "Sorcerer Boots  \u00b7  Boots", "rarity": "rare", "category": "armour",
+              "item_level": 84, "props": [["Item Level", "84"], ["Quality", "+20%"]], "flags": ["fractured"],
+              "mods": mods, "raw": "Rarity: Rare\nDoom Weaver\nSorcerer Boots\n", "league": "Covens of Umbra",
+              "floor": 6, "total": 118, "realistic": 11,
+              "listings": [{"amount": 6, "currency": "chaos", "account": "SomeSeller#1234"},
+                           {"amount": 8, "currency": "chaos", "account": "Another#9021"},
+                           {"amount": 1, "currency": "divine", "account": "Third#4455"}]}
+    series = [3, 5, 6, 6, 8, 9, 11, 14, 20]
+    eng.history[:] = [
+        {"ts": now - 120, "name": "Doom Weaver", "rarity": "rare", "category": "armour", "chaos": 11, "series": series,
+         "icon": None, "kind": "spread", "url": "https://example.invalid/search", "detail": detail},
+        {"ts": now - 900, "name": "The Doctor", "rarity": "card", "category": "cards", "chaos": 162000,
+         "series": [160000, 161000, 158000, 163000, 162000, 164000, 162000], "icon": None, "kind": "trend"},
+        {"ts": now - 4000, "name": "Headhunter", "rarity": "unique", "category": "accessory", "chaos": 9400,
+         "series": [8800, 9000, 9100, 9400], "icon": None, "kind": "trend"},
+        {"ts": now - 7000, "name": "Stormrider Gem", "rarity": "magic", "category": "armour", "chaos": 2,
+         "series": None, "icon": None, "kind": "spread"},
+        {"ts": now - 8000, "name": "Awakened Added Fire Damage Support", "rarity": "gem", "category": "gems", "chaos": 40,
+         "series": None, "icon": None, "kind": "spread"},
+    ]
+    app.tabs["history"].data_updated()
+    app.tabs["history"].table.select(0)
+
+
+def price_rare(app, eng):
+    """Load a priced rare (gloves) into the Price tab, with mock listings."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+    import samples as S
+    from shrimp import items, trade
+    from shrimp.statmatch import StatIndex
+    stats = [
+        {"id": "explicit.dex", "text": "+# to Dexterity", "group": "Explicit"},
+        {"id": "explicit.es", "text": "+# to maximum Energy Shield", "group": "Explicit"},
+        {"id": "explicit.life", "text": "+# to maximum Life", "group": "Explicit"},
+        {"id": "explicit.lit", "text": "+#% to Lightning Resistance", "group": "Explicit"},
+        {"id": "explicit.chaos", "text": "+#% to Chaos Resistance", "group": "Explicit"},
+        {"id": "explicit.aes", "text": "#% increased Armour and Energy Shield", "group": "Explicit"},
+        {"id": "implicit.dotm", "text": "+#% to Chaos Damage over Time Multiplier", "group": "Implicit"},
+        {"id": "implicit.psn", "text": "#% chance to Poison on Hit", "group": "Implicit"},
+        {"id": "fractured.life", "text": "+# to maximum Life", "group": "Fractured"},
+        {"id": "pseudo.ele", "text": "+#% total Elemental Resistance", "group": "Pseudo"},
+        {"id": "pseudo.chaos", "text": "+#% total to Chaos Resistance", "group": "Pseudo"},
+        {"id": "pseudo.life", "text": "+# total maximum Life", "group": "Pseudo"},
+        {"id": "pseudo.dex", "text": "+# total to Dexterity", "group": "Pseudo"}]
+    eng.stat_idx = StatIndex(stats)
+    eng.pseudo = trade.pseudo_lookup(stats)
+    eng.item_idx = items.ItemIndex([{"text": "Apothecary's Gloves", "type": "Apothecary's Gloves", "unique": False,
+                                     "category": "armour", "disc": None}])
+    p = itemtext.parse(S.RARE_GLOVES)
+    item, how = eng.item_idx.resolve(p)
+    st = eng.build_state(p, item, how)
+    st["raw"] = S.RARE_GLOVES
+    eng.state = st
+    pt = app.tabs["price"]
+    pt.show_item(st)
+    res = {"listings": [{"amount": a, "currency": c, "account": f"Seller{i}#10{i}", "whisper": "@x hi",
+                         "status": "online" if i % 2 else "afk", "indexed": "2026-12-01T10:00:00Z", "stock": None,
+                         "icon": None} for i, (a, c) in enumerate(((6, "chaos"), (8, "chaos"), (1, "divine"), (12, "chaos")))],
+           "total": 118, "url": "http://x", "stage": "all filters", "div_rate": 122.0, "icon": None}
+    res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 122.0})
+    pt.show_results(st, res)

@@ -1,0 +1,520 @@
+"""Price-check pipeline, clipboard edition:  hotkey -> game copies the item -> parse -> price.
+
+The engine knows nothing about Tk. It talks to the UI through a small duck-typed `ui` object whose
+methods are always invoked on the Tk thread via `ui.post`.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import threading
+import time
+
+from . import clipboard, itemtext, items, trade, winutil
+from .config import TMP, log
+from .filters import build_chips, build_filters, compute_equipment_filters, or_ids
+from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
+from .ninja import NinjaStore
+from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, resolve_duplicates
+
+HISTORY_PATH = os.path.join(TMP, "history.json")
+RARITY_KEY = {"divination card": "card", "quest item": "normal"}
+KIND_BLOCK = {"implicit": "implicit", "enchant": "enchant", "crafted": "crafted", "fractured": "fractured",
+              "veiled": "veiled"}
+
+
+class Engine:
+    def __init__(self, cfg, ui):
+        self.cfg, self.ui = cfg, ui
+        self.ninja = NinjaStore(cfg.get("ninja_refresh_minutes", 60))
+        self.item_idx = None
+        self.stat_idx = None
+        self.pseudo = {}
+        self.filter_ids = None
+        self.static = {}
+        self.game = None
+        self.league = cfg.get("league")
+        self.ready = threading.Event()
+        self.state = None
+        self._busy = threading.Lock()
+        self.history = self._load_history()
+        self.last_text = ""
+        self.last_parsed = None
+        self.timings = {}
+        self.drops = {}                  # card -> sources (poewiki)
+        self.drops_error = None
+        self._drops_busy = False
+        self.drops_error = None
+
+    # -- startup ---------------------------------------------------------------------------------
+    def init_async(self):
+        def run():
+            try:
+                self.ui.status("Loading item database...", "busy")
+                self.league = trade.detect_league(self.cfg.get("league"))
+                self.ui.set_league(self.league)
+                self.item_idx = items.ItemIndex(items.load_item_db())
+                self.ui.status("Loading mod catalogue...", "busy")
+                stat_db = trade.load_stat_db()
+                self.stat_idx = StatIndex(stat_db)
+                self.pseudo = trade.pseudo_lookup(stat_db)
+                for name, loader in (("filters", trade.load_filter_ids), ("static", trade.load_static)):
+                    try:
+                        res = loader()
+                        if name == "filters":
+                            self.filter_ids = res
+                        else:
+                            self.static = res
+                            self._learn_card_icon()
+                    except Exception as exc:
+                        log.info("%s catalogue unavailable: %s", name, exc)
+                self.ready.set()
+                hk = self.cfg["hotkeys"]
+                self.ui.status(f"Ready - {hk['check'].upper()} over an item", "ok")
+                self._load_game_data_async()
+                self.ninja.listeners.append(lambda: self.ui.post(self.ui.economy_updated))
+                self.ninja.start(self.league)
+            except Exception as exc:
+                log.exception("init failed")
+                self.ui.status(f"Startup failed: {exc}", "error")
+        threading.Thread(target=run, daemon=True, name="init").start()
+
+    def _learn_card_icon(self):
+        """The trade site's static data holds the exact URL of the divination-card inventory icon."""
+        for ent in (self.static or {}).values():
+            img = ent.get("image") if isinstance(ent, dict) else None
+            if img and is_card_icon(normalize(img)):
+                set_card_icon(img)
+                return
+
+    def card_icon(self):
+        return card_icon()
+
+    def _load_game_data_async(self):
+        """RePoE ranges: load the small cache, or build it in a SEPARATE low-priority process the first
+        time (parsing ~40 MB of JSON would otherwise freeze the overlay for seconds)."""
+        def run():
+            try:
+                from . import gamedata
+                if not gamedata.compact_ready():
+                    self.ui.status("Preparing modifier ranges (first run only)...", "busy")
+                    gamedata.build_in_subprocess()
+                self.game = gamedata.load_game_data()
+                self.ui.status("Ready", "ok")
+            except Exception as exc:
+                log.info("RePoE data unavailable (tier info off): %s", exc)
+        threading.Thread(target=run, daemon=True, name="gamedata").start()
+
+    def reload_catalogues(self):
+        def run():
+            try:
+                self.ui.status("Refreshing catalogues...", "busy")
+                self.item_idx = items.ItemIndex(items.load_item_db(force=True))
+                stat_db = trade.load_stat_db(force=True)
+                self.stat_idx = StatIndex(stat_db)
+                self.pseudo = trade.pseudo_lookup(stat_db)
+                self.ninja.refresh_core(force=True)
+                self.ui.status("Catalogues refreshed", "ok")
+            except Exception as exc:
+                self.ui.status(f"Refresh failed: {exc}", "error")
+        threading.Thread(target=run, daemon=True).start()
+
+    # -- the price check -------------------------------------------------------------------------------
+    def check(self, locked: bool = False):
+        """Hotkey entry point (runs on its own thread)."""
+        cursor = winutil.cursor_pos()
+        if not self.ready.is_set():
+            self.ui.post(self.ui.wake, cursor, winutil.monitor_rect(*cursor), locked)
+            self.ui.post(self.ui.price_error, "Still loading catalogues - try again in a moment.")
+            return
+        if not self._busy.acquire(blocking=False):
+            return
+        t0 = time.time()
+        try:
+            text = clipboard.grab_item_text()
+            t_clip = time.time() - t0
+            mon = winutil.monitor_rect(*cursor)
+            self.ui.post(self.ui.wake, cursor, mon, locked)
+            self.last_text = text or ""
+            if not text:
+                self.ui.post(self.ui.price_error,
+                             "The game did not copy anything.\nHover an item in the game window and press the "
+                             "hotkey again. (If the game runs in a cloud-gaming client that does not share the "
+                             "clipboard, copying cannot work.)")
+                return
+            self._price_text(text, locked, t0, t_clip)
+        except Exception as exc:
+            log.exception("price check failed")
+            self.ui.post(self.ui.price_error, f"Unexpected error: {exc}")
+        finally:
+            self._busy.release()
+
+    def recheck(self, text: str):
+        """Price an item again from its stored text (History > Re-check). Runs on its own thread."""
+        def run():
+            if not self.ready.is_set() or not self._busy.acquire(blocking=False):
+                return
+            try:
+                self._price_text(text, False, time.time(), 0.0)
+            except Exception as exc:
+                log.exception("re-check failed")
+                self.ui.post(self.ui.price_error, f"Unexpected error: {exc}")
+            finally:
+                self._busy.release()
+        threading.Thread(target=run, daemon=True, name="recheck").start()
+
+    def _price_text(self, text, locked, t0, t_clip):
+        """Parse the item text, build the filters and run the pricing pipeline."""
+        parsed = itemtext.parse(text)
+        self.last_parsed = parsed
+        if not parsed["ok"]:
+            self.ui.post(self.ui.price_error, f"That was not item text ({parsed['error']}).")
+            return
+        item, how = self.item_idx.resolve(parsed)
+        if item is None:
+            nm = parsed["name"] or parsed["base"]
+            self.ui.post(self.ui.price_error, f"'{nm}' is not in the trade site's item list, so it cannot be "
+                         "priced.")
+            return
+        t_p = time.time()
+        state = self.build_state(parsed, item, how, locked)
+        state["t0"] = t0
+        state["raw"] = text
+        state["timing"] = f"copy {t_clip * 1000:.0f} ms \u00b7 parse {(time.time() - t_p) * 1000:.0f} ms"
+        self.state = state
+        self.ui.post(self.ui.price_show_item, state)
+        self.price_state(state)
+
+    # -- wiki / poedb lookups (hotkeys) -----------------------------------------------------------------------
+    def lookup_name(self, text: str):
+        """The page name to look an item up by: a unique's / gem's / card's / currency's own name, else its base type."""
+        p = itemtext.parse(text)
+        if not p["ok"]:
+            return None
+        rar = (p["rarity"] or "").lower()
+        if rar == "magic":                                   # "Stout Axe of the Gods" -> "Stout Axe"
+            ent = self.item_idx.resolve(p)[0] if self.item_idx else None
+            return (ent or {}).get("type") or p["base"]
+        if rar in ("normal", "rare"):
+            return p["base"]
+        return p["name"] or p["base"]
+
+    def open_reference(self, site: str = "wiki"):
+        """Alt+W / Alt+G: copy the hovered item and open its wiki / poedb page. Runs on its own thread."""
+        text = clipboard.grab_item_text()
+        name = self.lookup_name(text) if text else None
+        if not name:
+            self.ui.status("Nothing to look up - hover an item first", "error")
+            return
+        import webbrowser
+        from . import scry
+        if site == "poedb":
+            webbrowser.open("https://poedb.tw/us/" + name.replace(" ", "_").replace("'", "%27"))
+        else:
+            webbrowser.open(scry.wiki_url(name))
+
+    # -- building the state --------------------------------------------------------------------------------
+    def build_state(self, p, item, how, locked=False):
+        rarity = RARITY_KEY.get(p["rarity"].lower(), p["rarity"].lower())
+        cat = (item.get("category") or items.category_for_class(p["item_class"])).lower()
+        item = {**item, "category": cat}
+        ctx = itemtext.to_ctx(p)
+
+        matched, unmatched = [], []
+        for i, mod in enumerate(p["mods"]):
+            if mod["kind"] == "crucible":
+                continue
+            c = MatchCtx(p["is_weapon"], p["is_armour"], KIND_BLOCK.get(mod["kind"], "explicit"))
+            m = self.stat_idx.match(mod["text"], c)
+            if m:
+                m["line_index"] = i
+                m["kind"] = mod["kind"]
+                if mod.get("tier") or mod.get("mod_name"):
+                    nm = f' "{mod["mod_name"]}"' if mod.get("mod_name") else ""
+                    m["tier_shown"] = (f"T{mod['tier']}" if mod.get("tier") else "") + nm
+                m["affix_shown"] = mod.get("affix")
+                matched.append(m)
+            elif _looks_like_mod(mod["text"]):
+                unmatched.append(mod["text"])
+        matched = resolve_duplicates(matched)
+
+        equip = compute_equipment_filters(p["prop_lines"]) if cat in ("weapons", "armour") else []
+        rows = build_filters(item, matched, self.pseudo, equip, self.game, rarity, "corrupted" in p["flags"])
+        for r in rows:
+            r["min"] = r.get("min_default")
+            r["max"] = None
+        chips = build_chips(item, ctx, self.filter_ids)
+        unmatched_info = []
+        for t in unmatched[:8]:
+            sug = self.stat_idx.suggest(t, 3)
+            if sug and sug[0]["score"] >= 0.6:
+                unmatched_info.append({"text": t, "suggestions": sug, "nums": extract_numbers(clean_line(t))})
+
+        display = p["name"] or p["base"]
+        base_line = p["base"] if display != p["base"] else (p["item_class"] or rarity.title())
+        return {"item": item, "parsed": p, "rarity": rarity, "display_name": display, "base_line": base_line,
+                "ctx": ctx, "props": itemtext.display_props(p), "rows": rows, "chips": chips,
+                "matched": matched, "unmatched": unmatched, "unmatched_info": unmatched_info,
+                "category": cat, "ninja": None, "result": None, "league": self.league,
+                "corrupted": True if "corrupted" in p["flags"] else None, "online": True,
+                "trade_category": None if item.get("unique") else items.trade_category(p["item_class"], p["base"]),
+                "exact_base": False,
+                "time": time.time(), "locked": locked, "icon_url": None, "art_url": None, "how": how}
+
+    # -- pricing ---------------------------------------------------------------------------------------------
+    def price_state(self, state):
+        """poe.ninja baseline (+ real icon) first, then the live trade search."""
+        try:
+            hit = self.ninja.lookup_item({**state["item"], "category": state["category"]}, state["ctx"])
+        except Exception as exc:
+            log.info("ninja lookup failed: %s", exc)
+            hit = None
+        state["ninja"] = hit
+        state["icon_url"] = self._icon_for(state, hit)
+        if state["category"] == "cards" or state["rarity"] == "card":
+            state["art_url"] = card_art_url(state["display_name"], (hit or {}).get("art"))
+        self.ui.post(self.ui.price_show_ninja, state)
+        self.search(state)
+
+    def _icon_for(self, state, hit):
+        if hit and hit.get("icon"):
+            return hit["icon"]
+        ent = (self.static or {}).get((state["item"].get("text") or "").lower())
+        if isinstance(ent, dict) and ent.get("image"):
+            return normalize(ent["image"])
+        return self.ninja.icon_for(state["display_name"]) or self.ninja.icon_for(state["item"].get("type") or "")
+
+    def currency_icon(self, trade_id):
+        """Icon for a trade currency id: poe.ninja first, the trade site's 'static' data as the fallback."""
+        url = self.ninja.currency_icon(trade_id)
+        if url:
+            return url
+        for ent in (self.static or {}).values():
+            if isinstance(ent, dict) and ent.get("id") == trade_id and ent.get("image"):
+                return normalize(ent["image"])
+        return None
+
+    def _exchange_id(self, item):
+        ent = (self.static or {}).get((item.get("text") or item.get("type") or "").lower())
+        return ent.get("id") if isinstance(ent, dict) else ent
+
+    def search(self, state):
+        """Run the (blocking) trade search for `state`; the result goes to the UI."""
+        self.ui.post(self.ui.price_searching, state)
+        try:
+            res = self._search(state)
+        except trade.TradeError as exc:
+            self.ui.post(self.ui.price_search_error, state, str(exc))
+            return
+        except Exception as exc:
+            log.exception("search failed")
+            self.ui.post(self.ui.price_search_error, state, f"{exc}")
+            return
+        state["result"] = res
+        if not state.get("icon_url") and res.get("icon"):
+            state["icon_url"] = res["icon"]               # the listing's own picture of this item / base
+        self.timings["total"] = round(time.time() - state.get("t0", time.time()), 2)
+        self.ui.post(self.ui.set_timing, f"{state.get('timing', '')} \u00b7 total {self.timings['total']:.1f}s")
+        self.ui.post(self.ui.price_show_results, state, res)
+        self._remember(state, res)
+
+    def _active_rows(self, state, relax=1.0, only_equip=False):
+        out = []
+        for r in state["rows"]:
+            if not r["enabled"]:
+                continue
+            if only_equip and r["kind"] != "equip":
+                continue
+            rr = dict(r)
+            if relax != 1.0 and rr.get("min") is not None:
+                rr["min"] = rr["min"] * relax if rr["min"] > 0 else rr["min"]
+                rr["min"] = int(rr["min"]) if r["kind"] == "stat" else round(rr["min"], 1)
+            out.append(rr)
+        return out
+
+    def _search(self, state):
+        item, cat = state["item"], state["category"]
+        league = state["league"]
+        n_fetch = int(self.cfg.get("listings_fetch", 10))
+        rates = self.ninja.rates
+        xid = None if item.get("unique") else self._exchange_id(item)
+        if xid:                                                    # bulk exchange: currency, cards, scarabs ...
+            try:
+                res = trade.exchange_prices(league, xid)
+                if res["listings"]:
+                    return self._finish(res, rates, "bulk exchange", state)
+            except Exception as exc:
+                log.info("exchange failed, falling back to search: %s", exc)
+        opts = {"status": "available" if state["online"] else "any"}
+        if self.cfg.get("collapse_listings", True) and self._filter_ok("collapse"):
+            opts["collapse"] = True
+        listed = self.cfg.get("listed_within")
+        if listed and self._filter_ok("indexed"):
+            opts["indexed"] = listed
+        # Everything that is not a unique / gem / currency / card is searched by category + "non-unique" rarity.
+        craftable = cat not in ("gems", "currency", "cards") and not item.get("unique")
+        rarity = "nonunique" if craftable and state["rarity"] in ("normal", "magic", "rare") else None
+        chips = state["chips"]
+        rows = self._active_rows(state)
+        n_mods = len(rows)
+        opts["category"] = state.get("trade_category") if craftable else None
+        # no modifier filter at all -> this is a "what is the base worth" search, so pin the base type
+        opts["exact_base"] = bool(state.get("exact_base")) or n_mods == 0
+        if state["rarity"] == "unique" and not item.get("unique"):      # a unique we do not know by name
+            rarity, opts["exact_base"] = "unique", True
+        scope = "base" if (opts["exact_base"] or not opts["category"]) else "category"
+        stage = "exact"
+        res = self._run_query(state, rows, chips, league, opts, rarity, n_fetch)
+        # Nothing at all for the exact rolls -> try the same modifiers with 20% lower minimum rolls. The modifiers
+        # themselves are never dropped: a price for "the base" must not be passed off as a price for this item.
+        if res["total"] == 0 and any(r["kind"] == "stat" and r.get("min") for r in rows):
+            relaxed = self._run_query(state, self._active_rows(state, 0.8), chips, league, opts, rarity, n_fetch)
+            if relaxed["total"] > 0:
+                res, stage = relaxed, "rolls relaxed 20%"
+        res["scope"] = scope
+        res["n_filters"] = n_mods
+        res["collapsed"] = bool(opts.get("collapse"))
+        res["listed_within"] = opts.get("indexed")
+        return self._finish(res, rates, stage, state)
+
+    def _filter_ok(self, fid):
+        """A trade filter id the live API knows (or we could not load the list, so trust it)."""
+        return self.filter_ids is None or fid in self.filter_ids
+
+    def _run_query(self, state, rows, chips, league, opts, rarity, n_fetch):
+        item = state["item"]
+        body = trade.build_query(item, rows, chips, league, opts, rarity, state["corrupted"])
+        try:
+            return trade.search_and_fetch(league, body, n_fetch)
+        except trade.TradeError as exc:
+            if exc.status == 400 and chips and any(c["enabled"] for c in chips):
+                log.warning("400 with chips - retrying without them: %s", exc)
+                body = trade.build_query(item, rows, [], league, opts, rarity, state["corrupted"])
+                res = trade.search_and_fetch(league, body, n_fetch)
+                res["chips_dropped"] = True
+                return res
+            raise
+
+    def _finish(self, res, rates, stage, state):
+        res["stage"] = stage + (" (item flags dropped)" if res.get("chips_dropped") else "")
+        total = res.get("total", 0)
+        res["confidence"] = "none" if total == 0 else ("low" if total < 3 else ("medium" if total < 10 else "high"))
+        res["valuation"] = trade.valuation(res["listings"], rates)
+        res["div_rate"] = rates.get("divine")
+        return res
+
+    def make_row(self, state, stat, value):
+        """A filter row for a modifier the user picked by hand (suggestion or search box)."""
+        same = list(self.stat_idx.exact.get(stat["norm"], []))
+        loc = any(x["id"] == stat["id"] and x["local"] for x in same)
+        variants = {}
+        for e in same:
+            if e["group"] not in ("Pseudo", "Monster") and e["local"] == loc:
+                variants.setdefault(e["group"], e["id"])
+        mn = None if value is None else (math.floor(value * 0.9) if value > 0 else value)
+        return {"kind": "stat", "id": stat["id"], "text": stat["text"], "value": value, "pseudo": False,
+                "nums": [value] if value is not None else [], "approx": False, "variants": variants,
+                "group": stat.get("group", "Explicit"), "roll_pct": None, "local": False, "note": "Added by you",
+                "suspect": False, "raw": "", "tier_text": None, "enabled": value is not None,
+                "min_default": mn, "min": mn, "max": None, "section": "Added by you",
+                "sort": (9, len(state["rows"])), "any_of": or_ids(stat.get("group", "Explicit"), variants)}
+
+    # -- cards -------------------------------------------------------------------------------------------------------
+    def card_info(self, name):
+        """Everything the card fly-out shows: price, art, reward and where it drops."""
+        hit = self.ninja.card(name) or {}
+        src = self.drops.get(name) or {}
+        div = self.ninja.chaos_per_div()
+        chaos = hit.get("chaos")
+        return {"name": name, "chaos": chaos, "divine": (chaos / div) if (chaos and div) else None,
+                "change": hit.get("change"), "series": hit.get("series"), "icon": hit.get("icon"),
+                "art_url": card_art_url(name, hit.get("art")), "reward": hit.get("reward", ""),
+                "stack": src.get("stack") or hit.get("stack"), "areas": src.get("areas", []),
+                "monsters": src.get("monsters", []), "text": src.get("text", ""),
+                "min_level": src.get("min_level"), "max_level": src.get("max_level"),
+                "listings": hit.get("listings")}
+
+    def load_drops_async(self, force=False):
+        """Card sources from poewiki (areas, monsters, notes) - cached for a week."""
+        if (self.drops and not force) or getattr(self, "_drops_busy", False):
+            return
+        self._drops_busy = True
+
+        def run():
+            try:
+                from . import scry
+                self.drops, self.drops_error = scry.load_drops(force)
+            finally:
+                self._drops_busy = False
+                self.ui.post(self.ui.economy_updated)
+        threading.Thread(target=run, daemon=True, name="drops").start()
+
+    # -- history -------------------------------------------------------------------------------------------------------
+    @staticmethod
+    def snapshot(state, res):
+        """Everything the History tab needs to show an item again without asking the game: what it looked like,
+        what it was worth and the cheapest listings seen."""
+        p = state.get("parsed") or {}
+        val = res.get("valuation") or {}
+        ninja = state.get("ninja") or {}
+        return {
+            "name": state.get("display_name"), "base_line": state.get("base_line"), "rarity": state.get("rarity"),
+            "category": state.get("category"), "item_level": p.get("item_level"), "quality": p.get("quality"),
+            "sockets": p.get("sockets"), "props": [list(x) for x in (state.get("props") or [])],
+            "flags": sorted((state.get("ctx") or {}).get("flags", [])),
+            "mods": [{"text": m["text"], "kind": m.get("kind", "explicit"), "tier": m.get("tier"),
+                      "name": m.get("mod_name")} for m in (p.get("mods") or []) if m.get("kind") != "crucible"][:30],
+            "raw": (state.get("raw") or p.get("raw") or "")[:4000],
+            "art_url": state.get("art_url"), "league": state.get("league"),
+            "floor": val.get("floor"), "realistic": val.get("realistic"), "total": res.get("total"),
+            "stage": res.get("stage"), "div_rate": res.get("div_rate"), "ninja_chaos": ninja.get("chaos"),
+            "ninja_change": ninja.get("change"),
+            "listings": [{k: l.get(k) for k in ("amount", "currency", "account", "indexed", "status", "stock")}
+                         for l in (res.get("listings") or [])[:5]],
+        }
+
+    def _remember(self, state, res):
+        val = res.get("valuation")
+        ninja = state.get("ninja")
+        series = (ninja or {}).get("series") or ((val or {}).get("values") if val else None)
+        entry = {"ts": time.time(), "name": state["display_name"], "rarity": state["rarity"],
+                 "category": state.get("category"),
+                 "chaos": (val or {}).get("realistic"), "series": series, "icon": state.get("icon_url"),
+                 "kind": "trend" if (ninja or {}).get("series") else "spread",
+                 "url": res.get("url"), "stage": res.get("stage"), "total": res.get("total")}
+        try:
+            entry["detail"] = self.snapshot(state, res)
+        except Exception:
+            log.exception("history snapshot failed")
+        self.history.insert(0, entry)
+        del self.history[100:]
+        try:
+            with open(HISTORY_PATH, "w", encoding="utf-8") as f:
+                json.dump(self.history, f)
+        except Exception:
+            pass
+        self.ui.post(self.ui.history_updated)
+
+    def _load_history(self):
+        try:
+            with open(HISTORY_PATH, encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return []
+
+    # -- diagnostics -----------------------------------------------------------------------------------------------------
+    def clipboard_test(self):
+        """What the last price check produced: raw text and how it was understood."""
+        if not self.last_text:
+            return "Nothing copied yet. Hover an item in the game and press the price-check hotkey."
+        p = self.last_parsed or itemtext.parse(self.last_text)
+        return "\n".join([
+            "--- clipboard text ---", self.last_text[:1500], "--- parsed ---",
+            f"ok={p['ok']} class={p['item_class']!r} rarity={p['rarity']!r} name={p['name']!r} base={p['base']!r}",
+            f"ilvl={p['item_level']} quality={p['quality']} links={p['links']} flags={sorted(p['flags'])}",
+            f"mods: {len(p['mods'])}"])
+
+
+def _looks_like_mod(text: str) -> bool:
+    return bool(text) and any(c.isdigit() for c in text) and len(text.split()) >= 3

@@ -1,0 +1,74 @@
+# Shrimp Overlay - Path of Exile 1 price checker
+
+Hover an item in the game, press **Ctrl+D**, and Shrimp Overlay prices it on the official trade site and poe.ninja -
+right next to your cursor, without taking focus from the game. Free, local, no accounts.
+
+## Install
+1. Download **`ShrimpOverlay-Setup-<version>.exe`** from the [Releases](https://github.com/poeshrimp/ShrimpOverlay/releases) page.
+2. Run it. It installs for your Windows user only (no administrator prompt). Optional: desktop shortcut, start with Windows,
+   and "always run as administrator" (only needed if the game itself runs as administrator).
+
+**Updates install themselves.** Every time the tool starts it asks GitHub for a newer release; if there is one it downloads it,
+checks its SHA-256, installs it and restarts - a few seconds, settings and history kept. Updates that appear while it is running
+show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > Updates.
+
+## Hotkeys
+| Key | What |
+|---|---|
+| **Ctrl+D** | Price check. Opens next to the item and **closes when you move the mouse away** (hold Ctrl to keep it). |
+| **Ctrl+Alt+D** | Price check in a **locked window** that stays until Esc - for tweaking filters. Also shows tiers and roll ranges. |
+| **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
+| F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |
+
+All keys can be changed in Settings. The game has to share the clipboard with Windows (a normal PC client); cloud-gaming
+clients that do not forward the clipboard cannot be read.
+
+## What it prices
+Everything the game can copy: rare, magic, normal and unique gear, jewellery, jewels (cluster, abyss), flasks, gems (level, quality,
+alternate quality), currency, fragments, Threads, divination cards, maps, essences, fossils, oils - with links, corruption,
+influences, fractured / synthesised, implicit / crafted / enchant modifiers, item level, quality and stack size.
+
+## How a price is decided
+* **Uniques** are searched by name with every modifier you leave ticked (a roll is a minimum, 10% below the item's).
+* **Everything else** is searched by *item category* with the "non-unique" rarity (like Awakened PoE Trade and Scalpel) plus every
+  ticked modifier. **Exact base** pins the base type. Magic items start with all their modifiers ticked.
+* **Combined stats**: resistances, attributes, life and mana (Strength / Intelligence included), energy shield, speed, crit, damage
+  types, regeneration and leech are added up into the trade site's totals, so any item with the same total matches. The single
+  modifiers stay listed ("in total") with their tier.
+* A modifier also matches its stronger forms: an explicit mod accepts a fractured copy, a crafted mod an explicit one (badge `EXP+`;
+  click it to search one form only).
+* **One listing per seller** (on by default) so a single price-fixer cannot fill the cheapest rows; optional "only listings newer than".
+* A ticked modifier is **never dropped behind your back**. With no exact matches the same modifiers are searched with 20% lower rolls
+  (labelled); a line under the listings always says what was searched. Fewer than 3 matches is flagged as a guess.
+* Stacks are priced as the stack (total and price each). Repeating a search within a minute costs no trade-site requests.
+
+## Tabs
+* **Price** - the item with its real icon, price with floor / spread, trend graph, filters with range sliders, listings with whisper copy.
+* **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
+* **Cards** - divination cards; hover one for its art, reward and where it drops.
+* **Scry** - which map is worth scrying.
+* **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
+* **Settings** - hotkeys, league, trade-search options, updates, animations, diagnostics.
+
+## Look
+Warm obsidian, glass and liquid gold; item names in the game's rarity colours. Path of Exile's typeface **Fontin** is used if it is
+installed (or dropped into `assets\fonts`); otherwise the bundled **Alegreya SC** (SIL Open Font License). Settings > Animations turns
+all motion off.
+
+## Files
+Settings, history and caches: `%LOCALAPPDATA%\ShrimpOverlay-POE1\` (kept when you uninstall; delete it for a clean start).
+If something is wrong, use Settings > Diagnostics > *Copy report* and include `shrimp.log` from that folder.
+
+## Development
+Python 3.12 on Windows.
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+python shrimp_overlay.py
+```
+* Tests (no game, network or display needed): `for t in tests/test_*.py; do python $t || break; done`
+* See every tab with mock data: `python tools/ui_preview.py out_dir` (PNG files).
+* Releasing: see [RELEASING.md](RELEASING.md). Plans: [ROADMAP.md](ROADMAP.md).
+
+Not affiliated with or endorsed by Grinding Gear Games.

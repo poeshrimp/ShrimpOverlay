@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+dist/
+dist-installer/
+tools/_out/
+tools/_preview_data/
+*.log
+.DS_Store

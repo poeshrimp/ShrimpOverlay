@@ -1,0 +1,59 @@
+# Shrimp Overlay (PoE1) - notes for Claude Code
+
+Windows price-check overlay for Path of Exile 1: hotkey -> game copies the hovered item (clipboard) -> parse -> price from the
+trade site + poe.ninja -> tkinter overlay. Python 3.12, tkinter + Pillow + requests; Windows-only bits are guarded (`winutil.IS_WIN`)
+so everything else runs and tests on Linux/macOS. The owner (poeshrimp) wants it to be a **better price checker than Awakened PoE Trade,
+PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEASING.md` for shipping.
+
+## Commands
+* Run from source: `pip install -r requirements.txt` then `python shrimp_overlay.py` (Windows). Users install with the Inno Setup
+  installer; there are no .bat helpers any more. Tests (no network, no game, no display): `for t in tests/test_*.py; do python $t || break; done`
+* See the UI without the game: `python tools/ui_preview.py out_dir` (Linux: `xvfb-run -a python tools/ui_preview.py out_dir`) renders every tab
+  with mock data to PNG. **Look at the PNGs after UI changes.** Fixtures: `tools/preview_data.py`.
+* Release: raise `VERSION` in `shrimp/config.py`, commit, push, `git tag vX.Y.Z && git push origin vX.Y.Z` (repo `poeshrimp/ShrimpOverlay`,
+  started fresh at 1.0.0). `.github/workflows/release.yml` tests, builds (PyInstaller folder + Inno Setup) and publishes; installed copies
+  check at every start and install a found update by themselves (`shrimp/updater.py`, `cfg["auto_install_updates"]`).
+
+## Layout
+* `shrimp/itemtext.py` parse clipboard item text; `items.py` item index + trade categories; `statmatch.py` mod text -> trade stat ids;
+  `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; rules after Awakened's `filters/pseudo`; folded mods stay
+  listed, unticked); `filters.py` which filters exist / are ticked by default + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building + search/fetch + valuation; `engine.py` the pipeline
+  (state building, `_search`, history snapshots); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
+  `icons.py`, `gamedata.py`, `scry.py`; `updater.py` self-update.
+* `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
+  `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` header/tab bar/table/helpers,
+  `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
+* Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
+  `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_updater.py` the self-update.
+
+## Rules that matter
+* **Honest prices.** Never show a price for a different search than the one the user set up. No silent dropping of ticked modifiers
+  (an earlier "base only" fallback was the root cause of wrong prices). Label relaxed searches; say what was searched (`_scope_text`).
+* Non-unique items are searched by **trade category + "nonunique" rarity** (like Awakened/Scalpel), exact base only via the "Exact base" chip.
+* Do not invent data (icons, prices, drop sources). Real graphics come from the CDN; placeholders are neutral tiles.
+* UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny
+  light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing.
+* **tkinter gotcha:** never name widget attributes `_w`, `master`, `children`, `tk`, `widgetName`, `_name` ... (Tk internals). It broke `RangeSlider` once.
+* Tests must not touch the network or need a display; add a test with every behaviour change. Keep `README.md` UTF-8 (a Notepad save to UTF-16 made
+  GitHub treat it as binary).
+
+## Known unverified things (check against reality first)
+* poe.ninja's API type name for **Threads** (3.30 replaced Scarabs): `ninja.THREAD_API_NAMES` tries several; confirm which works and pin it.
+* The divination-card inventory icon URL: learned from the trade static data at start-up; `icons.DEFAULT_CARD_ICON` is only a fallback.
+* The Windows release workflow and the silent update hand-over have not run end to end yet (the hand-over command itself was checked
+  on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
+* Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
+
+## Reading the competition (shallow clones, MIT/GPL - read, do not copy code)
+* Awakened PoE Trade `SnosMe/awakened-poe-trade`: `renderer/src/web/price-check/trade/pathofexile-trade.ts` (query building, `everyTradeIdToQuery`,
+  multi-id stats as `count` groups), `filters/create-stat-filters.ts` (what is ticked by default, flask rules, implicit handling),
+  `filters/create-item-filters.ts` (exact vs relaxed category search), `filters/pseudo/*` (pseudo stats).
+* Scalpel `scalpelpoe/scalpel`: `src/main/trade/trade.ts` (category search, price-check memory); PoE Overlay Community Fork:
+  `src/app/shared/module/poe/service/item/item-search*.ts` (ranges, price statistics).
+
+## Next up (details in ROADMAP.md)
+1. **Tiers / roll ranges** from a mod database (RePoE / poe.ninja data) so default ticking and min rolls follow tier + percentile like Awakened.
+2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers", Awakened `showHasEmptyModifier`) and cluster-jewel passive-count rules.
+3. Quick-price bubble. 4. Remember how the user prices (per item class). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
+* In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
+  "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.

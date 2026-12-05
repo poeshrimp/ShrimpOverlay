@@ -1,0 +1,180 @@
+"""The game's real item graphics: downloaded once from the same CDN poe.ninja / the trade site use,
+cached on disk, resized and handed to Tk. Nothing is drawn or invented - if an image is not available
+yet the UI shows a neutral placeholder and swaps the real icon in when it arrives."""
+from __future__ import annotations
+
+import hashlib
+import io
+import os
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import requests
+
+from .config import TMP, VERSION, APP_ID, CONTACT, log
+
+CDN = "https://web.poecdn.com"
+CACHE_DIR = os.path.join(TMP, "icons")
+os.makedirs(CACHE_DIR, exist_ok=True)
+
+
+def normalize(u):
+    """Absolute https URL from the many shapes the APIs use ('/gen/image/..', '//host/..', full URL)."""
+    if not u or not isinstance(u, str):
+        return None
+    u = u.strip()
+    if u.startswith("//"):
+        return "https:" + u
+    if u.startswith("/"):
+        return CDN + u
+    if re.match(r"^https?://", u):
+        return u
+    return CDN + "/" + u
+
+
+# The small picture a divination card has in your inventory (the same for every card). The trade site's static data
+# carries the exact URL, so the engine learns it from there at start-up (set_card_icon); this built-in address is only
+# the fallback if that data is unavailable.
+_B64_CARD = "WzI4LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9JbnZlbnRvcnlJY29uIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ"
+DEFAULT_CARD_ICON = f"{CDN}/gen/image/{_B64_CARD}/f34bf8cbb5/InventoryIcon.png"
+_card_icon = DEFAULT_CARD_ICON
+
+
+def is_card_icon(url) -> bool:
+    """True when `url` is a trade-CDN 'gen/image' address whose encoded path is the divination-card inventory icon."""
+    import base64
+    m = re.search(r"/gen/image/([A-Za-z0-9_\-]+)/", url or "")
+    if not m:
+        return False
+    seg = m.group(1)
+    try:
+        raw = base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4)).decode("utf-8", "ignore")
+    except Exception:
+        return False
+    return "Divination/InventoryIcon" in raw
+
+
+def set_card_icon(url):
+    """Remember the real card inventory icon (learned from live data)."""
+    global _card_icon
+    u = normalize(url)
+    if u and is_card_icon(u):
+        _card_icon = u
+    return _card_icon
+
+
+def card_icon() -> str:
+    return _card_icon
+
+
+def card_art_url(name: str, art: str | None = None):
+    """Full divination-card artwork. poe.ninja gives `artFilename`; otherwise it is the card name in
+    CamelCase without punctuation (The Doctor -> TheDoctor)."""
+    if art:
+        a = art if art.lower().endswith(".png") else art + ".png"
+        return f"{CDN}/image/divination-card/{a}"
+    words = [w for w in re.split(r"[^A-Za-z0-9]+", (name or "").replace("'", "").replace("\u2019", "")) if w]
+    if not words:
+        return None
+    return f"{CDN}/image/divination-card/{''.join(w[:1].upper() + w[1:] for w in words)}.png"
+
+
+class IconStore:
+    """photo() must be called on the Tk thread; downloads run on a small thread pool."""
+
+    def __init__(self, post):
+        self.post = post                       # post(fn, *args) -> runs on the Tk thread
+        self._pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="icons")
+        self._mem = {}
+        self._waiting = {}                     # url -> [callbacks]
+        self._inflight = set()
+        self._bad = {}                         # url -> time of failure
+        self._lock = threading.Lock()
+        self._http = requests.Session()
+        self._http.headers.update({"User-Agent": f"{APP_ID}/{VERSION} ({CONTACT})"})
+
+    # -- disk cache ----------------------------------------------------------------------------------
+    @staticmethod
+    def path_for(url: str) -> str:
+        return os.path.join(CACHE_DIR, hashlib.sha1(url.encode()).hexdigest()[:20] + ".png")
+
+    def failed(self, url) -> bool:
+        """True when downloading this icon failed recently (the UI then shows a fallback instead of a blank)."""
+        u = normalize(url)
+        return bool(u) and time.time() - self._bad.get(u, 0) < 600
+
+    def has(self, url) -> bool:
+        return bool(url) and os.path.exists(self.path_for(normalize(url)))
+
+    # -- public --------------------------------------------------------------------------------------------
+    def photo(self, url, size=28, on_ready=None):
+        """PhotoImage for `url` fitted into size (int = max side, or (w, h)); None until downloaded."""
+        url = normalize(url)
+        if not url:
+            return None
+        key = (url, size if isinstance(size, tuple) else (size, size))
+        ph = self._mem.get(key)
+        if ph is not None:
+            return ph
+        path = self.path_for(url)
+        if os.path.exists(path):
+            ph = self._load(path, key)
+            if ph is not None:
+                return ph
+        if on_ready:
+            with self._lock:
+                self._waiting.setdefault(url, []).append(on_ready)
+        self._fetch(url)
+        return None
+
+    def _load(self, path, key):
+        try:
+            from PIL import Image
+            from .ui import fx
+            img = Image.open(path).convert("RGBA")
+            w, h = key[1]
+            r = min(w / img.width, h / img.height)
+            if r != 1:
+                img = img.resize((max(1, int(img.width * r)), max(1, int(img.height * r))), Image.LANCZOS)
+            ph = fx.to_photo(img)
+            if ph is not None:
+                if len(self._mem) > 600:
+                    self._mem.clear()
+                self._mem[key] = ph
+            return ph
+        except Exception as exc:
+            log.debug("icon load failed %s: %s", path, exc)
+            return None
+
+    def _fetch(self, url):
+        with self._lock:
+            if url in self._inflight or time.time() - self._bad.get(url, 0) < 300:
+                return
+            self._inflight.add(url)
+        self._pool.submit(self._download, url)
+
+    def _download(self, url):
+        ok = False
+        try:
+            for attempt in range(2):
+                r = self._http.get(url, timeout=(6, 15))
+                if r.status_code == 200 and r.content[:4] == b"\x89PNG":
+                    with open(self.path_for(url), "wb") as f:
+                        f.write(r.content)
+                    ok = True
+                    break
+                if r.status_code in (403, 404):
+                    break
+                time.sleep(0.4)
+        except Exception as exc:
+            log.debug("icon download failed %s: %s", url, exc)
+        with self._lock:
+            self._inflight.discard(url)
+            if not ok:
+                self._bad[url] = time.time()
+            waiting = self._waiting.pop(url, []) if ok else self._waiting.pop(url, [])
+        if ok:
+            for cb in waiting:
+                self.post(cb)

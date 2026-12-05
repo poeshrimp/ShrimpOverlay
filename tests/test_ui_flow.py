@@ -1,0 +1,282 @@
+"""Whole-UI smoke test with a fake engine: tabs, icons, money columns, card fly-out, price card."""
+import os, sys, time, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.dirname(__file__))
+import stub_tk
+stub_tk.install()
+import samples as S
+from shrimp import itemtext, items, ninja as nj, trade
+from shrimp.config import load_config
+from shrimp.statmatch import StatIndex
+
+
+class FakeIcons:
+    """Pretends nothing is downloaded yet (None) and records what the UI asked for."""
+    def __init__(self):
+        self.asked = []
+
+    def photo(self, url, size=28, on_ready=None):
+        self.asked.append((url, size))
+        return None
+
+    def failed(self, url):
+        return False
+
+
+class UIFlow(unittest.TestCase):
+    def setUp(self):
+        from shrimp.engine import Engine
+        from shrimp.ui.app import App
+        from shrimp.ui.tab_market import MarketTab
+        from shrimp.ui.tab_misc import HistoryTab, SettingsTab
+        from shrimp.ui.tab_price import PriceTab
+        from shrimp.ui.tab_scry import ScryTab
+        self.app = App(dict(load_config()))
+        self.app.icons = FakeIcons()
+        self.app.post = lambda fn, *a: fn(*a)
+        from shrimp.ui.flyout import Flyout
+        self.app.flyout = Flyout(self.app)
+        self.eng = Engine({"hotkeys": {"check": "ctrl+d"}, "ninja_refresh_minutes": 60, "listings_fetch": 10}, self.app)
+        self.app.engine = self.eng
+        cur = nj.parse_stash_currency({"lines": [
+            {"currencyTypeName": "Chaos Orb", "chaosEquivalent": 1},
+            {"currencyTypeName": "Divine Orb", "chaosEquivalent": 210, "receiveSparkLine": {"data": [0, 1, 2, 3, 4, 5, 6], "totalChange": 6}},
+            {"currencyTypeName": "Exalted Orb", "chaosEquivalent": 14}, {"currencyTypeName": "Stacked Deck", "chaosEquivalent": 3}],
+            "currencyDetails": [{"name": "Chaos Orb", "icon": "https://web.poecdn.com/chaos.png"},
+                                {"name": "Divine Orb", "icon": "https://web.poecdn.com/divine.png"}]})
+        cards = nj.parse_exchange({"core": {"primary": "chaos"}, "items": [
+            {"id": "doc", "name": "The Doctor", "image": "/gen/image/doc.png"}, {"id": "hum", "name": "Humility"}],
+            "lines": [{"id": "doc", "primaryValue": 162000.0, "sparkline": {"data": [0, 3, 1, 4, 6, 8, 9], "totalChange": 9}},
+                      {"id": "hum", "primaryValue": 12.0}]})
+        n = self.eng.ninja
+        n.league = "Covens"
+        n.lists["Currency"], n.lists["DivinationCard"] = cur, cards
+        n.updated_at = time.time()
+        n._update_rates(cur)
+        n._reindex()
+        self.eng.drops = {"The Doctor": {"areas": ["Strand"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None}}
+        host = self.app.content
+        self.tabs = {"price": PriceTab(self.app, host), "economy": MarketTab(self.app, host, "economy"),
+                     "cards": MarketTab(self.app, host, "cards"), "scry": ScryTab(self.app, host),
+                     "history": HistoryTab(self.app, host), "settings": SettingsTab(self.app, host)}
+        for k, t in self.tabs.items():
+            self.app.add_tab(k, t)
+        self.app.start()
+
+    def test_economy_rows_have_icons_and_both_prices(self):
+        t = self.tabs["economy"]
+        t.rebuild()
+        rows = {r["name"]: r for r in t.table.rows}
+        d = rows["Divine Orb"]
+        self.assertEqual(d["chaos_m"], ("210", "https://web.poecdn.com/chaos.png"))
+        self.assertEqual(d["div_m"][0], "1.00")
+        self.assertEqual(d["div_m"][1], "https://web.poecdn.com/divine.png")
+        self.assertEqual(d["icon"], "https://web.poecdn.com/divine.png")
+        t.table.redraw()                                           # draws icon + money cells without error
+        self.assertIn(("https://web.poecdn.com/divine.png", 16), self.app.icons.asked)
+
+    def test_card_prices_in_chaos_and_divine_with_comma_formatting(self):
+        t = self.tabs["cards"]
+        t.on_show()
+        doc = next(r for r in t.table.rows if r["name"] == "The Doctor")
+        self.assertEqual(doc["chaos_m"][0], "162,000")
+        self.assertEqual(doc["div_m"][0], "771")                    # 162000 / 210
+        self.assertEqual(doc["icon"], "https://web.poecdn.com/gen/image/doc.png")
+
+    def test_selecting_a_card_slides_the_panel_out_and_arrow_collapses_it(self):
+        t = self.tabs["cards"]
+        t.on_show()
+        t._selected(0, t.table.rows[0])
+        fl = self.app.flyout
+        self.assertEqual(fl.card["name"], "The Doctor")
+        self.assertEqual(fl.target, 1.0)
+        self.assertEqual(fl.card["art_url"], "https://web.poecdn.com/image/divination-card/TheDoctor.png")
+        self.assertEqual(fl.card["areas"], ["Strand"])
+        for _ in range(40):
+            fl._step()
+        self.assertEqual(fl.progress, 1.0)
+        fl.collapse()                                               # the arrow
+        for _ in range(60):
+            fl._step()
+        self.assertEqual((fl.progress, fl.collapsed), (0.0, True))
+        fl.show_card("Humility")                                    # hover while collapsed: stays closed
+        self.assertEqual(fl.target, 0.0)
+        fl.show_card("Humility", pin=True)                          # selecting re-opens it
+        self.assertEqual(fl.target, 1.0)
+
+    def test_price_tab_shows_preview_and_currency_icons(self):
+        eng = self.eng
+        eng.stat_idx = StatIndex([{"id": "explicit.life", "text": "+# to maximum Life", "group": "Explicit"}])
+        eng.item_idx = items.ItemIndex([{"text": "The Doctor", "name": "The Doctor", "type": "Divination Card", "unique": False, "category": "cards", "disc": None}])
+        p = itemtext.parse(S.CARD)
+        item, how = eng.item_idx.resolve(p)
+        st = eng.build_state(p, item, how)
+        eng.state = st
+        pt = self.tabs["price"]
+        pt.show_item(st)
+        hit = eng.ninja.lookup_item({**item, "category": "cards"}, st["ctx"])
+        st["ninja"], st["icon_url"] = hit, hit["icon"]
+        st["art_url"] = "https://web.poecdn.com/image/divination-card/TheDoctor.png"
+        pt.show_ninja(st)
+        res = {"listings": [{"amount": a, "currency": "chaos", "account": "x", "whisper": "@x hi", "status": "online",
+                             "indexed": "2026-11-17T10:00:00Z", "stock": 5, "icon": None} for a in (160000, 162000, 165000)],
+               "total": 9, "url": "http://x", "stage": "bulk exchange", "div_rate": 210.0, "icon": None}
+        res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 210.0})
+        pt.show_results(st, res)
+        asked = {u for u, _ in self.app.icons.asked}
+        self.assertIn("https://web.poecdn.com/image/divination-card/TheDoctor.png", asked)   # card art preview
+        self.assertIn("https://web.poecdn.com/chaos.png", asked)
+        self.assertIn("https://web.poecdn.com/divine.png", asked)
+
+    def _currency_state(self, stack):
+        eng = self.eng
+        eng.item_idx = items.ItemIndex([{"text": "Divine Orb", "name": "", "type": "Divine Orb", "unique": False,
+                                         "category": "currency", "disc": None}])
+        text = f"Item Class: Stackable Currency\nRarity: Currency\nDivine Orb\n--------\nStack Size: {stack}/10\n"
+        p = itemtext.parse(text)
+        item, how = eng.item_idx.resolve(p)
+        st = eng.build_state(p, item, how)
+        eng.state = st
+        return st
+
+    def test_stack_of_divines_is_priced_in_divines_and_chaos(self):
+        st = self._currency_state(10)
+        pt = self.tabs["price"]
+        pt.show_item(st)
+        listings = [{"amount": 210, "currency": "chaos", "account": "x", "whisper": "", "status": "online",
+                     "indexed": "", "stock": 5, "icon": None}] * 3
+        res = {"listings": listings, "total": 3, "url": "u", "stage": "bulk exchange", "div_rate": 210.0, "icon": None,
+               "confidence": "low"}
+        res["valuation"] = trade.valuation(listings, {"chaos": 1, "divine": 210.0})
+        pt.show_results(st, res)
+        big = [p[0] for p in pt.price_big._parts]
+        alt = [p[0] for p in pt.price_alt._parts]
+        self.assertIn("10.0", big)                                    # 10 divines ...
+        self.assertTrue(any("2,100" in a for a in alt))               # ... and what that is in chaos (10 x 210)
+        self.assertIn("\u00d710 at 1.00 div each", pt.price_sub.cget("text"))
+        st1 = self._currency_state(1)                                 # a single orb is not multiplied
+        pt.show_item(st1)
+        pt.show_results(st1, res)
+        self.assertIn("1.00", [p[0] for p in pt.price_big._parts])
+
+    def test_no_listings_says_so_and_offers_explicit_choices(self):
+        st = self._currency_state(1)
+        pt = self.tabs["price"]
+        pt.show_item(st)
+        res = {"listings": [], "total": 0, "url": "u", "stage": "exact", "valuation": None, "div_rate": 210.0,
+               "icon": None, "confidence": "none", "scope": "base", "n_filters": 0}
+        pt.show_results(st, res)
+        self.assertEqual([p[0] for p in pt.price_big._parts], ["no matches"])
+        self.assertIn("Searched: base type", pt.note.cget("text"))
+        calls = []
+        pt.search = lambda: calls.append(1)
+        for r in st["rows"]:
+            r["enabled"] = True
+        pt._base_only()
+        self.assertEqual(calls, [1])
+        self.assertTrue(all(not r["enabled"] for r in st["rows"]))          # only when the user asks for it
+
+    def test_update_notice_and_settings_panel_follow_the_updater(self):
+        from shrimp import updater as U
+        up = U.Updater(self.app.cfg, version="2.3.0")
+        self.app.updater = up
+        self.app.update_changed()
+        self.assertFalse(self.app._update_shown)                                  # nothing to show yet
+        up.info = U.UpdateInfo("2.4.0", "v2.4.0", "https://github.com/x/y/releases/download/v2.4.0/ShrimpOverlay-Setup-2.4.0.exe",
+                               "0" * 64, 1, "What is new", "page")
+        up.status, up.message = "available", "Version 2.4.0 is available"
+        self.app.update_changed()
+        self.assertTrue(self.app._update_shown)
+        self.assertIn("2.4.0", self.app.update_label.cget("text"))
+        st = self.tabs["settings"]
+        self.assertEqual(st.upd_btn.cget("text"), "Install 2.4.0")
+        up.status = "uptodate"
+        self.app.update_changed()
+        self.assertFalse(self.app._update_shown)
+        self.assertEqual(st.upd_btn.cget("text"), "Check now")
+        asked = []
+        up.check_async = lambda manual=False: asked.append(manual)
+        st._upd_button()
+        self.assertEqual(asked, [True])
+
+    def test_card_rows_fall_back_to_the_card_inventory_icon(self):
+        from shrimp import icons
+        for key in ("cards", "scry"):
+            t = self.tabs[key]
+            t.on_show()
+        cards = self.tabs["cards"]
+        humility = next(r for r in cards.table.rows if r["name"] == "Humility")
+        self.assertFalse(humility["icon"])                                        # the feed had none ...
+        self.assertEqual(humility["icon_fallback"], icons.card_icon())            # ... so the card icon is used
+        cards.table.redraw()
+        self.assertIn((icons.card_icon(), cards.table.row_h - 8), self.app.icons.asked)
+
+    def test_empty_threads_category_is_hidden_from_the_economy_list(self):
+        eco = self.tabs["economy"]
+        self.assertIn("Thread", eco._types())                                     # not known to be empty yet
+        self.eng.ninja.empty["Thread"] = time.time()
+        self.assertNotIn("Thread", eco._types())
+        self.assertNotIn("Scarabs", eco._type_labels())
+        eco.type = "Thread"                                                       # selected while empty: kept, with a message
+        eco.rebuild()
+        self.assertIn("no Threads prices", eco.updated.cget("text"))
+
+    def test_history_rows_use_rarity_colours_and_detail_panel_opens(self):
+        eng = self.eng
+        now = time.time()
+        eng.history[:] = [
+            {"ts": now, "name": "Headhunter", "rarity": "unique", "chaos": 9000.0, "series": None, "icon": None, "kind": "trend",
+             "url": "http://x", "detail": {"name": "Headhunter", "base_line": "Leather Belt", "rarity": "unique", "raw": "Rarity: Unique",
+                                           "mods": [{"text": "+55 to maximum Life", "kind": "explicit", "tier": None},
+                                                    {"text": "Fractured thing", "kind": "fractured"}],
+                                           "listings": [{"amount": 9000, "currency": "chaos", "account": "a"}], "props": [["Item Level", "80"]],
+                                           "flags": ["corrupted"], "floor": 8800, "total": 5}},
+            {"ts": now - 50, "name": "The Doctor", "rarity": "card", "chaos": 162000.0, "series": [1, 2, 3], "icon": None, "kind": "trend"},
+            {"ts": now - 90, "name": "Old Entry", "rarity": "rare", "chaos": None, "series": None, "icon": None, "kind": "spread"}]
+        h = self.tabs["history"]
+        h.data_updated()
+        rows = h.table.rows
+        from shrimp.ui import theme as T
+        self.assertEqual(rows[0]["rcol"], T.RARITY["unique"])
+        self.assertEqual(rows[2]["rcol"], T.RARITY["rare"])
+        self.assertTrue(rows[1]["icon_fallback"])                                 # cards get the card icon
+        self.assertIsNone(rows[0]["icon_fallback"])
+        for i in range(3):                                                        # new-style, card and old entries all open
+            h._pick(i, rows[i])
+            h.table.redraw()
+
+    def test_recheck_button_hands_the_text_to_the_engine(self):
+        sent = []
+        self.eng.recheck = sent.append
+        self.tabs["history"]._recheck("Rarity: Rare\nX\n")
+        self.assertEqual(sent, ["Rarity: Rare\nX\n"])
+        self.assertTrue(self.app.locked)
+
+    def test_price_tab_idle_hint_follows_the_hotkey(self):
+        pt = self.tabs["price"]
+        self.assertEqual(pt._hotkey(), "ctrl+d")
+        self.app.cfg["hotkeys"]["check"] = "ctrl+q"
+        pt.refresh_hint()
+        self.assertEqual(pt._hotkey(), "ctrl+q")
+
+    def test_every_tab_renders_and_settings_has_no_ocr(self):
+        for k in ("price", "economy", "cards", "scry", "history", "settings"):
+            self.app.show_tab(k)
+        s = self.tabs["settings"]
+        self.assertIn("check_locked", s.hk)
+        report = s.report()
+        self.assertNotIn("OCR", report)
+        self.app.engine.last_text = S.UNIQUE
+        s.show_clipboard()
+
+    def test_scry_tab_uses_card_art_flyout(self):
+        t = self.tabs["scry"]
+        t.on_show()
+        self.assertTrue(t.maps_table.rows)
+        t._pick_map(0, t.maps_table.rows[0])
+        t._pick_card(0, t.cards_table.rows[0])
+        self.assertEqual(self.app.flyout.card["name"], "The Doctor")
+
+
+if __name__ == "__main__":
+    unittest.main()

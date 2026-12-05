@@ -1,0 +1,274 @@
+"""Match item-text modifier lines to GGG trade-stat ids.
+
+The clipboard text is exact, so matching is a dictionary lookup: numbers become '#', the result is
+looked up in the live GGG trade-stat catalogue (the authority for the ids we submit). A guarded fuzzy
+search only covers the few mods whose in-game wording differs slightly from the trade wording.
+Candidates with the same text (Explicit / Implicit / Fractured / Crafted, and "(Local)" variants) are
+chosen by the line's kind (implicit / crafted ...) and the item type.
+"""
+from __future__ import annotations
+
+import difflib
+import re
+from collections import Counter
+from dataclasses import dataclass
+
+_TAGS = re.compile(r"\((?:local|implicit|crafted|fractured|enchant|enchanted|veiled|unique|crucible|scourge)\)", re.I)
+_RANGE = re.compile(r"\(\s*\d+(?:[.,]\d+)?\s*[-\u2013]\s*\d+(?:[.,]\d+)?\s*\)")
+_ALT_RANGE = re.compile(r"(?<=\d)\s*\(\s*(\d+(?:[.,]\d+)?)\s*[-\u2013]\s*(\d+(?:[.,]\d+)?)\s*\)")
+_NUM = re.compile(r"[+-]?\d+(?:[.,]\d+)?")
+_STOP = {"to", "of", "the", "a", "an", "in", "your", "and", "per", "on", "as", "by", "for", "with"}
+
+
+def clean_line(line: str) -> str:
+    s = (line or "").replace("\u2212", "-").replace("\u2013", "-").replace("\u2014", "-").replace("\u00a0", " ")
+    s = _TAGS.sub(" ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def norm_stat(text: str) -> str:
+    s = _TAGS.sub(" ", (text or "").lower())
+    s = _RANGE.sub("#", s)
+    s = _NUM.sub("#", s)
+    s = re.sub(r"[^a-z# ]", " ", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def words(norm: str):
+    return [w for w in norm.replace("#", " ").split() if len(w) >= 3 and w not in _STOP]
+
+
+def strip_alt_range(s: str):
+    """'+82(70-100) to maximum Life' (advanced text) -> ('+82 to maximum Life', (70, 100))."""
+    first = None
+
+    def sub(m):
+        nonlocal first
+        if first is None:
+            first = (float(m.group(1).replace(",", ".")), float(m.group(2).replace(",", ".")))
+        return ""
+    out = _ALT_RANGE.sub(sub, s)
+    return out.strip(), (None if first is None else (min(first), max(first)))
+
+
+def extract_numbers(line: str) -> list[float]:
+    s = _RANGE.sub(lambda m: str(_mid(m.group(0))), line)
+    out = []
+    for m in _NUM.finditer(s):
+        tok = m.group(0)
+        if tok.startswith("-") and m.start() > 0 and s[m.start() - 1].isdigit():
+            tok = tok[1:]                         # '5-10' is a range separator, not a sign
+        try:
+            out.append(float(tok.replace(",", ".")))
+        except ValueError:
+            pass
+    return out
+
+
+def _mid(rng: str) -> float:
+    nums = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", rng)]
+    return sum(nums[:2]) / 2 if nums else 0.0
+
+
+@dataclass
+class MatchCtx:
+    is_weapon: bool = False
+    is_armour: bool = False
+    block: str | None = None         # implicit | enchant | crafted | fractured | veiled | explicit | None
+
+
+_DEFENCE_RX = re.compile(r"armour|evasion|energy shield|ward|block", re.I)
+_PREF = {"implicit": ("Implicit", "Enchant", "Explicit"),
+         "enchant": ("Enchant", "Implicit", "Explicit"),
+         "crafted": ("Crafted", "Explicit", "Fractured"),
+         "fractured": ("Fractured", "Explicit", "Crafted"),
+         "veiled": ("Veiled", "Explicit"),
+         "explicit": ("Explicit", "Crafted", "Fractured", "Implicit"),
+         None: ("Explicit", "Implicit", "Enchant", "Crafted", "Fractured")}
+_VARIANT_GROUPS = ("Explicit", "Implicit", "Enchant", "Crafted", "Fractured", "Veiled", "Delve", "Ultimatum",
+                   "Scourge", "Sanctum", "Allflame")
+
+
+class StatIndex:
+    def __init__(self, stat_db: list[dict]):
+        self.entries = []
+        self.exact = {}
+        self.by_id = {}
+        self.word_index = {}
+        for raw in stat_db or []:
+            text = raw.get("text") or ""
+            if not raw.get("id") or not text:
+                continue
+            n = norm_stat(text)
+            if not n:
+                continue
+            e = {"id": raw["id"], "text": re.sub(r"\s*\(Local\)", "", text, flags=re.I), "norm": n,
+                 "group": raw.get("group", "Explicit"), "local": bool(re.search(r"\(local\)", text, re.I)),
+                 "pct": "%" in text}
+            self.entries.append(e)
+            self.by_id[e["id"]] = e
+            self.exact.setdefault(n, []).append(e)
+            if e["group"] not in ("Pseudo", "Monster"):
+                for w in set(words(n)):
+                    self.word_index.setdefault(w, []).append(len(self.entries) - 1)
+
+    # -- candidate choice ---------------------------------------------------------------------
+    def _choose(self, entries, line: str, ctx: MatchCtx):
+        pref = _PREF.get(ctx.block, _PREF[None])
+        has_pct = "%" in line
+        best, best_s = None, -1e9
+        for e in entries:
+            s = 0.0
+            if e["group"] in ("Pseudo", "Monster"):
+                s -= 100
+            elif e["group"] in pref:
+                s += (len(pref) - pref.index(e["group"])) * 2.0
+            if e["pct"] == has_pct:
+                s += 1.5
+            if e["local"]:
+                if ctx.is_weapon:
+                    s += 3
+                elif ctx.is_armour and _DEFENCE_RX.search(e["text"]):
+                    s += 3
+                else:
+                    s -= 3
+            elif ctx.is_weapon and any(x["local"] and x["norm"] == e["norm"] for x in entries):
+                s -= 1
+            if s > best_s:
+                best, best_s = e, s
+        return best
+
+    def _variants(self, chosen, entries):
+        out = {}
+        for e in entries:
+            if e["norm"] == chosen["norm"] and e["local"] == chosen["local"] and e["group"] in _VARIANT_GROUPS:
+                out.setdefault(e["group"], e["id"])
+        return out
+
+    # -- fuzzy (wording differences between game text and trade text) ------------------------------------
+    def _candidates(self, norm: str, limit: int = 40):
+        cnt = Counter()
+        for w in words(norm):
+            for i in self.word_index.get(w, ()):
+                cnt[i] += 1
+        if cnt:
+            return [i for i, _ in cnt.most_common(limit)]
+        # every word is unfamiliar (a typo in each): fall back to a character-level scan of the catalogue
+        sm = difflib.SequenceMatcher(None)
+        sm.set_seq2(norm)
+        close = []
+        for i, e in enumerate(self.entries):
+            sm.set_seq1(e["norm"])
+            if sm.real_quick_ratio() >= 0.6 and sm.quick_ratio() >= 0.6:
+                close.append((sm.ratio(), i))
+        close.sort(reverse=True)
+        return [i for _, i in close[:limit]]
+
+    def _fuzzy(self, norm: str):
+        qwords = words(norm)
+        if len(qwords) < 2:
+            return None, 0.0
+        scored = []
+        for i in self._candidates(norm):
+            e = self.entries[i]
+            seq = difflib.SequenceMatcher(None, norm, e["norm"]).ratio()
+            if seq < 0.7:
+                continue
+            cw = words(e["norm"])
+            if any(max((difflib.SequenceMatcher(None, w, q).ratio() for q in qwords), default=0) < 0.8 for w in cw):
+                continue
+            scored.append((seq, e))
+        if not scored:
+            return None, 0.0
+        scored.sort(key=lambda t: -t[0])
+        sc, best = scored[0]
+        second = next((t[0] for t in scored[1:] if t[1]["norm"] != best["norm"]), 0.0)
+        return (best, sc) if sc >= 0.88 and sc - second >= 0.04 else (None, sc)
+
+    def suggest(self, line: str, k: int = 3):
+        """Closest catalogue stats for a line that did not match (one-tap repair)."""
+        n = norm_stat(clean_line(line))
+        if not n:
+            return []
+        seen, out = set(), []
+        scored = sorted(((difflib.SequenceMatcher(None, n, self.entries[i]["norm"]).ratio(), i)
+                         for i in self._candidates(n, 60)), reverse=True)
+        for sc, i in scored:
+            e = self.entries[i]
+            if sc < 0.5 or e["norm"] in seen or e["group"] in ("Pseudo", "Monster"):
+                continue
+            seen.add(e["norm"])
+            out.append({**{kk: e[kk] for kk in ("id", "text", "group", "norm")}, "score": round(sc, 2)})
+            if len(out) >= k:
+                break
+        return out
+
+    def search(self, query: str, k: int = 8):
+        """Type-to-find in the built-in modifier list ('lightning res', 'life regen')."""
+        toks = re.findall(r"[a-z]{2,}", (query or "").lower())
+        if not toks:
+            return []
+        rank = {"Explicit": 0, "Pseudo": 1, "Implicit": 2, "Crafted": 3, "Fractured": 4, "Enchant": 5}
+        hits, seen = [], set()
+        for e in self.entries:
+            if e["group"] == "Monster":
+                continue
+            ws = e["norm"].split()
+            if all(any(w.startswith(t) for w in ws) for t in toks):
+                key = (e["norm"], e["group"], e["local"])
+                if key in seen:
+                    continue
+                seen.add(key)
+                hits.append((rank.get(e["group"], 9), len(e["norm"]), e))
+        hits.sort(key=lambda t: t[:2])
+        return [{kk: e[kk] for kk in ("id", "text", "group", "norm")} for _, _, e in hits[:k]]
+
+    # -- public --------------------------------------------------------------------------------------------------
+    def match(self, line: str, ctx: MatchCtx | None = None):
+        ctx = ctx or MatchCtx()
+        s = clean_line(line)
+        if len(s) < 5 or not re.search(r"[A-Za-z]{3}", s):
+            return None
+        s, shown_range = strip_alt_range(s)
+        n = norm_stat(s)
+        if not n:
+            return None
+        entries = self.exact.get(n)
+        score, approx = 1.0, False
+        if not entries:
+            best, sc = self._fuzzy(n)
+            if not best:
+                return None
+            entries = self.exact.get(best["norm"], [best])
+            score, approx = sc, True
+        chosen = self._choose(entries, s, ctx)
+        if not chosen:
+            return None
+        nums = extract_numbers(s)
+        value = None
+        if nums:
+            value = (nums[0] + nums[1]) / 2 if (chosen["norm"].count("#") >= 2 and len(nums) >= 2) else nums[0]
+        out = {"id": chosen["id"], "text": chosen["text"], "group": chosen["group"], "value": value,
+               "nums": nums[:4], "score": round(score, 2), "approx": approx,
+               "variants": self._variants(chosen, entries), "local": chosen["local"], "norm": chosen["norm"],
+               "raw": s}
+        if shown_range:
+            out["range_shown"] = shown_range
+        return out
+
+
+def resolve_duplicates(matched):
+    """Two lines with the same stat id: the one nearer the top is the implicit when an Implicit variant
+    exists and neither line was explicitly tagged."""
+    by = {}
+    for m in matched:
+        by.setdefault(m["id"], []).append(m)
+    for ms in by.values():
+        if len(ms) < 2:
+            continue
+        ms.sort(key=lambda m: m.get("line_index", 0))
+        first = ms[0]
+        if first["group"] == "Explicit" and "Implicit" in first["variants"] and all(m["group"] == "Explicit" for m in ms):
+            first["id"] = first["variants"]["Implicit"]
+            first["group"] = "Implicit"
+    return matched

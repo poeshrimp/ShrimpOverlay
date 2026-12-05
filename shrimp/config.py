@@ -1,0 +1,115 @@
+"""Paths, user config and logging. Pure stdlib; safe to import anywhere."""
+from __future__ import annotations
+
+import json
+import logging
+import logging.handlers
+import os
+import threading
+from collections import deque
+
+APP_NAME = "Shrimp Overlay"
+APP_ID = "ShrimpOverlay-POE1"            # data folder name in %LOCALAPPDATA% (kept so settings survive)
+VERSION = "1.0.0"
+DISPLAY_VERSION = f"PoE1 v{VERSION}"
+CONTACT = "community price-check overlay, not affiliated with GGG"
+GITHUB_REPO = "poeshrimp/ShrimpOverlay"      # releases are published here (see RELEASING.md)
+
+_BASE = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+TMP = os.path.join(_BASE, APP_ID)
+os.makedirs(TMP, exist_ok=True)
+CONFIG_PATH = os.path.join(TMP, "config.json")
+LOG_PATH = os.path.join(TMP, "shrimp.log")
+
+
+# -- Logging (file + in-memory ring shown in Settings > Diagnostics) ----------
+log = logging.getLogger("shrimp")
+log.setLevel(logging.DEBUG)
+RING: deque = deque(maxlen=250)
+
+
+class _RingHandler(logging.Handler):
+    def emit(self, record):
+        try:
+            RING.append(self.format(record))
+        except Exception:
+            pass
+
+
+if not log.handlers:
+    _fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%H:%M:%S")
+    try:
+        _fh = logging.handlers.RotatingFileHandler(
+            LOG_PATH, maxBytes=600_000, backupCount=2, encoding="utf-8")
+        _fh.setFormatter(_fmt)
+        log.addHandler(_fh)
+    except OSError:
+        pass
+    _rh = _RingHandler()
+    _rh.setFormatter(_fmt)
+    log.addHandler(_rh)
+
+# -- Config -------------------------------------------------------------------
+DEFAULT_CONFIG = {
+    "config_version": 2,
+    "league": None,              # null = auto-detect current challenge league
+    "near_cursor": True,         # open next to the item you checked
+    "animations": True,          # tab underline glide, graph draw-in, header reflection
+    "window_alpha": 0.96,
+    "no_focus_steal": True,      # overlay never takes keyboard focus from the game
+    "auto_search_on_change": False,
+    "listings_fetch": 10,        # 10 = one fetch call, 20 = two
+    "collapse_listings": True,   # one listing per seller (a single price-fixer cannot fill the cheapest rows)
+    "listed_within": "",         # "" = any time, else 1day / 3days / 1week / 2weeks / 1month / 2months
+    "ninja_refresh_minutes": 60,
+    "scry_min_card_value": 5,    # chaos; cheaper cards are ignored in Scry
+    "layout_grades": {},         # your own map layout grades {"Strand": "A"}
+    "last_tab": "price",
+    "leave_margin": 70,          # px the cursor may stray before a transient window closes
+    "hotkeys": {
+        "check": "ctrl+d",             # price check; window closes when the mouse moves away
+        "check_locked": "ctrl+alt+d",  # price check; window stays until you close it
+        "web": "f6",
+        "wiki": "alt+w",               # open the hovered item on the wiki
+        "poedb": "alt+g",              # open the hovered item on poedb
+        "refresh": "f8",
+        "toggle": "f4",
+        "hide": "esc",
+        "quit": "ctrl+shift+q",
+    },
+    "suppress_check_key": False,
+    "auto_update_check": True,   # ask GitHub at every start (and every few hours) whether a newer release exists
+    "auto_install_updates": True,  # an update found at start-up installs itself (SHA-256 checked) and restarts the tool
+    "update_last_check": 0,
+}
+
+_cfg_lock = threading.Lock()
+
+
+def load_config() -> dict:
+    cfg = {k: (dict(v) if isinstance(v, dict) else v) for k, v in DEFAULT_CONFIG.items()}
+    try:
+        if os.path.exists(CONFIG_PATH):
+            with open(CONFIG_PATH, encoding="utf-8") as f:
+                user = json.load(f)
+            for k, v in user.items():
+                if isinstance(v, dict) and isinstance(cfg.get(k), dict):
+                    cfg[k].update(v)
+                else:
+                    cfg[k] = v
+        else:
+            save_config(cfg)
+    except Exception as exc:       # corrupt json etc. - keep defaults
+        log.warning("config load failed: %s", exc)
+    return cfg
+
+
+def save_config(cfg: dict):
+    tmp = CONFIG_PATH + ".tmp"
+    with _cfg_lock:
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(cfg, f, indent=2)
+            os.replace(tmp, CONFIG_PATH)
+        except Exception as exc:
+            log.warning("config save failed: %s", exc)

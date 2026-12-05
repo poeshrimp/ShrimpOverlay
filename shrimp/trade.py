@@ -1,0 +1,391 @@
+"""pathofexile.com trade API client (search, fetch, bulk exchange) + valuation."""
+from __future__ import annotations
+
+import copy
+import json
+import os
+import re
+import statistics
+import threading
+import time
+import urllib.parse
+
+from .config import TMP, log
+from .items import HTTP
+
+API = "https://www.pathofexile.com/api/trade"
+SITE = "https://www.pathofexile.com/trade/search"
+STATS_PATH = os.path.join(TMP, "stats_db.json")
+FILTERS_PATH = os.path.join(TMP, "filters_db.json")
+STATIC_PATH = os.path.join(TMP, "static_db.json")
+
+
+class TradeError(RuntimeError):
+    def __init__(self, msg, status=None):
+        super().__init__(msg)
+        self.status = status
+
+
+# -- rate limiting ---------------------------------------------------------------
+class _Limiter:
+    """Polite pacing: min gap between calls + honour Retry-After / rate headers."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.next_ok = 0.0
+
+    def wait(self):
+        with self.lock:
+            now = time.time()
+            if self.next_ok > now:
+                time.sleep(self.next_ok - now)
+            self.next_ok = time.time() + 0.28
+
+    def penalise(self, seconds):
+        with self.lock:
+            self.next_ok = max(self.next_ok, time.time() + seconds)
+
+    def observe(self, resp):
+        """X-Rate-Limit-Ip-State: hits:period:restricted,... -> slow down near the cap."""
+        try:
+            lim = resp.headers.get("X-Rate-Limit-Ip", "")
+            st = resp.headers.get("X-Rate-Limit-Ip-State", "")
+            for a, b in zip(lim.split(","), st.split(",")):
+                mx, per, _ = (int(x) for x in a.split(":"))
+                hits, _, restricted = (int(x) for x in b.split(":"))
+                if restricted > 0:
+                    self.penalise(restricted + 0.5)
+                elif hits >= mx - 1:
+                    self.penalise(per / max(mx, 1) + 0.5)
+        except Exception:
+            pass
+
+
+LIMITER = _Limiter()
+
+
+def request(method, url, **kw):
+    for attempt in range(3):
+        LIMITER.wait()
+        try:
+            r = HTTP.request(method, url, timeout=(8, 20), **kw)
+        except Exception as exc:
+            if attempt == 2:
+                raise TradeError(f"network error: {exc}")
+            time.sleep(0.6)
+            continue
+        LIMITER.observe(r)
+        if r.status_code == 429:
+            wait = float(r.headers.get("Retry-After", "5") or 5)
+            LIMITER.penalise(wait + 0.5)
+            if attempt == 2 or wait > 20:
+                raise TradeError(f"rate limited - retry in {int(wait)}s", 429)
+            continue
+        return r
+    raise TradeError("request failed")
+
+
+def _json_or_error(r, what):
+    if r.status_code >= 400:
+        msg = ""
+        try:
+            msg = (r.json().get("error") or {}).get("message", "")
+        except Exception:
+            pass
+        raise TradeError(f"{what}: HTTP {r.status_code} {msg}".strip(), r.status_code)
+    return r.json()
+
+
+# -- catalogues -----------------------------------------------------------------------
+def _cached(path, loader, force=False, max_age=None):
+    if not force and os.path.exists(path):
+        if max_age is None or time.time() - os.path.getmtime(path) < max_age:
+            try:
+                with open(path, encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                pass
+    data = loader()
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(data, f)
+    return data
+
+
+def load_stat_db(force=False):
+    def fetch():
+        r = request("GET", f"{API}/data/stats")
+        out = []
+        for grp in _json_or_error(r, "stats").get("result", []):
+            label = grp.get("label") or "Explicit"
+            for e in grp.get("entries", []):
+                if e.get("id") and e.get("text"):
+                    out.append({"id": e["id"], "text": e["text"], "group": label})
+        return out
+    return _cached(STATS_PATH, fetch, force, max_age=14 * 86400)
+
+
+def pseudo_lookup(stat_db):
+    """normalised pseudo-stat text -> (id, text); see pseudo.py."""
+    from .pseudo import pseudo_index
+    return pseudo_index(stat_db)
+
+
+def load_filter_ids(force=False) -> set:
+    """Filter ids the live trade API accepts (guards chips against renamed ids)."""
+    def fetch():
+        r = request("GET", f"{API}/data/filters")
+        ids = []
+        for grp in _json_or_error(r, "filters").get("result", []):
+            for f in grp.get("filters", []):
+                ids.append(f.get("id"))
+        return [i for i in ids if i]
+    return set(_cached(FILTERS_PATH, fetch, force, max_age=14 * 86400))
+
+
+def load_static(force=False) -> dict:
+    """lower-case display name -> {"id": trade id, "image": icon path} (bulk exchange + currency icons)."""
+    def fetch():
+        r = request("GET", f"{API}/data/static")
+        out = {}
+        for grp in _json_or_error(r, "static").get("result", []):
+            for e in grp.get("entries", []):
+                if e.get("id") and e.get("text"):
+                    out[e["text"].lower()] = {"id": e["id"], "image": e.get("image")}
+        return out
+    data = _cached(STATIC_PATH, fetch, force, max_age=14 * 86400)
+    if data and not isinstance(next(iter(data.values())), dict):       # cache from an older version
+        data = _cached(STATIC_PATH, fetch, True)
+    return data
+
+
+def detect_league(preferred=None) -> str:
+    r = request("GET", f"{API}/data/leagues")
+    leagues = [l.get("id") for l in _json_or_error(r, "leagues").get("result", []) if l.get("id")]
+    if preferred and preferred in leagues:
+        return preferred
+    for lid in leagues:
+        if not any(x in lid for x in ("Standard", "Hardcore", "SSF", "Ruthless", "Solo")):
+            return lid
+    return leagues[0] if leagues else "Standard"
+
+
+def list_leagues() -> list[str]:
+    try:
+        r = request("GET", f"{API}/data/leagues")
+        return [l.get("id") for l in _json_or_error(r, "leagues").get("result", []) if l.get("id")]
+    except Exception:
+        return []
+
+
+# -- query building --------------------------------------------------------------------
+def build_query(item, rows, chips, league, opts, rarity=None, corrupted=None):
+    """rows: active filter rows (dicts with min/max already chosen by the UI).
+
+    Uniques: searched by name. Everything else: by trade *category* with the "non-unique" rarity - or, when
+    `opts["exact_base"]` is set (or the item has no category), by its exact base type."""
+    query = {"status": {"option": opts.get("status", "available")}, "stats": [], "filters": {}}
+    is_u = bool(item.get("unique"))
+    category = opts.get("category")
+    by_category = bool(category) and not is_u and not opts.get("exact_base")
+    if is_u and item.get("name"):
+        query["name"] = item["name"]
+        query["type"] = item["type"]
+    elif by_category:
+        pass                                                   # no `type`: the whole category is searched
+    elif item.get("type") and item.get("category") not in ("gems",):
+        query["type"] = item["type"]
+    elif item.get("text"):
+        query["type"] = item["text"]
+    if item.get("disc") and not by_category:
+        query["type"] = {"option": item["type"], "discriminator": item["disc"]}
+    tf = query["filters"].setdefault("type_filters", {"filters": {}})["filters"]
+    if by_category:
+        tf["category"] = {"option": category}
+    if rarity in ("normal", "magic", "rare", "unique", "nonunique") and not is_u:
+        tf["rarity"] = {"option": rarity}
+    if not tf:
+        del query["filters"]["type_filters"]
+    if corrupted in (True, False):
+        query["filters"].setdefault("misc_filters", {"filters": {}})["filters"]["corrupted"] = {
+            "option": "true" if corrupted else "false"}
+
+    stat_filters, groups = [], []
+    for r in rows:
+        if not r.get("enabled"):
+            continue
+        val = {}
+        if r.get("min") is not None:
+            val["min"] = r["min"]
+        if r.get("max") is not None:
+            val["max"] = r["max"]
+        if r["kind"] == "equip":
+            query["filters"].setdefault("weapon_filters" if r["equip"] in ("dps", "pdps", "edps")
+                                        else "armour_filters", {"filters": {}})["filters"][
+                r["equip"]] = val
+        elif r.get("any_of"):
+            # one modifier, several acceptable forms (explicit / fractured / crafted): at least one must be there
+            groups.append({"type": "count", "value": {"min": 1},
+                           "filters": [{"id": i, "value": dict(val), "disabled": False} for i in r["any_of"]]})
+        else:
+            stat_filters.append({"id": r["id"], "value": val, "disabled": False})
+    if stat_filters or groups:
+        query["stats"] = ([{"type": "and", "filters": stat_filters}] if stat_filters else []) + groups
+    for c in chips:
+        if c.get("enabled"):
+            query["filters"].setdefault(c["group"], {"filters": {}})["filters"][c["fid"]] = c["value"]
+    trade_f = query["filters"].setdefault("trade_filters", {"filters": {}})["filters"]
+    if opts.get("collapse"):
+        trade_f["collapse"] = {"option": "true"}            # one listing per seller: one price-fixer = one row
+    if opts.get("indexed"):
+        trade_f["indexed"] = {"option": opts["indexed"]}    # listed within (1day, 3days, 1week, ...)
+    if not trade_f:
+        del query["filters"]["trade_filters"]
+    if opts.get("price_max"):
+        query["filters"].setdefault("trade_filters", {"filters": {}})["filters"]["price"] = {
+            "max": opts["price_max"]}
+    return {"query": query, "sort": {"price": "asc"}}
+
+
+def web_url(league, search_id):
+    return f"{SITE}/{urllib.parse.quote(league)}/{search_id}"
+
+
+_CACHE: dict = {}
+CACHE_TTL = 60.0
+
+
+def _cache_get(key):
+    hit = _CACHE.get(key)
+    if hit and time.time() - hit[0] < CACHE_TTL:
+        return copy.deepcopy(hit[1])
+    _CACHE.pop(key, None)
+    return None
+
+
+def _cache_put(key, value):
+    if len(_CACHE) > 64:
+        for k in sorted(_CACHE, key=lambda k: _CACHE[k][0])[:32]:
+            _CACHE.pop(k, None)
+    _CACHE[key] = (time.time(), copy.deepcopy(value))
+
+
+def clear_cache():
+    _CACHE.clear()
+
+
+def search_and_fetch(league, body, n_fetch=10):
+    """-> dict(id, total, listings, url). Listings are normalised dicts.
+
+    The same search within a minute is answered from memory: re-opening an item (or History > Re-check) does not
+    spend the trade site's rate limit, and the listings cannot have changed much."""
+    key = ("search", league, json.dumps(body, sort_keys=True), n_fetch)
+    hit = _cache_get(key)
+    if hit is not None:
+        hit["cached"] = True
+        return hit
+    res = _search_and_fetch(league, body, n_fetch)
+    _cache_put(key, res)
+    return res
+
+
+def _search_and_fetch(league, body, n_fetch):
+    r = request("POST", f"{API}/search/{urllib.parse.quote(league)}", data=json.dumps(body))
+    data = _json_or_error(r, "search")
+    sid, ids, total = data.get("id"), data.get("result", []), data.get("total", 0)
+    listings = []
+    for i in range(0, min(len(ids), n_fetch), 10):
+        chunk = ids[i:i + 10][: n_fetch - i]
+        rr = request("GET", f"{API}/fetch/{','.join(chunk)}?query={sid}")
+        for ent in _json_or_error(rr, "fetch").get("result", []) or []:
+            lst = parse_listing(ent)
+            if lst:
+                listings.append(lst)
+    icon = next((l["icon"] for l in listings if l.get("icon")), None)
+    return {"id": sid, "total": total, "listings": listings, "icon": icon,
+            "url": web_url(league, sid) if sid else None}
+
+
+def parse_listing(ent):
+    if not ent:
+        return None
+    lst = ent.get("listing") or {}
+    price = lst.get("price") or {}
+    if not price.get("amount"):
+        return None
+    acc = lst.get("account") or {}
+    item = ent.get("item") or {}
+    return {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"),
+            "account": acc.get("name", ""), "whisper": lst.get("whisper", ""),
+            "status": (acc.get("online") or {}).get("status", ""),
+            "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon")}
+
+
+# -- bulk exchange (currency, cards, scarabs, fragments ...) ----------------------------
+def exchange_prices(league, want_id, have=("chaos", "divine")):
+    """Cheapest bulk offers for `want_id`. -> dict like search_and_fetch."""
+    body = {"query": {"status": {"option": "online"}, "have": list(have), "want": [want_id]},
+            "sort": {"have": "asc"}}
+    r = request("POST", f"{API}/exchange/{urllib.parse.quote(league)}", data=json.dumps(body))
+    data = _json_or_error(r, "exchange")
+    out = []
+    for ent in (data.get("result") or {}).values():
+        lst = (ent or {}).get("listing") or {}
+        acc = lst.get("account") or {}
+        for off in lst.get("offers", []) or []:
+            ex, it = off.get("exchange") or {}, off.get("item") or {}
+            if not ex.get("amount") or not it.get("amount"):
+                continue
+            out.append({"amount": round(ex["amount"] / it["amount"], 4),
+                        "currency": ex.get("currency", "chaos"),
+                        "account": acc.get("name", ""), "whisper": off.get("whisper") or lst.get("whisper", ""),
+                        "status": (acc.get("online") or {}).get("status", ""),
+                        "indexed": lst.get("indexed", ""), "stock": it.get("stock")})
+    sid = data.get("id")
+    url = f"https://www.pathofexile.com/trade/exchange/{urllib.parse.quote(league)}/{sid}" if sid else None
+    return {"id": sid, "total": data.get("total", len(out)), "listings": out[:20], "url": url}
+
+
+# -- valuation ---------------------------------------------------------------------------
+def to_chaos(lst, rates: dict) -> float | None:
+    r = rates.get(lst["currency"])
+    return lst["amount"] * r if r else (lst["amount"] if lst["currency"] == "chaos" else None)
+
+
+def valuation(listings, rates: dict):
+    """Outlier-filtered price estimate in chaos.
+
+    Drops bait / price-fixer listings (< 45 % of the median of the rest) and troll
+    listings (> 4x median). 'realistic' = median of the cheapest five that remain.
+    Returns None when listings can't be converted to chaos."""
+    pts = []
+    for l in listings:
+        c = to_chaos(l, rates)
+        if c is not None and c > 0:
+            pts.append((c, l))
+    if not pts:
+        return None
+    pts.sort(key=lambda p: p[0])
+    vals = [p[0] for p in pts]
+    kept = vals
+    if len(vals) >= 4:
+        med = statistics.median(vals)
+        lo = 0.45 * statistics.median(vals[1:]) if len(vals) > 4 else 0.45 * med
+        kept = [v for v in vals if lo <= v <= 4 * med] or vals
+    realistic = statistics.median(kept[:5])
+    return {"floor": kept[0], "realistic": realistic, "high": kept[-1],
+            "n": len(vals), "dropped": len(vals) - len(kept), "values": vals}
+
+
+def fmt_price(chaos: float, div_rate: float | None) -> str:
+    if div_rate and chaos >= div_rate * 0.9:
+        return f"{chaos / div_rate:.1f} div"
+    return f"{chaos:.0f}c" if chaos >= 10 else f"{chaos:.1f}c"
+
+
+def listing_label(l) -> str:
+    a = l["amount"]
+    return f"{a:g} {l['currency']}"
+
+
+def whisper_text(l) -> str:
+    return re.sub(r"\s+", " ", l.get("whisper") or "").strip()

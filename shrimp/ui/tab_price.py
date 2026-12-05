@@ -1,0 +1,693 @@
+"""Main tab: the price check."""
+from __future__ import annotations
+
+import datetime as dt
+import threading
+import tkinter as tk
+
+from .. import trade
+from ..filters import or_ids, slider_domain
+from ..statmatch import extract_numbers
+from . import theme as T
+from . import fx, gfx
+from .fx import Button, Check, Chip, RangeSlider
+from .widgets import (Money, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label)
+
+VARIANT_ORDER = ["Explicit", "Fractured", "Crafted", "Implicit", "Enchant", "Veiled"]
+VARIANT_SHORT = {"Explicit": "EXP", "Fractured": "FRC", "Crafted": "CRF", "Implicit": "IMP",
+                 "Enchant": "ENC", "Veiled": "VEI"}
+LISTED_LABEL = {"1day": "1 day", "3days": "3 days", "1week": "1 week", "2weeks": "2 weeks", "1month": "1 month",
+                "2months": "2 months"}
+STATUS_COLOR = {"online": T.EMERALD, "afk": T.AMBER, "offline": T.DIM}
+
+
+def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
+    return tk.Label(parent, text=text, fg=fg, bg=bg or parent.cget("bg"),
+                    font=(T.FONT, size, "bold" if bold else "normal"), **kw)
+
+
+def variant_badge(row):
+    """'EXP+' = this explicit mod, fractured copies accepted too; 'EXP' = explicit only."""
+    return VARIANT_SHORT.get(row.get("group"), (row.get("group") or "EXP")[:3].upper()) + ("+" if row.get("any_of") else "")
+
+
+def next_variant(row):
+    """Badge click: for each form the mod can take, first 'that form or better' (when it has one), then that form only."""
+    variants = row.get("variants") or {}
+    keys = [k for k in VARIANT_ORDER if k in variants] or list(variants)
+    states = []
+    for g in keys:
+        if or_ids(g, variants):
+            states.append((g, True))
+        states.append((g, False))
+    cur = (row.get("group", "Explicit"), bool(row.get("any_of")))
+    g, wide = states[(states.index(cur) + 1) % len(states)] if cur in states else states[0]
+    row["group"], row["id"] = g, variants[g]
+    row["any_of"] = or_ids(g, variants) if wide else None
+
+
+def pseudo_sources_text(row):
+    """'from +37% to Lightning Resistance, +12% to all Elemental Resistances' - what a combined total adds up."""
+    return "from " + ", ".join(row.get("sources") or ())
+
+
+def render_text(row):
+    """'+# to maximum Life' + nums -> '+95 to maximum Life'."""
+    text = row["text"]
+    nums = list(row.get("nums") or ([row["value"]] if row.get("value") is not None else []))
+    out = []
+    for ch in text:
+        if ch == "#" and nums:
+            n = nums.pop(0)
+            out.append(f"{n:g}")
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def age_text(iso):
+    try:
+        t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        s = (dt.datetime.now(dt.timezone.utc) - t).total_seconds()
+    except Exception:
+        return ""
+    if s < 90:
+        return "now"
+    if s < 3600:
+        return f"{int(s // 60)}m"
+    if s < 86400:
+        return f"{int(s // 3600)}h"
+    return f"{int(s // 86400)}d"
+
+
+class PriceTab(tk.Frame):
+    def __init__(self, app, parent):
+        super().__init__(parent, bg=T.GLASS)
+        self.app = app
+        self.state = None
+        self._debounce = None
+        self._row_widgets = []
+        self.scroll = ScrollFrame(self)
+        self.scroll.pack(fill="both", expand=True)
+        self.on_wheel = self.scroll.on_wheel
+        body = self.scroll.body
+        pad = {"padx": 10}
+
+        # item card -----------------------------------------------------------------------
+        self.card = card(body, accent=T.EDGE)
+        self.card.pack(fill="x", pady=(10, 6), **pad)
+        self._lower, self._lower_on = [], True
+        inner = tk.Frame(self.card, bg=T.GLASS2)
+        inner.pack(side="left", fill="both", expand=True)
+        row = tk.Frame(inner, bg=T.GLASS2)
+        row.pack(fill="x", padx=14, pady=(12, 0))
+        self.preview = tk.Label(row, bg=T.GLASS2, bd=0, fg=T.DIM, text="", font=(T.FONT, 10))
+        self._pv_ref = None
+        mid = self._mid = tk.Frame(row, bg=T.GLASS2)
+        mid.pack(side="left", fill="x", expand=True)
+        self.name = _lbl(mid, "", T.TEXT, 16, True, T.GLASS2, anchor="w", justify="left", wraplength=300)
+        self.name.configure(font=(T.DISPLAY, 16, "bold"))
+        self.name.pack(anchor="w")
+        self.base = _lbl(mid, "", T.MUTED, 9, False, T.GLASS2, anchor="w")
+        self.base.pack(anchor="w")
+        self.hint = tk.Frame(mid, bg=T.GLASS2)                 # the idle hint: 'Hover an item and press [Ctrl] + [D]'
+        right = tk.Frame(row, bg=T.GLASS2)
+        right.pack(side="right", anchor="n")
+        self.price_big = Money(right, app.icons, bg=T.GLASS2, size=16)
+        self.price_big.pack(anchor="e")
+        self.price_alt = Money(right, app.icons, bg=T.GLASS2, size=10, bold=False)
+        self.price_alt.pack(anchor="e")
+        self.price_sub = _lbl(right, "", T.MUTED, 8, False, T.GLASS2)
+        self.price_sub.pack(anchor="e")
+        self.props = tk.Frame(inner, bg=T.GLASS2)
+        self.props.pack(fill="x", padx=14, pady=(8, 0))
+        self.flags = tk.Frame(inner, bg=T.GLASS2)
+        self.flags.pack(fill="x", padx=14)
+        self.ninja_line = Money(inner, app.icons, bg=T.GLASS2, size=8, bold=False)
+        self.ninja_line.pack(fill="x", padx=14, pady=(4, 12), anchor="w")
+        self.msg = _lbl(inner, "", T.CORAL, 9, False, T.GLASS2, anchor="w", justify="left", wraplength=500)
+        self._show_idle()
+
+        # graph -----------------------------------------------------------------------------------
+        gwrap = card(body)
+        gwrap.pack(fill="x", pady=4, **pad)
+        self.graph = TrendGraph(gwrap, app.anim, width=560, height=150)
+        self.graph.pack(fill="x", padx=2, pady=2)
+        self._lower.append((gwrap, dict(fill="x", pady=4, **pad)))
+
+        # options + chips --------------------------------------------------------------------------------
+        self.opts = tk.Frame(body, bg=T.GLASS)
+        self.opts.pack(fill="x", pady=(6, 0), **pad)
+        self._lower.append((self.opts, dict(fill="x", pady=(6, 0), **pad)))
+
+        # filters -------------------------------------------------------------------------------------------
+        head = tk.Frame(body, bg=T.GLASS)
+        head.pack(fill="x", pady=(10, 2), **pad)
+        _lbl(head, "FILTERS", T.DIM, 8, True).pack(side="left")
+        self.search_btn = Button(head, "Search", self.search, kind="gold", width=100, height=30)
+        self.search_btn.pack(side="right")
+        self.reset_btn = Button(head, "Reset", self.reset, kind="glass", height=28, size=8)
+        self.reset_btn.pack(side="right", padx=8)
+        self._lower.append((head, dict(fill="x", pady=(10, 2), **pad)))
+        self.filters = tk.Frame(body, bg=T.GLASS)
+        self.filters.pack(fill="x", **pad)
+        self._lower.append((self.filters, dict(fill="x", **pad)))
+
+        # listings ---------------------------------------------------------------------------------------------
+        lh = tk.Frame(body, bg=T.GLASS)
+        lh.pack(fill="x", pady=(12, 2), **pad)
+        self.list_title = _lbl(lh, "LISTINGS", T.DIM, 8, True)
+        self.list_title.pack(side="left")
+        self.open_btn = Button(lh, "Open on trade site \u2197", self.open_web, kind="glass", height=24, size=8,
+                               color=T.CYAN)
+        self.open_btn.pack(side="right")
+        self._lower.append((lh, dict(fill="x", pady=(12, 2), **pad)))
+        self.results = tk.Frame(body, bg=T.GLASS)
+        self.results.pack(fill="x", **pad)
+        self._lower.append((self.results, dict(fill="x", **pad)))
+        self.note = _lbl(body, "", T.DIM, 8, False, anchor="w", justify="left", wraplength=540)
+        self.note.pack(fill="x", padx=12, pady=(4, 14))
+        self._lower.append((self.note, dict(fill="x", padx=12, pady=(4, 14))))
+        self._lower_on = True
+        self._set_lower(self.state is not None)
+
+    # -- helpers --------------------------------------------------------------------------------------
+    @staticmethod
+    def _clear(frame):
+        for w in frame.winfo_children():
+            w.destroy()
+
+    def _engine(self):
+        return self.app.engine
+
+    # -- states ---------------------------------------------------------------------------------------------
+    @staticmethod
+    def _money_text(chaos, div):
+        """'1.00 div' when it is worth about a divine or more, else '122c'."""
+        if div and chaos >= div * 0.9:
+            return f"{T.fmt_amount(chaos / div, True)} div"
+        return f"{T.fmt_amount(chaos)}c"
+
+    def _amounts(self, chaos, div):
+        """(main parts, alt parts) for a chaos amount: divines when it is worth one or more, else chaos,
+        each followed by the real currency icon."""
+        eng = self._engine()
+        ci, di = eng.currency_icon("chaos"), eng.currency_icon("divine")
+        if div and chaos >= div * 0.9:
+            return ([(T.fmt_amount(chaos / div, True), di)], [(f"\u2248 {T.fmt_amount(chaos)}", ci, T.MUTED, 10)])
+        alt = [(f"\u2248 {T.fmt_amount(chaos / div, True)}", di, T.MUTED, 10)] if div else []
+        return ([(T.fmt_amount(chaos), ci)], alt)
+
+    def _update_preview(self, state):
+        """Real artwork: the card art for divination cards, otherwise the item's own icon."""
+        if state is not self.state:
+            return
+        ph = None
+        icons = self.app.icons
+        if state.get("art_url"):
+            ph = icons.photo(state["art_url"], (86, 118), on_ready=lambda: self._update_preview(state))
+        if ph is None and state.get("icon_url"):
+            ph = icons.photo(state["icon_url"], 58, on_ready=lambda: self._update_preview(state))
+        if ph is not None:
+            self._pv_ref = ph
+            self.preview.configure(image=ph, text="", width=ph.width(), height=ph.height())
+        else:
+            col = T.rarity_color(state.get("rarity"), state.get("category"))
+            ph = fx.cached_photo(("ph", 58, col), lambda: gfx.placeholder_icon(58, col))
+            self._pv_ref = ph
+            if ph is not None:
+                self.preview.configure(image=ph, text="", width=ph.width(), height=ph.height())
+            else:
+                self.preview.configure(image="", text="\u25c7", width=4, height=2)
+
+    def _set_lower(self, on):
+        """Graph / filters / listings only make sense once an item is loaded; the idle and error states show just the card."""
+        if on == self._lower_on:
+            return
+        self._lower_on = on
+        for w, opts in self._lower:
+            if on:
+                w.pack(**opts)
+            else:
+                w.pack_forget()
+
+    def _hotkey(self):
+        return (self.app.cfg.get("hotkeys") or {}).get("check", "ctrl+d")
+
+    def refresh_hint(self):
+        """The hotkey changed in Settings: rewrite the idle hint if it is showing."""
+        if self.state is None and not self.msg.winfo_ismapped():
+            self._show_idle()
+
+    def _show_idle(self):
+        """Nothing priced yet: a calm prompt with the hotkey drawn as key labels."""
+        self.state = None
+        self.msg.pack_forget()
+        self.preview.pack_forget()
+        if hasattr(self, "_lower"):
+            self._set_lower(False)
+        self.card.accent.configure(bg=T.EDGE)
+        self.name.configure(text="Price Check", fg=T.GOLD, font=(T.DISPLAY, 17, "bold"))
+        self.base.configure(text="Hover an item in the game and press")
+        for w in self.hint.winfo_children():
+            w.destroy()
+        keycap_row(self.hint, self._hotkey(), bg=T.GLASS2, size=9).pack(anchor="w", pady=(6, 0))
+        self.hint.pack(anchor="w")
+        self.price_big.set([])
+        self.price_alt.set([])
+        self.price_sub.configure(text="")
+        self.ninja_line.set([])
+        self._clear(self.props)
+        self._clear(self.flags)
+        self._pv_ref = None
+        self.preview.configure(image="", text="", width=1, height=1)
+
+    def show_error(self, msg):
+        self.state = None
+        self.hint.pack_forget()
+        self.preview.pack_forget()
+        self._set_lower(False)
+        self.card.accent.configure(bg=T.CORAL)
+        self._clear(self.props)
+        self._clear(self.flags)
+        self.name.configure(text="Could not read the item", fg=T.CORAL, font=(T.DISPLAY, 16, "bold"))
+        self.base.configure(text="")
+        self.price_big.set([])
+        self.price_alt.set([])
+        self.price_sub.configure(text="")
+        self.ninja_line.set([])
+        self._pv_ref = None
+        self.preview.configure(image="", text="", width=1, height=1)
+        self.msg.configure(text=msg)
+        self.msg.pack(fill="x", padx=14, pady=(0, 12))
+        self.graph.clear("-")
+
+    def show_item(self, state):
+        self.state = state
+        self.msg.pack_forget()
+        self.hint.pack_forget()
+        self._set_lower(True)
+        self.preview.pack(side="left", padx=(0, 12), before=self._mid)
+        col = T.rarity_color(state["rarity"], state["category"])
+        self.card.accent.configure(bg=col)
+        self.name.configure(text=state["display_name"] or "?", fg=col, font=(T.DISPLAY, 16, "bold"))
+        self.base.configure(text=state["base_line"])
+        self.price_big.set([("...", None, T.GOLD)])
+        self.price_alt.set([])
+        self.price_sub.configure(text="")
+        self.ninja_line.set([])
+        self._update_preview(state)
+        self._clear(self.props)
+        from ..items import PROP_COLORS
+        for k, v in state["props"][:8]:
+            f = tk.Frame(self.props, bg=T.GLASS2)
+            f.pack(side="left", padx=(0, 12))
+            _lbl(f, k + " ", T.DIM, 8, False, T.GLASS2).pack(side="left")
+            _lbl(f, v, PROP_COLORS.get(k, T.TEXT), 8, True, T.GLASS2).pack(side="left")
+        self._clear(self.flags)
+        for flag in sorted(state["ctx"]["flags"]):
+            c = T.FLAG_COLORS.get(flag, T.VIOLET)
+            _lbl(self.flags, flag.upper(), c, 7, True, T.GLASS2).pack(side="left", padx=(0, 8), pady=(4, 0))
+        self.graph.clear("Loading price history...")
+        self._build_options(state)
+        self._build_filters(state)
+        self._clear(self.results)
+        _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
+        self.note.configure(text="")
+        self.scroll.to_top()
+
+    def show_ninja(self, state):
+        if state is not self.state:
+            return
+        self._update_preview(state)
+        hit = state.get("ninja")
+        if not hit:
+            self.ninja_line.set([("poe.ninja: no entry for this item", None, T.MUTED, 8)])
+            return
+        stack = state["ctx"].get("stack")
+        div = self._engine().ninja.chaos_per_div()
+        main, alt = self._amounts(hit["chaos"], div)
+        parts = [("poe.ninja  ", None, T.MUTED, 8)] + [(t, u, T.GOLD, 9) for t, u, *_ in main]
+        if hit.get("change") is not None:
+            arrow = "\u25b2" if hit["change"] >= 0 else "\u25bc"
+            parts.append((f"{arrow} {abs(hit['change']):.1f}% / 7d   ", None, T.trend_color(hit["change"]), 8))
+        if stack and stack > 1:
+            m2, alt2 = self._amounts(hit["chaos"] * stack, div)
+            parts.append((f"\u00d7{stack} \u2248 ", None, T.MUTED, 8))
+            parts += [(t, u, T.GOLD, 9) for t, u, *_ in m2]
+            parts += [(t, u, T.MUTED, 8) for t, u, *_ in alt2]
+        self.ninja_line.set(parts)
+        if hit.get("series"):
+            self.graph.set_data(hit["series"], ("7 days ago", "now"), title=f"{hit['name']} \u00b7 poe.ninja",
+                                kind="trend", fmt=T.fmt_chaos)
+
+    def show_searching(self, state):
+        if state is not self.state:
+            return
+        self.search_btn.configure(text="Searching...", state="disabled")
+
+    def show_search_error(self, msg):
+        self.search_btn.configure(text="Search", state="normal")
+        self._clear(self.results)
+        _lbl(self.results, msg, T.CORAL, 9, wraplength=520, justify="left").pack(anchor="w", pady=6)
+        self.price_big.set([("-", None, T.DIM)])
+
+    def show_results(self, state, res):
+        if state is not self.state:
+            return
+        self.search_btn.configure(text="Search", state="normal")
+        self._clear(self.results)
+        listings = res["listings"]
+        val = res.get("valuation")
+        div = res.get("div_rate")
+        stack = state["ctx"].get("stack") or 1
+        if state.get("icon_url") is None and res.get("icon"):
+            state["icon_url"] = res["icon"]
+        self._update_preview(state)
+        eng = self._engine()
+        conf = res.get("confidence", "high")
+        if val:
+            unit = val["realistic"]
+            shown = unit * stack if stack > 1 else unit             # a stack of 10 is priced as 10, in divines AND chaos
+            main, alt = self._amounts(shown, div)
+            self.price_big.set([("\u2248 ", None, T.GOLD, 16)] + [(t, u, T.GOLD, 16) for t, u, *_ in main])
+            self.price_alt.set(alt)
+            sub = ""
+            if stack > 1:
+                sub = f"\u00d7{stack} at {self._money_text(unit, div)} each  \u00b7  "
+            sub += f"floor {T.fmt_amount(val['floor'])}c  \u00b7  {res['total']} listed"
+            if val["dropped"]:
+                sub += f"  \u00b7  {val['dropped']} outlier{'s' if val['dropped'] > 1 else ''} ignored"
+            if conf == "low":
+                sub += "  \u00b7  only a few matches - treat as a guess"
+            self.price_sub.configure(text=sub, fg=T.AMBER if conf == "low" else T.MUTED)
+        elif listings:
+            l0 = listings[0]
+            self.price_big.set([(f"{l0['amount']:g}", eng.currency_icon(l0["currency"]), T.GOLD, 16)])
+            self.price_alt.set([])
+            self.price_sub.configure(text=f"{res['total']} listed", fg=T.MUTED)
+        else:
+            self.price_big.set([("no matches", None, T.AMBER, 14)])
+            self.price_alt.set([])
+            self.price_sub.configure(text="nothing is listed with these filters", fg=T.MUTED)
+        if val and not (state.get("ninja") or {}).get("series") and len(val["values"]) >= 2:
+            vals = val["values"]
+            marker = min(vals.index(min(vals, key=lambda v: abs(v - val["realistic"]))) / (len(vals) - 1), 1)
+            self.graph.set_data(vals, ("cheapest", f"#{len(vals)}"), title="Listing spread (cheapest \u2192 dearest)",
+                                kind="spread", marker=marker)
+        elif not val and not (state.get("ninja") or {}).get("series"):
+            self.graph.clear("No price data")
+        self.list_title.configure(text=f"LISTINGS  \u00b7  {res.get('stage', '')}")
+        if not listings:
+            _lbl(self.results, "Nothing is listed with these filters.", T.MUTED, 9).pack(anchor="w", pady=(6, 2))
+            row = tk.Frame(self.results, bg=T.GLASS)
+            row.pack(anchor="w", pady=(2, 6))
+            Button(row, "Loosen rolls 20%", self._loosen, kind="glass", height=26, size=8).pack(side="left")
+            Button(row, "Price the base only", self._base_only, kind="glass", height=26, size=8,
+                   color=T.CYAN).pack(side="left", padx=6)
+        for l in listings[:self._engine().cfg.get("listings_fetch", 10)]:
+            self._listing_row(l)
+        self.note.configure(text=self._scope_text(state, res))
+
+    def _scope_text(self, state, res):
+        """What was actually searched - so a price can never be mistaken for another search's price."""
+        stage = res.get("stage")
+        if stage == "bulk exchange":
+            return ""
+        n = res.get("n_filters", 0)
+        mods = f"{n} filter{'s' if n != 1 else ''}" if n else "no modifier filters"
+        p = state.get("parsed") or {}
+        if res.get("scope") == "category":
+            what = f"any non-unique {p.get('item_class') or 'item'}"
+        else:
+            what = f"base type {state['item'].get('type') or state['display_name']}"
+        text = f"Searched: {what}  \u00b7  {mods}"
+        if stage not in (None, "exact"):
+            text = f"No exact matches - modifiers kept, but {stage}.   " + text
+        return text
+
+    def _loosen(self):
+        st = self.state
+        if not st:
+            return
+        for r in st["rows"]:
+            if r["enabled"] and r["kind"] == "stat" and r.get("min"):
+                r["min"] = int(r["min"] * 0.8) if r["min"] > 0 else r["min"]
+        self._build_filters(st)
+        self.search()
+
+    def _base_only(self):
+        st = self.state
+        if not st:
+            return
+        for r in st["rows"]:
+            r["enabled"] = False
+        self._build_filters(st)
+        self.search()
+
+    def _listing_row(self, l):
+        f = card(self.results)
+        f.pack(fill="x", pady=2)
+        dot = STATUS_COLOR.get(l.get("status") or "online", T.EMERALD)
+        _lbl(f, "\u25cf", dot, 8, False, T.GLASS2).pack(side="left", padx=(10, 4), pady=6)
+        icon = self._engine().currency_icon(l["currency"])
+        m = Money(f, self.app.icons, bg=T.GLASS2, size=10)
+        m.set([(f"{l['amount']:g}" + ("" if icon else f" {l['currency']}"), icon, T.GOLD, 10)])
+        m.pack(side="left")
+        if l.get("stock"):
+            _lbl(f, f"stock {l['stock']}", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=(0, 8))
+        _lbl(f, l.get("account", "")[:24], T.MUTED, 8, False, T.GLASS2).pack(side="left", padx=(6, 0))
+        btn = tk.Label(f, text="\u29c9 whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
+        btn.pack(side="right", padx=10)
+        btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
+        _lbl(f, age_text(l.get("indexed", "")), T.DIM, 8, False, T.GLASS2).pack(side="right", padx=4)
+
+    def _copy(self, l, btn):
+        text = trade.whisper_text(l)
+        if not text:
+            btn.configure(text="no whisper", fg=T.DIM)
+            return
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(text)
+        btn.configure(text="\u2713 copied", fg=T.EMERALD)
+        self.after(1600, lambda: btn.winfo_exists() and btn.configure(text="\u29c9 whisper", fg=T.CYAN))
+
+    # -- options chips + filter rows -------------------------------------------------------------------------------
+    def _build_options(self, state):
+        self._clear(self.opts)
+        _lbl(self.opts, "OPTIONS", T.DIM, 8, True).pack(side="left", padx=(0, 8))
+        Chip(self.opts, "Available only", state["online"], lambda on: self._set(state, "online", on),
+             T.EMERALD).pack(side="left", padx=2)
+        if state.get("trade_category"):
+            Chip(self.opts, "Exact base", state.get("exact_base", False),
+                 lambda on: self._set(state, "exact_base", on), T.CYAN).pack(side="left", padx=2)
+        cyc = {None: "Corrupted: any", True: "Corrupted: yes", False: "Corrupted: no"}
+        cb = Chip(self.opts, cyc[state["corrupted"]], state["corrupted"] is not None, None, T.CORAL)
+
+        def cycle(_e=None):
+            order = [None, True, False]
+            state["corrupted"] = order[(order.index(state["corrupted"]) + 1) % 3]
+            cb.configure(text=cyc[state["corrupted"]])
+            cb.on = state["corrupted"] is not None
+            cb._style()
+            self._changed()
+        cb.unbind("<Button-1>")
+        cb.bind("<Button-1>", cycle)
+        cb.pack(side="left", padx=2)
+        for chip in state["chips"]:
+            Chip(self.opts, chip["label"], chip["enabled"],
+                 lambda on, c=chip: (c.__setitem__("enabled", on), self._changed()), T.VIOLET).pack(side="left", padx=2)
+
+    def _set(self, state, key, val):
+        state[key] = val
+        self._changed()
+
+    def _build_filters(self, state):
+        self._clear(self.filters)
+        last = None
+        if not state["rows"]:
+            _lbl(self.filters, "No modifiers recognised - searching by base only.", T.MUTED, 9).pack(anchor="w", pady=4)
+        for row in state["rows"]:
+            if row["section"] != last:
+                last = row["section"]
+                self._section(self.filters, last.upper())
+            self._filter_row(row)
+        self._unmatched_block(state)
+        self._add_box(state)
+
+    # -- rescue tools: suggestions for unreadable lines + type-to-add modifier search ----------------------
+    def _chip_label(self, parent, text, color, command):
+        return Button(parent, text, command, kind="glass", height=24, size=8, color=color)
+
+    def _unmatched_block(self, state):
+        info = state.get("unmatched_info") or []
+        if not info:
+            return
+        section_label(self.filters, "Could not read \u2014 tap the right modifier", T.AMBER).pack(fill="x", pady=(12, 3))
+        for u in list(info):
+            box = tk.Frame(self.filters, bg=T.GLASS)
+            box.pack(fill="x", pady=2)
+            _lbl(box, f'"{u["text"][:70]}"', T.MUTED, 8, wraplength=520, justify="left").pack(anchor="w")
+            row = tk.Frame(box, bg=T.GLASS)
+            row.pack(anchor="w")
+            val = u["nums"][0] if u["nums"] else None
+            for sug in u["suggestions"]:
+                preview = render_text({"text": sug["text"], "nums": [val] if val is not None else [],
+                                       "value": val})
+                self._chip_label(row, "+ " + preview[:48], T.CYAN,
+                                 lambda sug=sug, val=val, u=u: self._add_stat(state, sug, val, u)).pack(
+                    side="left", padx=(0, 4), pady=1)
+
+    def _add_box(self, state):
+        section_label(self.filters, "Add modifier \u2014 type e.g. 'lightning res 40'").pack(fill="x", pady=(12, 3))
+        var = tk.StringVar()
+        ent = make_entry(self.filters, var)
+        ent.pack(fill="x", ipady=4)
+        self.app.bind_entry(ent)
+        res = tk.Frame(self.filters, bg=T.GLASS)
+        res.pack(fill="x", pady=2)
+
+        def update(*_):
+            for w in res.winfo_children():
+                w.destroy()
+            q = var.get()
+            eng = self._engine()
+            if not eng or not eng.stat_idx or len(q.strip()) < 2:
+                return
+            nums = extract_numbers(q)
+            val = nums[0] if nums else None
+            for st in eng.stat_idx.search(q, 6):
+                tag = "" if st["group"] == "Explicit" else f"[{st['group'][:3]}] "
+                preview = render_text({"text": st["text"], "nums": [val] if val is not None else [],
+                                       "value": val})
+                self._chip_label(res, "+ " + tag + preview[:60], T.CYAN,
+                                 lambda st=st, val=val: self._add_stat(state, st, val, None)).pack(
+                    anchor="w", pady=1)
+        var.trace_add("write", update)
+
+    def _add_stat(self, state, stat, value, unmatched_entry):
+        row = self._engine().make_row(state, stat, value)
+        state["rows"].append(row)
+        state["rows"].sort(key=lambda f: f["sort"])
+        if unmatched_entry in (state.get("unmatched_info") or []):
+            state["unmatched_info"].remove(unmatched_entry)
+        self._build_filters(state)
+        self._changed()
+
+    @staticmethod
+    def _section(parent, text):
+        f = section_label(parent, text)
+        f.pack(fill="x", pady=(12, 3))
+        return f
+
+    def _filter_row(self, row):
+        wrap = tk.Frame(self.filters, bg=T.GLASS)
+        wrap.pack(fill="x", pady=1)
+        line = tk.Frame(wrap, bg=T.GLASS)
+        line.pack(fill="x")
+        var = tk.BooleanVar(value=row["enabled"])
+
+        def toggled():
+            row["enabled"] = var.get()
+            if slider_row is not None:
+                if row["enabled"]:
+                    slider_row.pack(fill="x")
+                else:
+                    slider_row.pack_forget()
+            self._changed()
+        Check(line, var, toggled).pack(side="left", padx=(0, 4))
+        if len(row.get("variants") or {}) > 1:
+            badge = tk.Label(line, text=variant_badge(row), fg=T.VIOLET,
+                             bg=T.blend(T.VIOLET, T.GLASS, 0.85), font=(T.FONT, 7, "bold"), padx=4, cursor="hand2")
+            badge.pack(side="left", padx=(0, 5))
+            badge.bind("<Button-1>", lambda e, r=row, b=badge: self._cycle_variant(r, b))
+        color = T.CYAN if row["kind"] == "pseudo" else (T.GOLD if row["kind"] == "equip" else T.TEXT)
+        txt = render_text(row) if row["kind"] != "equip" else row["text"]
+        if row.get("approx"):
+            txt += "  ~"
+        if row.get("suspect"):
+            color = T.AMBER
+            txt += "  \u26a0"
+        _lbl(line, txt, color, 9, False, anchor="w").pack(side="left", fill="x", expand=True)
+        if row.get("roll_pct"):
+            rc = T.EMERALD if row["roll_pct"] >= 80 else (T.GOLD if row["roll_pct"] >= 50 else T.MUTED)
+            _lbl(line, f"{row['roll_pct']}%", rc, 8, True).pack(side="left", padx=4)
+        if row.get("tier_text"):
+            _lbl(line, row["tier_text"], T.DIM, 8).pack(side="left", padx=4)
+        if row.get("folded"):
+            _lbl(line, "in total", T.DIM, 8).pack(side="left", padx=4)
+        mn_var = tk.StringVar(value="" if row.get("min") is None else f"{row['min']:g}")
+        mx_var = tk.StringVar(value="" if row.get("max") is None else f"{row['max']:g}")
+        if row.get("note"):
+            _lbl(wrap, row["note"], T.AMBER, 8, wraplength=500, justify="left").pack(anchor="w", padx=(26, 0))
+        if row["kind"] == "pseudo" and len(row.get("sources") or ()) >= 2:
+            _lbl(wrap, pseudo_sources_text(row), T.DIM, 8, wraplength=500, justify="left").pack(
+                anchor="w", padx=(26, 0))
+        slider_row = None
+        dom = slider_domain(row["text"], row["value"]) if row.get("value") is not None else None
+        slider = None
+
+        def parse(v):
+            try:
+                return float(v.get().replace(",", "."))
+            except ValueError:
+                return None
+
+        def entry_changed(*_):
+            row["min"], row["max"] = parse(mn_var), parse(mx_var)
+            if slider is not None:
+                slider.set(row["min"], row["max"])
+            self._changed()
+        for var_, w in ((mn_var, 6), (mx_var, 6)):
+            e = make_entry(line, var_, width=w, justify="center")
+            e.configure(bg=T.GLASS2)
+            e.pack(side="left", padx=(6, 0) if var_ is mn_var else (2, 6), ipady=2)
+            self.app.bind_entry(e)
+            var_.trace_add("write", entry_changed)
+        if dom:
+            slider_row = tk.Frame(wrap, bg=T.GLASS)
+
+            def moved(mn, mx):
+                row["min"], row["max"] = mn, mx
+                mn_var.set("" if mn is None else f"{mn:g}")
+                mx_var.set("" if mx is None else f"{mx:g}")
+                self._changed(delay=True)
+            slider = RangeSlider(slider_row, dom[0], dom[1], row.get("min"), row.get("max"), moved, width=520,
+                                 color=T.CYAN if row["kind"] == "pseudo" else T.GOLD)
+            slider.pack(fill="x", padx=(26, 6))
+            if row["enabled"]:
+                slider_row.pack(fill="x")
+
+    def _cycle_variant(self, row, badge):
+        next_variant(row)
+        badge.configure(text=variant_badge(row))
+        self._changed()
+
+    # -- actions ---------------------------------------------------------------------------------------------------------
+    def _changed(self, delay=False):
+        if not self.app.cfg.get("auto_search_on_change"):
+            return
+        if self._debounce:
+            self.after_cancel(self._debounce)
+        self._debounce = self.after(1300, self.search)
+
+    def search(self):
+        st = self.state
+        if not st or not self._engine():
+            return
+        self.search_btn.configure(text="Searching...", state="disabled")
+        threading.Thread(target=self._engine().search, args=(st,), daemon=True).start()
+
+    def reset(self):
+        st = self.state
+        if not st:
+            return
+        for r in st["rows"]:
+            r["min"], r["max"] = r.get("min_default"), None
+        self._build_filters(st)
+
+    def open_web(self):
+        import webbrowser
+        res = (self.state or {}).get("result")
+        if res and res.get("url"):
+            webbrowser.open(res["url"])

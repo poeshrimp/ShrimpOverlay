@@ -1,0 +1,508 @@
+"""History tab (with a detail panel for every past check) and Settings tab."""
+from __future__ import annotations
+
+import os
+import threading
+import time
+import tkinter as tk
+import webbrowser
+from tkinter import ttk
+
+from .. import clipboard, trade, updater as upd, winutil
+from ..config import GITHUB_REPO, RING, TMP, VERSION, save_config
+from . import theme as T
+from .fx import Button, Switch
+from .widgets import Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label
+
+
+def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
+    return tk.Label(parent, text=text, fg=fg, bg=bg or parent.cget("bg"),
+                    font=(T.FONT, size, "bold" if bold else "normal"), **kw)
+
+
+def _age(ts):
+    s = max(0, time.time() - ts)
+    if s < 90:
+        return "now"
+    if s < 3600:
+        return f"{int(s // 60)}m"
+    if s < 86400:
+        return f"{int(s // 3600)}h"
+    return f"{int(s // 86400)}d"
+
+
+class HistoryTab(tk.Frame):
+    """Past price checks. Selecting one shows the item again - name in its rarity colour, its modifiers, what it was
+    worth and the cheapest listings seen - and can re-price it or open its trade search."""
+    DETAIL_H = 380
+
+    def __init__(self, app, parent):
+        super().__init__(parent, bg=T.GLASS)
+        self.app = app
+        self.cur = None
+        cols = [dict(key="when", title="WHEN", w=46, muted=True),
+                dict(key="name", title="ITEM", w=250, kind="item", color_key="rcol"),
+                dict(key="price", title="PRICE", w=100, kind="money"),
+                dict(key="series", title="TREND", w=92, kind="spark")]
+        self.table = RowTable(self, cols, row_h=32, on_select=self._pick, on_double=self._open, height=210,
+                              icons=app.icons)
+        self.table.pack(fill="x", padx=10, pady=(10, 4))
+        self.detail = ScrollFrame(self)
+        self.detail.pack(fill="both", expand=True, padx=10, pady=(2, 8))
+        self.on_wheel = None
+        self._empty_detail("Select a past check to see the item again.")
+
+    def on_show(self):
+        self.data_updated()
+
+    def data_updated(self):
+        eng = self.app.engine
+        if not eng:
+            return
+        div = eng.ninja.chaos_per_div()
+        ci, di = eng.currency_icon("chaos"), eng.currency_icon("divine")
+        fallback = eng.card_icon()
+        rows = []
+        for h in eng.history:
+            money = None
+            if h.get("chaos"):
+                c = h["chaos"]
+                money = (T.fmt_amount(c / div, True), di) if (div and c >= div * 0.9) else (T.fmt_amount(c), ci)
+            rar = h.get("rarity")
+            is_card = (rar or "").lower() in ("card", "divination card") or h.get("category") == "cards"
+            col = T.rarity_color(rar, h.get("category"))
+            rows.append({"_id": h["ts"], "when": time.strftime("%H:%M", time.localtime(h["ts"])),
+                         "name": h.get("name") or "?", "icon": h.get("icon"), "rcol": col, "icon_tint": col,
+                         "icon_fallback": fallback if is_card else None, "price": money,
+                         "series": h.get("series"), "_h": h})
+        self.table.set_rows(rows, keep_selection=True)
+
+    # -- detail panel -------------------------------------------------------------------------------
+    def _clear_detail(self):
+        for w in self.detail.body.winfo_children():
+            w.destroy()
+        self.detail.to_top()
+
+    def _empty_detail(self, text):
+        self._clear_detail()
+        _lbl(self.detail.body, text, T.DIM, 9).pack(pady=40)
+
+    def _pick(self, i, row):
+        self.cur = row["_h"]
+        self._show_detail(self.cur)
+
+    def _show_detail(self, h):
+        eng = self.app.engine
+        d = h.get("detail") or {}
+        self._clear_detail()
+        body = self.detail.body
+        rar = d.get("rarity") or h.get("rarity")
+        cat = d.get("category") or h.get("category")
+        col = T.rarity_color(rar, cat)
+        c = card(body, accent=col)
+        c.pack(fill="x", pady=(0, 6))
+        inner = tk.Frame(c, bg=T.GLASS2)
+        inner.pack(side="left", fill="both", expand=True)
+        top = tk.Frame(inner, bg=T.GLASS2)
+        top.pack(fill="x", padx=12, pady=(10, 0))
+        # picture
+        icons = self.app.icons
+        ph = None
+        is_card = (rar or "").lower() in ("card", "divination card") or cat == "cards"
+        if d.get("art_url"):
+            ph = icons.photo(d["art_url"], (60, 84), on_ready=lambda: self._refresh(h))
+        if ph is None and h.get("icon"):
+            ph = icons.photo(h["icon"], 52, on_ready=lambda: self._refresh(h))
+        if ph is None and is_card and eng:
+            ph = icons.photo(eng.card_icon(), 52, on_ready=lambda: self._refresh(h))
+        if ph is not None:
+            self._ph = ph
+            tk.Label(top, image=ph, bg=T.GLASS2, bd=0).pack(side="left", padx=(0, 12))
+        mid = tk.Frame(top, bg=T.GLASS2)
+        mid.pack(side="left", fill="x", expand=True)
+        name = _lbl(mid, d.get("name") or h.get("name") or "?", col, 14, True, T.GLASS2, anchor="w", justify="left",
+                    wraplength=290)
+        name.configure(font=(T.DISPLAY, 15, "bold"))
+        name.pack(anchor="w")
+        if d.get("base_line"):
+            _lbl(mid, d["base_line"], T.MUTED, 9, False, T.GLASS2, anchor="w").pack(anchor="w")
+        meta = [x for x in (f"{time.strftime('%d %b %H:%M', time.localtime(h['ts']))}",
+                            d.get("league")) if x]
+        _lbl(mid, "  \u00b7  ".join(meta), T.DIM, 8, False, T.GLASS2, anchor="w").pack(anchor="w")
+        right = tk.Frame(top, bg=T.GLASS2)
+        right.pack(side="right", anchor="n")
+        if h.get("chaos") and eng:
+            div = eng.ninja.chaos_per_div()
+            ci, di = eng.currency_icon("chaos"), eng.currency_icon("divine")
+            m = Money(right, icons, bg=T.GLASS2, size=14)
+            if div and h["chaos"] >= div * 0.9:
+                m.set([("\u2248 " + T.fmt_amount(h["chaos"] / div, True), di)])
+            else:
+                m.set([("\u2248 " + T.fmt_amount(h["chaos"]), ci)])
+            m.pack(anchor="e")
+            sub = []
+            if d.get("floor") is not None:
+                sub.append(f"floor {T.fmt_amount(d['floor'])}c")
+            if d.get("total") is not None:
+                sub.append(f"{d['total']} listed")
+            if sub:
+                _lbl(right, "  \u00b7  ".join(sub), T.MUTED, 8, False, T.GLASS2).pack(anchor="e")
+        else:
+            _lbl(right, "no price", T.DIM, 9, False, T.GLASS2).pack(anchor="e")
+        # properties + flags
+        if d.get("props"):
+            pr = tk.Frame(inner, bg=T.GLASS2)
+            pr.pack(fill="x", padx=12, pady=(8, 0))
+            for k, v in d["props"][:8]:
+                f = tk.Frame(pr, bg=T.GLASS2)
+                f.pack(side="left", padx=(0, 12))
+                _lbl(f, k + " ", T.DIM, 8, False, T.GLASS2).pack(side="left")
+                _lbl(f, v, T.TEXT, 8, True, T.GLASS2).pack(side="left")
+        if d.get("flags"):
+            fr = tk.Frame(inner, bg=T.GLASS2)
+            fr.pack(fill="x", padx=12)
+            for flag in d["flags"]:
+                _lbl(fr, flag.upper(), T.FLAG_COLORS.get(flag, T.VIOLET), 7, True, T.GLASS2).pack(
+                    side="left", padx=(0, 8), pady=(4, 0))
+        # buttons
+        bar = tk.Frame(inner, bg=T.GLASS2)
+        bar.pack(fill="x", padx=12, pady=(10, 12))
+        raw = d.get("raw")
+        recheck = Button(bar, "Re-check price", lambda: self._recheck(raw), kind="gold", height=26, size=8, width=108)
+        recheck.pack(side="left")
+        if not raw:
+            recheck.configure(state="disabled")
+        if h.get("url"):
+            Button(bar, "Trade site \u2197", lambda: webbrowser.open(h["url"]), kind="glass", height=26, size=8,
+                   color=T.CYAN).pack(side="left", padx=6)
+        if raw:
+            Button(bar, "Copy item text", lambda: self._copy_text(raw), kind="glass", height=26, size=8).pack(
+                side="left")
+        # modifiers
+        mods = d.get("mods") or []
+        if mods:
+            section_label(body, "Modifiers").pack(fill="x", pady=(6, 3))
+            for m in mods:
+                kind = m.get("kind", "explicit")
+                row = tk.Frame(body, bg=T.GLASS)
+                row.pack(fill="x", pady=1)
+                tag = "" if kind == "explicit" else kind
+                tier = f"T{m['tier']} " if m.get("tier") else ""
+                _lbl(row, tier + tag, T.DIM, 7, True, T.GLASS, width=9, anchor="w").pack(side="left", padx=(4, 4))
+                _lbl(row, m["text"], T.MOD_COLORS.get(kind, T.TEXT), 9, False, T.GLASS, anchor="w", justify="left",
+                     wraplength=440).pack(side="left", fill="x", expand=True)
+        elif d:
+            _lbl(body, "No modifiers were recorded for this item.", T.DIM, 8).pack(anchor="w", pady=(6, 0))
+        # listings
+        lst = d.get("listings") or []
+        if lst and eng:
+            section_label(body, "Cheapest listings seen").pack(fill="x", pady=(10, 3))
+            for l in lst:
+                row = card(body)
+                row.pack(fill="x", pady=1)
+                icon = eng.currency_icon(l.get("currency", "chaos"))
+                mm = Money(row, icons, bg=T.GLASS2, size=9)
+                mm.set([(f"{l.get('amount', 0):g}" + ("" if icon else f" {l.get('currency', '')}"), icon, T.GOLD, 9)])
+                mm.pack(side="left", padx=(10, 0), pady=3)
+                _lbl(row, (l.get("account") or "")[:26], T.MUTED, 8, False, T.GLASS2).pack(side="left", padx=8)
+        if not d:
+            _lbl(body, "Item details were not stored for this older check - new checks keep them.", T.DIM, 8,
+                 wraplength=440, justify="left").pack(anchor="w", pady=(6, 0))
+        # price history graph
+        section_label(body, "Price trend").pack(fill="x", pady=(10, 3))
+        gw = card(body)
+        gw.pack(fill="x", pady=(0, 8))
+        self.graph = TrendGraph(gw, self.app.anim, width=440, height=130)
+        self.graph.pack(fill="x", padx=2, pady=2)
+        if h.get("series") and len(h["series"]) >= 2:
+            kind = h.get("kind", "spread")
+            self.graph.set_data(h["series"], ("7 days ago", "now") if kind == "trend" else ("cheapest", "dearest"),
+                                title=h.get("name", ""), kind=kind)
+        else:
+            self.graph.clear("No graph stored for this check")
+
+    def _refresh(self, h):
+        if self.cur is h and self.winfo_ismapped():
+            self._show_detail(h)
+
+    def _recheck(self, raw):
+        if not raw or not self.app.engine:
+            return
+        self.app.locked = True                      # you are working in the window: it must not close on its own
+        self.app.show_tab("price")
+        self.app.engine.recheck(raw)
+
+    def _copy_text(self, raw):
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(raw)
+        self.app.status("Item text copied", "ok")
+
+    def _open(self, i, row):
+        if row["_h"].get("url"):
+            webbrowser.open(row["_h"]["url"])
+
+
+class SettingsTab(tk.Frame):
+    HOTKEYS = (("check", "Price check  (closes when the mouse moves away)"),
+               ("check_locked", "Price check  (window stays open)"),
+               ("web", "Open trade search"), ("wiki", "Open item on the wiki"), ("poedb", "Open item on poedb"),
+               ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"), ("hide", "Hide"), ("quit", "Quit"))
+    LISTED = (("", "any time"), ("1day", "1 day"), ("3days", "3 days"), ("1week", "1 week"), ("2weeks", "2 weeks"),
+              ("1month", "1 month"), ("2months", "2 months"))
+
+    def __init__(self, app, parent):
+        super().__init__(parent, bg=T.GLASS)
+        self.app = app
+        self.scroll = ScrollFrame(self)
+        self.scroll.pack(fill="both", expand=True)
+        self.on_wheel = self.scroll.on_wheel
+        b = self.scroll.body
+        cfg = app.cfg
+
+        def section(title):
+            section_label(b, title).pack(fill="x", padx=12, pady=(16, 5))
+            f = card(b)
+            f.pack(fill="x", padx=10)
+            return f
+
+        def toggle(parent, label, key, cb=None, hint=""):
+            row = tk.Frame(parent, bg=T.GLASS2)
+            row.pack(fill="x", padx=12, pady=5)
+
+            def flipped(on):
+                cfg[key] = on
+                save_config(cfg)
+                if cb:
+                    cb(on)
+            Switch(row, bool(cfg.get(key)), flipped, T.GOLD).pack(side="right")
+            _lbl(row, label, T.TEXT, 9, False, T.GLASS2).pack(side="left")
+            if hint:
+                _lbl(row, hint, T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
+
+        def entry(parent, label, value, width=18):
+            row = tk.Frame(parent, bg=T.GLASS2)
+            row.pack(fill="x", padx=12, pady=4)
+            _lbl(row, label, T.TEXT, 9, False, T.GLASS2).pack(side="left")
+            var = tk.StringVar(value=str(value))
+            e = make_entry(row, var, width=width, justify="center")
+            e.pack(side="right", ipady=3)
+            app.bind_entry(e)
+            return var
+
+        # updates ------------------------------------------------------------------------------------
+        self.upd_head = section_label(b, "Updates")
+        self.upd_head.pack(fill="x", padx=12, pady=(16, 5))
+        u = card(b)
+        u.pack(fill="x", padx=10)
+        self.upd_card = u
+        row = tk.Frame(u, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(10, 2))
+        self.upd_status = _lbl(row, "", T.TEXT, 9, False, T.GLASS2, anchor="w", justify="left", wraplength=360)
+        self.upd_status.pack(side="left", fill="x", expand=True)
+        self.upd_btn = Button(row, "Check now", self._upd_button, kind="glass", height=28, width=120)
+        self.upd_btn.pack(side="right")
+        dyn = tk.Frame(u, bg=T.GLASS2)                      # progress bar + release notes appear here, in order
+        dyn.pack(fill="x")
+        self.upd_bar = tk.Canvas(dyn, height=4, bg=T.GLASS, highlightthickness=0, bd=0)
+        self.upd_notes = _lbl(dyn, "", T.MUTED, 8, False, T.GLASS2, anchor="w", justify="left", wraplength=520)
+        toggle(u, "Check for updates automatically", "auto_update_check", hint="every start, from GitHub")
+        toggle(u, "Install updates when the tool starts", "auto_install_updates", hint="restarts itself in seconds")
+        _lbl(u, f"Installed: {VERSION}  \u00b7  updates come from github.com/{GITHUB_REPO}", T.DIM, 8, False,
+             T.GLASS2).pack(anchor="w", padx=12, pady=(0, 10))
+        self.update_changed()
+
+        # price check -------------------------------------------------------------------------------
+        h = section("Hotkeys")
+        self.hk = {}
+        for name, label in self.HOTKEYS:
+            self.hk[name] = entry(h, label, cfg["hotkeys"].get(name, ""), 16)
+        _lbl(h, "The first price-check key closes the window when the mouse moves away (hold Ctrl to keep it); "
+                "the second stays until you press Esc or close it.", T.DIM, 8, bg=T.GLASS2, wraplength=520,
+             justify="left").pack(anchor="w", padx=12, pady=(2, 4))
+        toggle(h, "Block the check key from the game", "suppress_check_key", hint="stops the key reaching the game")
+        Button(h, "Apply hotkeys", self._apply_hotkeys, kind="gold", height=30, width=130).pack(
+            anchor="e", padx=12, pady=(4, 12))
+
+        # general ---------------------------------------------------------------------------------------
+        g = section("General")
+        row = tk.Frame(g, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(8, 4))
+        _lbl(row, "League", T.TEXT, 9, False, T.GLASS2).pack(side="left")
+        self.league = ttk.Combobox(row, state="readonly", width=22, values=["(auto)"])
+        self.league.set(cfg.get("league") or "(auto)")
+        self.league.pack(side="right")
+        self.league.bind("<<ComboboxSelected>>", self._league_changed)
+        threading.Thread(target=self._load_leagues, daemon=True).start()
+        toggle(g, "Open next to the item", "near_cursor")
+        toggle(g, "Animations", "animations", lambda on: setattr(app.anim, "enabled", on), hint="tab glide, graph draw-in")
+        toggle(g, "Re-search when filters change", "auto_search_on_change", hint="1.3 s delay")
+        toggle(g, "Never steal game focus", "no_focus_steal", hint="restart to apply")
+        self.margin = entry(g, "Close distance (px)", cfg.get("leave_margin", 70), 8)
+        self.margin.trace_add("write", lambda *a: self._num(self.margin, "leave_margin", 20, 600))
+        tk.Frame(g, bg=T.GLASS2, height=6).pack()
+
+        # trade search ------------------------------------------------------------------------------------
+        t = section("Trade search")
+        toggle(t, "One listing per seller", "collapse_listings", hint="a price-fixer fills one row, not ten")
+        row = tk.Frame(t, bg=T.GLASS2)
+        row.pack(fill="x", padx=12, pady=(4, 10))
+        _lbl(row, "Only listings newer than", T.TEXT, 9, False, T.GLASS2).pack(side="left")
+        self.listed = ttk.Combobox(row, state="readonly", width=12, values=[lbl for _, lbl in self.LISTED])
+        self.listed.set(dict(self.LISTED).get(cfg.get("listed_within") or "", "any time"))
+        self.listed.pack(side="right")
+        self.listed.bind("<<ComboboxSelected>>", self._listed_changed)
+
+        # economy -----------------------------------------------------------------------------------------
+        e = section("Economy")
+        self.refresh_min = entry(e, "poe.ninja refresh (minutes)", cfg.get("ninja_refresh_minutes", 60), 8)
+        self.refresh_min.trace_add("write", lambda *a: self._num(self.refresh_min, "ninja_refresh_minutes", 5, 720,
+                                                                 apply=self._apply_refresh))
+        tk.Frame(e, bg=T.GLASS2, height=6).pack()
+
+        # diagnostics ---------------------------------------------------------------------------------------
+        d = section("Diagnostics")
+        self.diag = tk.Text(d, height=14, bg=T.GLASS, fg=T.MUTED, relief="flat", font=(T.MONO, 8), wrap="word",
+                            highlightthickness=1, highlightbackground=T.EDGE, padx=8, pady=6, bd=0)
+        self.diag.pack(fill="x", padx=10, pady=10)
+        bar = tk.Frame(d, bg=T.GLASS2)
+        bar.pack(fill="x", padx=10, pady=(0, 10))
+        for text, cmd in (("Show last clipboard text", self.show_clipboard), ("Copy report", self.copy_report),
+                          ("Open folder", lambda: os.startfile(TMP) if hasattr(os, "startfile") else None)):
+            Button(bar, text, cmd, kind="glass", height=26, size=8).pack(side="left", padx=(0, 6))
+        _lbl(b, f"Shrimp Overlay {VERSION}  \u00b7  not affiliated with Grinding Gear Games", T.DIM, 8).pack(pady=16)
+
+    # -- updates ----------------------------------------------------------------------------------------------
+    def update_changed(self):
+        u = getattr(self.app, "updater", None)
+        if u is None:
+            self.upd_status.configure(text="Updates are checked in the installed app.", fg=T.MUTED)
+            self.upd_btn.configure(state="disabled")
+            return
+        st = u.status
+        msg = u.message or {"idle": "Press the button to check for a new version.", "checking": "Checking..."}.get(st, "")
+        self.upd_status.configure(text=msg, fg=T.AMBER if st == "error" else (T.GOLD_HI if st == "available" else T.TEXT))
+        label, enabled = {"available": (f"Install {u.info.version}" if u.info else "Install", True),
+                          "downloading": ("Downloading...", False), "ready": ("Installing...", False),
+                          "checking": ("Checking...", False)}.get(st, ("Check now", True))
+        self.upd_btn.configure(text=label, state="normal" if enabled else "disabled")
+        self.upd_btn.kind = "gold" if st == "available" else "glass"
+        self.upd_btn._render()
+        notes = (u.info.notes if (u.info and st in ("available", "downloading", "ready")) else "")
+        if notes:
+            self.upd_notes.configure(text=notes[:420] + ("..." if len(notes) > 420 else ""))
+            self.upd_notes.pack_forget()
+            self.upd_notes.pack(fill="x", padx=12, pady=(2, 4))
+        else:
+            self.upd_notes.pack_forget()
+        if st == "downloading":
+            self.upd_bar.pack_forget()
+            self.upd_bar.pack(fill="x", padx=12, pady=(2, 6), before=self.upd_notes if notes else None)
+            self.upd_bar.update_idletasks()
+            w = max(self.upd_bar.winfo_width(), 10)
+            self.upd_bar.delete("all")
+            self.upd_bar.create_rectangle(0, 0, w * u.progress, 4, fill=T.GOLD, outline="")
+        else:
+            self.upd_bar.pack_forget()
+
+    def _upd_button(self):
+        u = getattr(self.app, "updater", None)
+        if u is None:
+            return
+        if u.status == "available":
+            u.install_async(self.app.quit)
+        else:
+            u.check_async(manual=True)
+
+    def show_updates(self):
+        self.scroll.to_top()
+
+    # -- handlers -------------------------------------------------------------------------------------------------
+    def on_show(self):
+        self.refresh_diag()
+
+    def _load_leagues(self):
+        names = trade.list_leagues()
+        if names:
+            self.app.post(lambda: self.league.configure(values=["(auto)"] + names))
+
+    def _listed_changed(self, _e=None):
+        label = self.listed.get()
+        self.app.cfg["listed_within"] = next((k for k, lbl in self.LISTED if lbl == label), "")
+        save_config(self.app.cfg)
+
+    def _league_changed(self, _e=None):
+        v = self.league.get()
+        self.app.cfg["league"] = None if v == "(auto)" else v
+        save_config(self.app.cfg)
+        eng = self.app.engine
+        if eng and v != "(auto)":
+            eng.league = v
+            eng.ninja.league = v
+            eng.ninja.lists.clear()
+            self.app.header.set_league(v)
+            threading.Thread(target=eng.ninja.refresh_core, kwargs={"force": True}, daemon=True).start()
+
+    def _num(self, var, key, lo, hi, apply=None):
+        try:
+            v = int(float(var.get()))
+        except ValueError:
+            return
+        if lo <= v <= hi:
+            self.app.cfg[key] = v
+            save_config(self.app.cfg)
+            if apply:
+                apply(v)
+
+    def _apply_refresh(self, v):
+        if self.app.engine:
+            self.app.engine.ninja.interval = v
+
+    def _apply_hotkeys(self):
+        for name, var in self.hk.items():
+            self.app.cfg["hotkeys"][name] = var.get().strip().lower()
+        save_config(self.app.cfg)
+        if self.app.apply_hotkeys:
+            self.app.status(self.app.apply_hotkeys() or "Hotkeys applied", "ok")
+        price = self.app.tabs.get("price")
+        if price and hasattr(price, "refresh_hint"):
+            price.refresh_hint()
+
+    # -- diagnostics ------------------------------------------------------------------------------------------------
+    def report(self) -> str:
+        eng = self.app.engine
+        lines = [f"Shrimp Overlay {VERSION}",
+                 f"admin: {winutil.is_admin()}   (an elevated game window needs the overlay run as admin too)",
+                 f"clipboard backend: {'Windows' if clipboard.IS_WIN else 'not Windows'}",
+                 f"league: {getattr(eng, 'league', None)}   ninja: {getattr(getattr(eng, 'ninja', None), 'league', None)}"]
+        nj = getattr(eng, "ninja", None)
+        if nj and nj.lists:
+            div = nj.chaos_per_div()
+            lines.append("poe.ninja: " + ", ".join(f"{t}<-{nj.sources.get(t, '?')}" for t in list(nj.lists)[:6])
+                         + (f"   1 divine = {div:.0f}c" if div else ""))
+        elif nj and nj.last_error:
+            lines.append(f"poe.ninja: {nj.last_error}")
+        poller = getattr(self.app, "poller", None)
+        seen = getattr(poller, "last_seen", None)
+        lines.append("last hotkey seen (poller): " + (f"{seen[0]} {time.time() - seen[1]:.0f}s ago" if seen else "none yet"))
+        if eng and eng.timings:
+            lines.append(f"last check: {eng.timings}")
+        return "\n".join(lines)
+
+    def refresh_diag(self):
+        self._write(self.report() + "\n\n" + "\n".join(list(RING)[-6:]))
+
+    def _write(self, text):
+        self.diag.configure(state="normal")
+        self.diag.delete("1.0", "end")
+        self.diag.insert("end", text)
+        self.diag.configure(state="disabled")
+
+    def show_clipboard(self):
+        eng = self.app.engine
+        self._write(eng.clipboard_test() if eng else "Engine not ready.")
+
+    def copy_report(self):
+        text = self.report() + "\n\n" + "\n".join(RING)
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(text)
+        self.app.status("Report copied to clipboard", "ok")
