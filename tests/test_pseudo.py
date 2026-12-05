@@ -158,7 +158,7 @@ class TradeOptions(unittest.TestCase):
     def test_same_search_within_a_minute_is_not_sent_again(self):
         calls = []
         orig = trade._search_and_fetch
-        trade._search_and_fetch = lambda league, body, n: calls.append(1) or {"total": 3, "listings": []}
+        trade._search_and_fetch = lambda league, body, n, spread=False: calls.append(1) or {"total": 3, "listings": []}
         try:
             trade.clear_cache()
             a = trade.search_and_fetch("L", {"q": 1})
