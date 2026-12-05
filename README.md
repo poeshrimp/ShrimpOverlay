@@ -52,6 +52,12 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 ## Tabs
 * **Price** - the item with its real icon, price with floor / spread, trend graph, filters with range sliders, listings with whisper copy.
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
+* **Items** - uniques, *Corrupted* (pick a unique and scan: one trade search reads 40 corrupted copies and shows which
+  implicits sell for most), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
+  carry them, and *Bases* by influence and item level. Prices from poe.watch; low-confidence prices hidden.
+* **Loot filter retier** - the price check shows how your filter draws the item; click it to move the item to another
+  tier or hide it (right-click a card in the Div card explorer). An online FilterBlade filter is copied to
+  "<name> (Shrimp)" and your changes are re-applied whenever FilterBlade updates it.
 * **Trends** - the biggest risers and fallers over 24 hours or 7 days across every category (thin markets left
   out), and *Mechanics*: how the market for each league mechanic's loot (Harvest, Expedition, Delirium ...) is moving.
   It shows what the drops are worth, not how many you get per hour.

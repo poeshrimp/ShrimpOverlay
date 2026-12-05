@@ -405,7 +405,7 @@ class NavHeader(GlassHeader):
     there instead. Also plays the tab bar's role: `select(key)`, `current`."""
     H = 50
     BTN, GAP, EDGE_PAD = 30, 6, 10
-    TAB_ICONS = {"price": "price", "economy": "economy", "trends": "trends", "cards": "cards", "history": "history",
+    TAB_ICONS = {"price": "price", "economy": "economy", "trends": "trends", "items": "items", "cards": "cards", "history": "history",
                  "settings": "settings"}
 
     def __init__(self, master, animator, title, subtitle, tabs, on_select, on_hide, on_close, on_shine=None,
@@ -951,8 +951,8 @@ class RowTable(tk.Canvas):
                 color = T.GOLD
             elif kind == "text" and not c.get("color_key"):
                 color = T.MUTED if c.get("muted") else T.TEXT
-            self.create_text(x + (w - 8 if right else 4), cy, text=str(val), fill=color, anchor="e" if right else "w",
-                             font=(T.FONT, 9, "bold" if kind == "num" else "normal"))
+            self.create_text(x + (w - 8 if right else 4), cy, text=fx.elide(val, w - 12, 9, kind == "num"), fill=color,
+                             anchor="e" if right else "w", font=(T.FONT, 9, "bold" if kind == "num" else "normal"))
         elif kind == "item":
             size = self.row_h - 8
             ph = self._row_icon(r, size)
@@ -962,7 +962,8 @@ class RowTable(tk.Canvas):
             else:
                 self.create_rectangle(x + 6, cy - size / 2 + 2, x + 6 + size - 4, cy + size / 2 - 2,
                                       fill=T.GLASS2, outline=T.EDGE)
-            self.create_text(x + size + 16, cy, text=str(val or ""), fill=color, anchor="w", font=(T.FONT, 9))
+            self.create_text(x + size + 16, cy, text=fx.elide(val or "", w - size - 22), fill=color, anchor="w",
+                             font=(T.FONT, 9))
         elif kind == "money":
             if not val:
                 self.create_text(x + w - 8, cy, text="-", fill=T.DIM, anchor="e", font=(T.FONT, 8))

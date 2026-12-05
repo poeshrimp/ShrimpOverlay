@@ -1,0 +1,378 @@
+"""Items tab: uniques, corrupted implicits, Foulborn variants, vestigial modifiers and bases - prices from poe.watch,
+corrupted implicits from live trade listings (poe.watch does not track corrupted items)."""
+from __future__ import annotations
+
+import time
+import tkinter as tk
+import webbrowser
+from tkinter import ttk
+
+from .. import trends
+from .. import watch as W
+from . import theme as T
+from .fx import Button, Chip
+from .widgets import RowTable, TrendGraph, card, make_entry
+
+VIEWS = (("uniques", "Uniques"), ("corrupted", "Corrupted"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
+         ("bases", "Bases"))
+ALL = "All uniques"
+CAT_CHOICES = [ALL] + [W.CAT_LABELS[c] for c in W.UNIQUE_CATS]
+MINS = (("≥ 10c", 10.0), ("≥ 100c", 100.0), ("≥ 1 div", "div"))
+INFL_CHOICES = (("Any influence", "any"), ("No influence", "none"), ("Two influences", "double"),
+                *((n.title(), n) for n in W.INFLUENCES))
+ILVL_CHOICES = (("Any item level", 0), ("Item level 84+", 84), ("Item level 85+", 85), ("Item level 86", 86))
+SCAN_N = 40
+
+
+def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
+    return tk.Label(parent, text=text, fg=fg, bg=bg or parent.cget("bg"),
+                    font=(T.FONT, size, "bold" if bold else "normal"), **kw)
+
+
+def _c(v):
+    return T.fmt_amount(v) + "c" if v is not None else "-"
+
+
+def _change(r):
+    return trends.change_7d({"series": r.get("series"), "change": r.get("change")})
+
+
+class ItemsTab(tk.Frame):
+    def __init__(self, app, parent):
+        super().__init__(parent, bg=T.GLASS)
+        self.app = app
+        cfg = app.cfg
+        self.view = cfg.get("items_view", "corrupted")
+        self.min_key = cfg.get("items_min", MINS[0][0])
+        self.cats = None
+        self.influence, self.min_ilvl = "any", 0
+        self.query = ""
+        self.chips = {}
+        self._scan_for = None
+
+        bar = tk.Frame(self, bg=T.GLASS)
+        bar.pack(fill="x", padx=10, pady=(8, 2))
+        self._group(bar, "view", VIEWS, self.view, self._set_view)
+        refresh = tk.Label(bar, text="↻", fg=T.MUTED, bg=T.GLASS, font=(T.FONT, 12), cursor="hand2")
+        refresh.bind("<Enter>", lambda e: refresh.configure(fg=T.GOLD_HI))
+        refresh.bind("<Leave>", lambda e: refresh.configure(fg=T.MUTED))
+        refresh.bind("<Button-1>", lambda e: self.force_refresh())
+        refresh.pack(side="right", padx=4)
+
+        opts = tk.Frame(self, bg=T.GLASS)
+        opts.pack(fill="x", padx=10, pady=(2, 4))
+        self.cat_combo = ttk.Combobox(opts, state="readonly", width=13, values=CAT_CHOICES)
+        self.cat_combo.set(ALL)
+        self.cat_combo.bind("<<ComboboxSelected>>", self._cat_changed)
+        self.infl_combo = ttk.Combobox(opts, state="readonly", width=13, values=[l for l, _ in INFL_CHOICES])
+        self.infl_combo.set(INFL_CHOICES[0][0])
+        self.infl_combo.bind("<<ComboboxSelected>>", self._infl_changed)
+        self.ilvl_combo = ttk.Combobox(opts, state="readonly", width=13, values=[l for l, _ in ILVL_CHOICES])
+        self.ilvl_combo.set(ILVL_CHOICES[0][0])
+        self.ilvl_combo.bind("<<ComboboxSelected>>", self._ilvl_changed)
+        self.min_frame = tk.Frame(opts, bg=T.GLASS)
+        self._group(self.min_frame, "min", tuple((k, k) for k, _ in MINS), self.min_key, self._set_min)
+        self.search = tk.StringVar()
+        ent = make_entry(opts, self.search, width=14)
+        ent.configure(bg=T.GLASS2)
+        ent.pack(side="right", ipady=3)
+        app.bind_entry(ent)
+        self.search.trace_add("write", lambda *a: self._search_changed())
+        self._opts = opts
+
+        self.table = RowTable(self, [], row_h=30, on_select=self._selected, height=300, icons=app.icons)
+        self.table.pack(fill="both", expand=True, padx=10, pady=2)
+        self.info = _lbl(self, "", T.MUTED, 8, anchor="w", justify="left", wraplength=560)
+        self.info.pack(fill="x", padx=12)
+        self.detail = card(self)
+        self.detail.pack(fill="x", padx=10, pady=(4, 4))
+        self.graph = TrendGraph(self.detail, app.anim, width=560, height=118)
+        self.panel = tk.Frame(self.detail, bg=T.GLASS2)
+        self.note = _lbl(self, "", T.DIM, 8, anchor="w", justify="left", wraplength=560)
+        self.note.pack(fill="x", padx=12, pady=(0, 6))
+        self._layout()
+
+    # -- options ---------------------------------------------------------------------------------------------------
+    def _group(self, parent, name, options, current, on_pick):
+        chips = {}
+        for value, text in options:
+            c = Chip(parent, text, value == current, None, T.GOLD)
+            c.unbind("<Button-1>")
+            c.bind("<Button-1>", lambda e, v=value: on_pick(v))
+            c.pack(side="left", padx=(0, 4))
+            chips[value] = c
+        self.chips[name] = chips
+
+    def _mark(self, name, value):
+        for v, c in self.chips[name].items():
+            c.on = v == value
+            c._style()
+
+    def _layout(self):
+        for w in (self.cat_combo, self.infl_combo, self.ilvl_combo, self.min_frame):
+            w.pack_forget()
+        if self.view == "bases":
+            self.infl_combo.pack(side="left", padx=(0, 6))
+            self.ilvl_combo.pack(side="left", padx=(0, 6))
+        elif self.view != "vestigial":
+            self.cat_combo.pack(side="left", padx=(0, 8))
+        self.min_frame.pack(side="left")
+        cols = {
+            "uniques": [dict(key="name", title="UNIQUE", w=236, kind="item"),
+                        dict(key="group", title="TYPE", w=90, kind="text", muted=True),
+                        dict(key="price", title="PRICE", w=72, kind="num"), dict(key="chg", title="7D", w=62, kind="pct"),
+                        dict(key="series", title="7 DAYS", w=80, kind="spark")],
+            "corrupted": [dict(key="name", title="UNIQUE  (select, then scan its corruptions)", w=300, kind="item"),
+                          dict(key="group", title="TYPE", w=90, kind="text", muted=True),
+                          dict(key="price", title="UNCORRUPTED", w=96, kind="num")],
+            "foulborn": [dict(key="name", title="FOULBORN VARIANT", w=272, kind="item"),
+                         dict(key="price", title="PRICE", w=70, kind="num"),
+                         dict(key="normal", title="NORMAL", w=66, kind="text", muted=True, anchor="e"),
+                         dict(key="ratio", title="VS NORMAL", w=78, kind="text", anchor="e", color_key="ratio_col"),
+                         dict(key="chg", title="7D", w=58, kind="pct")],
+            "vestigial": [dict(key="name", title="VESTIGIAL MODIFIER", w=232, kind="text"),
+                          dict(key="best", title="BEST ITEM", w=170, kind="text", muted=True),
+                          dict(key="price", title="PRICE", w=70, kind="num"),
+                          dict(key="n", title="ITEMS", w=50, kind="text", anchor="e", muted=True)],
+            "bases": [dict(key="name", title="BASE", w=200, kind="item"),
+                      dict(key="infl", title="INFLUENCE", w=130, kind="text", muted=True),
+                      dict(key="ilvl", title="ILVL", w=44, kind="text", anchor="e"),
+                      dict(key="price", title="PRICE", w=72, kind="num"), dict(key="chg", title="7D", w=60, kind="pct")],
+        }[self.view]
+        self.table.cols = cols
+        self.graph.pack_forget()
+        self.panel.pack_forget()
+        if self.view in ("corrupted", "vestigial"):
+            self.panel.pack(fill="x", padx=8, pady=6)
+            self._clear_panel("Select a unique to see which corrupted implicits sell for most."
+                              if self.view == "corrupted" else "Select a modifier to see every unique that has it.")
+        else:
+            self.graph.pack(fill="x", padx=2, pady=2)
+            self.graph.clear("Select a row to see its 7-day trend")
+
+    def _set_view(self, v):
+        self.view = self.app.cfg["items_view"] = v
+        self._mark("view", v)
+        self.info.configure(text="")
+        self._layout()
+        self.on_show()
+
+    def _set_min(self, v):
+        self.min_key = self.app.cfg["items_min"] = v
+        self._mark("min", v)
+        self.rebuild()
+
+    def _cat_changed(self, _e=None):
+        lbl = self.cat_combo.get()
+        self.cats = None if lbl == ALL else {k for k, v in W.CAT_LABELS.items() if v == lbl}
+        self.rebuild()
+
+    def _infl_changed(self, _e=None):
+        self.influence = dict(INFL_CHOICES)[self.infl_combo.get()]
+        self.rebuild()
+
+    def _ilvl_changed(self, _e=None):
+        self.min_ilvl = dict(ILVL_CHOICES)[self.ilvl_combo.get()]
+        self.rebuild()
+
+    def _search_changed(self):
+        self.query = self.search.get().strip()
+        self.rebuild()
+
+    # -- data ------------------------------------------------------------------------------------------------------
+    @property
+    def store(self):
+        eng = self.app.engine
+        return getattr(eng, "watch", None) if eng else None
+
+    def _league(self):
+        eng = self.app.engine
+        return (eng.league or eng.ninja.league or "Standard") if eng else "Standard"
+
+    def _keys(self):
+        return {"bases": ("bases",), "vestigial": ("vestigial",)}.get(self.view, W.UNIQUE_CATS)
+
+    def on_show(self):
+        st = self.store
+        if st is not None:
+            st.load_async(self._keys(), self._league(), lambda: self.app.post(self.data_updated))
+        self.rebuild()
+
+    def data_updated(self):
+        if self.winfo_ismapped():
+            self.rebuild()
+
+    def force_refresh(self):
+        st = self.store
+        if st is not None:
+            self.note.configure(text="Refreshing from poe.watch...")
+            st.load_async(self._keys(), self._league(), lambda: self.app.post(self.data_updated), force=True)
+
+    def _min_chaos(self):
+        v = dict(MINS).get(self.min_key, 10.0)
+        if v == "div":
+            eng = self.app.engine
+            return (eng.ninja.chaos_per_div() if eng and eng.ninja else 0) or 150.0
+        return v
+
+    def rebuild(self):
+        st = self.store
+        if st is None:
+            return
+        keys = self._keys()
+        mn, q = self._min_chaos(), self.query
+        rows = []
+        if self.view == "vestigial":
+            for m in W.vestigial(st.data.get("vestigial"), mn, q):
+                top = m["items"][0]
+                rows.append({"_id": m["mod"], "name": " ".join(m["mod"].split()), "best": top.get("name", ""),
+                             "price": _c(m["best"]),
+                             "n": str(m["n"]), "_mod": m})
+        elif self.view == "bases":
+            for r in W.bases(st.data.get("bases") or [], self.influence, self.min_ilvl, mn, q)[:500]:
+                rows.append({"_id": (r["name"], tuple(r["influences"]), r["ilvl"]), "name": r["name"],
+                             "icon": r["icon"], "infl": " + ".join(i.title() for i in r["influences"]) or "-",
+                             "ilvl": str(r["ilvl"] or "-"), "price": _c(r["chaos"]), "chg": _change(r),
+                             "series": r["series"], "_rec": r})
+        else:
+            recs = st.records(keys)
+            if self.view == "foulborn":
+                for r in W.foulborn(recs, self.cats, mn, q)[:500]:
+                    ratio = r["ratio"]
+                    rows.append({"_id": r["id"], "name": W.label(r), "icon": r["icon"], "price": _c(r["chaos"]),
+                                 "normal": _c(r["normal"]), "ratio": f"×{ratio:.1f}" if ratio else "-",
+                                 "ratio_col": T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1
+                                                                                        else T.TEXT),
+                                 "chg": _change(r), "_rec": r})
+            elif self.view == "corrupted":
+                for r in W.plain_uniques(recs, self.cats, mn, q)[:500]:
+                    name = r["unique"] + (f"  ·  {r['variants']} variants, from" if r["variants"] > 1 else "")
+                    rows.append({"_id": r["unique"], "name": name, "icon": r["icon"],
+                                 "group": r["group"].replace("twohand", "2h ").replace("onehand", "1h "),
+                                 "price": _c(r["chaos"]), "_rec": {**r, "name": r["unique"]}})
+            else:
+                for r in W.uniques(recs, self.cats, mn, q)[:500]:
+                    rows.append({"_id": r["id"], "name": W.label(r), "icon": r["icon"],
+                                 "group": r["group"].replace("twohand", "2h ").replace("onehand", "1h "),
+                                 "price": _c(r["chaos"]), "chg": _change(r), "series": r["series"], "_rec": r})
+        self.table.set_rows(rows, keep_selection=True)
+        missing = st.missing(keys)
+        err = "; ".join(st.errors[k] for k in keys if k in st.errors)
+        stamp = max((st.updated.get(k, 0) for k in keys), default=0)
+        when = time.strftime("%H:%M", time.localtime(stamp)) if stamp else "-"
+        what = {"uniques": "Unique prices", "corrupted": "Corrupted implicits come from live trade listings "
+                "(one search when you scan) - uncorrupted prices", "foulborn": "Foulborn variants against the normal "
+                "unique", "vestigial": "Uniques by vestigial modifier", "bases": "Bases by influence and item level"
+                }[self.view]
+        if missing and st.busy():
+            text = f"Loading {', '.join(missing)} from poe.watch..."
+        elif missing and err:
+            text = f"poe.watch is not answering ({err})."
+        else:
+            text = (f"{what} · poe.watch {self._league()}, updated {when} · low-confidence prices hidden"
+                    + (f" · {err}" if err else ""))
+        self.note.configure(text=text)
+
+    # -- selection -------------------------------------------------------------------------------------------------
+    def _selected(self, i, row):
+        if "_mod" in row:
+            self._show_vestigial(row["_mod"])
+            return
+        r = row["_rec"]
+        bits = [W.label(r)]
+        if r.get("listings"):
+            bits.append(f"{r['listings']:,} listed")
+        if r.get("implicits"):
+            bits.append("implicit: " + "; ".join(r["implicits"][:2]))
+        if self.view == "foulborn" and row.get("ratio") != "-":
+            bits.append(f"{row['ratio']} the normal {r['unique']} ({row['normal']})")
+        self.info.configure(text="  ·  ".join(bits))
+        if self.view == "corrupted":
+            self._scan_panel(r)
+        elif r.get("series"):
+            self.graph.set_data(r["series"], ("7 days ago", "now"), title=f"{r['name']} · poe.watch", kind="trend")
+        else:
+            self.graph.clear("No 7-day history for this item")
+
+    def _clear_panel(self, text=None):
+        for w in self.panel.winfo_children():
+            w.destroy()
+        if text:
+            _lbl(self.panel, text, T.DIM, 9).pack(anchor="w", pady=4)
+
+    def _show_vestigial(self, m):
+        self._clear_panel()
+        self.info.configure(text=f"{' '.join(m['mod'].split())}  ·  {m['n']} unique{'s' if m['n'] != 1 else ''} "
+                                 "with it")
+        for it in m["items"][:8]:
+            line = tk.Frame(self.panel, bg=T.GLASS2)
+            line.pack(fill="x")
+            _lbl(line, it.get("name", ""), T.rarity_color("unique"), 9).pack(side="left")
+            _lbl(line, (it.get("group") or "").title(), T.DIM, 8).pack(side="left", padx=8)
+            _lbl(line, _c(float(it.get("mean") or 0)), T.GOLD, 9, True).pack(side="right")
+        if m["n"] > 8:
+            _lbl(self.panel, f"+{m['n'] - 8} more", T.DIM, 8).pack(anchor="w")
+
+    def _scan_panel(self, r):
+        self._scan_for = r["name"]
+        self._clear_panel()
+        head = tk.Frame(self.panel, bg=T.GLASS2)
+        head.pack(fill="x")
+        _lbl(head, f"Corrupted {r['name']}", T.rarity_color("unique"), 10, True).pack(side="left")
+        Button(head, "Scan corruptions", lambda: self._scan(r), kind="gold", height=26, size=8).pack(side="right")
+        _lbl(self.panel, f"Reads the {SCAN_N} cheapest corrupted copies listed now (one trade search) and groups them by "
+                         "the implicit the corruption gave them.", T.DIM, 8, wraplength=540, justify="left"
+             ).pack(anchor="w", pady=(4, 0))
+
+    def _scan(self, r, force=False):
+        eng = self.app.engine
+        if not eng:
+            return
+        self._clear_panel("Searching corrupted listings...")
+        eng.scan_corruptions(r["name"], r.get("implicits"), lambda res, rows: self._scan_done(r, res, rows), force)
+
+    def _scan_done(self, r, res, rows):
+        if self._scan_for != r["name"] or self.view != "corrupted":
+            return
+        self._clear_panel()
+        if res is None:
+            _lbl(self.panel, f"Search failed: {rows}", T.CORAL, 9, wraplength=540, justify="left").pack(anchor="w")
+            return
+        head = tk.Frame(self.panel, bg=T.GLASS2)
+        head.pack(fill="x", pady=(0, 4))
+        _lbl(head, f"{res['total']:,} corrupted {r['name']} listed · {len(res['listings'])} read, spread over the "
+                   f"cheapest {min(res['total'], 100)}", T.MUTED, 8).pack(side="left")
+        if res.get("url"):
+            link = _lbl(head, "open on trade site ↗", T.GOLD, 8, cursor="hand2")
+            link.pack(side="right")
+            link.bind("<Button-1>", lambda e: webbrowser.open(res["url"]))
+        if not rows:
+            _lbl(self.panel, "No corrupted copies listed right now.", T.DIM, 9).pack(anchor="w")
+            return
+        plain_c = next((g for g in rows if g["implicit"] == "no new implicit"), None)
+        if plain_c and plain_c["n"] >= 2:                          # same search, same variant mix: the fairest base
+            plain, ref = plain_c["floor"], "VS NO NEW IMPLICIT"
+        else:
+            plain, ref = r["chaos"], "VS UNCORRUPTED"
+        _lbl(self.panel, ("Compared with corrupted copies that kept the normal implicit "
+                          f"(from {_c(plain)}) - prices mix all variants of the unique."
+                          if ref != "VS UNCORRUPTED" else
+                          f"Compared with poe.watch's uncorrupted price ({_c(plain)}) - a unique with variants "
+                          "can differ a lot."), T.DIM, 8, wraplength=540, justify="left").pack(anchor="w", pady=(0, 3))
+        grid = tk.Frame(self.panel, bg=T.GLASS2)                  # one grid: headers and rows share the columns
+        grid.pack(fill="x")
+        grid.columnconfigure(0, weight=1)
+        for i, px in ((1, 52), (2, 84), (3, 118)):
+            grid.columnconfigure(i, minsize=px)
+        for i, text in enumerate(("IMPLICIT FROM CORRUPTION", "LISTED", "FROM", ref)):
+            _lbl(grid, text, T.DIM, 7, True).grid(row=0, column=i, sticky="w" if i == 0 else "e")
+        for n, g in enumerate(rows[:8], start=1):
+            ratio = (g["floor"] / plain) if plain and g["floor"] else None
+            col = T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1 else T.TEXT)
+            _lbl(grid, g["implicit"], T.TEXT if g["implicit"] != "no new implicit" else T.DIM, 9, anchor="w",
+                 wraplength=330, justify="left").grid(row=n, column=0, sticky="w")
+            _lbl(grid, str(g["n"]), T.MUTED, 9).grid(row=n, column=1, sticky="e")
+            _lbl(grid, _c(g["floor"]), T.GOLD, 9, True).grid(row=n, column=2, sticky="e")
+            _lbl(grid, f"×{ratio:.1f}" if ratio else "-", col, 9, True).grid(row=n, column=3, sticky="e")
+        if len(rows) > 8:
+            _lbl(self.panel, f"+{len(rows) - 8} more implicits", T.DIM, 8).pack(anchor="w")

@@ -493,6 +493,46 @@ class UIFlow(unittest.TestCase):
         self.assertEqual((ctx["class"], ctx["base"], ctx["rarity"], ctx["ilvl"], ctx["corrupted"]),
                          ("Belts", "Studded Belt", "Unique", 84, True))
 
+    def test_items_tab_views_and_corruption_scan(self):
+        from shrimp import watch as W
+        from shrimp.ui.tab_items import ItemsTab
+
+        def rec(name, mean, group="belts", **kw):
+            return W.norm({"id": abs(hash(name)) % 99999, "name": name, "group": group, "mean": mean,
+                           "history": [mean] * 7, "implicits": kw.get("implicits"), "influences": kw.get("infl", ""),
+                           "itemLevel": kw.get("ilvl", 0), "activeListingCount": 20}, kw.get("cat", "accessory"))
+        def no_net(url):
+            raise AssertionError("tests must not touch the network")
+        self.eng.watch = W.WatchStore(fetch=no_net)
+        self.eng.watch.data = {"accessory": [rec("Headhunter", 60000, implicits=["+(25-40) to maximum Life"]),
+                                             rec("Foulborn Headhunter (Minimap Icons)", 150000)],
+                               "weapon": [], "armour": [], "jewel": [], "flask": [],
+                               "bases": [rec("Stygian Vise", 900, infl="elder,shaper", ilvl=86, cat="bases")],
+                               "vestigial": [{"template": "# to Level of Socketed Gems",
+                                              "items": [{"name": "Dear", "mean": 900}]}]}
+        t = ItemsTab(self.app, self.app.content)
+        scans = []
+        self.eng.scan_corruptions = lambda name, imps, done, force=False: scans.append((name, imps, done))
+        t._set_view("corrupted")
+        self.assertEqual([r["name"] for r in t.table.rows], ["Headhunter"])        # plain uniques only
+        t._selected(0, t.table.rows[0])
+        t._scan(t.table.rows[0]["_rec"])
+        self.assertEqual(scans[0][:2], ("Headhunter", ["+(25-40) to maximum Life"]))
+        res = {"total": 12, "listings": [{}] * 3, "url": "https://example.invalid/trade"}
+        scans[0][2](res, [{"implicit": "+1 to Level of Socketed Gems", "n": 2, "floor": 150000.0}])
+        t._set_view("foulborn")
+        row = t.table.rows[0]
+        self.assertEqual(row["ratio"], "×2.5")                               # 150k vs the normal 60k
+        t._set_view("vestigial")
+        self.assertEqual(t.table.rows[0]["best"], "Dear")
+        t._selected(0, t.table.rows[0])
+        t._set_view("bases")
+        self.assertEqual(t.table.rows[0]["infl"], "Elder + Shaper")
+        t.infl_combo.get = lambda: "No influence"
+        t._infl_changed()
+        self.assertEqual(t.table.rows, [])
+        self.assertIn("poe.watch", t.note.cget("text"))
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

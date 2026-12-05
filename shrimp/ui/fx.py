@@ -34,6 +34,32 @@ def text_width(text: str, size: int = 9, bold: bool = False, family: str | None 
         return int(len(text) * size * 0.64)
 
 
+_elided = {}
+
+
+def elide(text: str, max_px: int, size: int = 9, bold: bool = False, family: str | None = None) -> str:
+    """text cut with an ellipsis so it fits max_px (cached; table cells redraw often)."""
+    text = str(text)
+    key = (text, int(max_px), size, bold, family)
+    hit = _elided.get(key)
+    if hit is not None:
+        return hit
+    out = text
+    if max_px > 0 and text_width(text, size, bold, family) > max_px:
+        lo, hi = 0, len(text)
+        while lo < hi:                                   # longest prefix that fits together with the ellipsis
+            mid = (lo + hi + 1) // 2
+            if text_width(text[:mid].rstrip() + "…", size, bold, family) <= max_px:
+                lo = mid
+            else:
+                hi = mid - 1
+        out = text[:lo].rstrip() + "…"
+    if len(_elided) > 5000:
+        _elided.clear()
+    _elided[key] = out
+    return out
+
+
 def to_photo(img):
     """PIL RGBA -> Tk PhotoImage (ImageTk when available, PNG data otherwise)."""
     try:

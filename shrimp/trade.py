@@ -317,25 +317,35 @@ def clear_cache():
     _CACHE.clear()
 
 
-def search_and_fetch(league, body, n_fetch=10):
+def search_and_fetch(league, body, n_fetch=10, spread=False):
     """-> dict(id, total, listings, url). Listings are normalised dicts.
 
     The same search within a minute is answered from memory: re-opening an item (or History > Re-check) does not
     spend the trade site's rate limit, and the listings cannot have changed much."""
-    key = ("search", league, json.dumps(body, sort_keys=True), n_fetch)
+    key = ("search", league, json.dumps(body, sort_keys=True), n_fetch, spread)
     hit = _cache_get(key)
     if hit is not None:
         hit["cached"] = True
         return hit
-    res = _search_and_fetch(league, body, n_fetch)
+    res = _search_and_fetch(league, body, n_fetch, spread)
     _cache_put(key, res)
     return res
 
 
-def _search_and_fetch(league, body, n_fetch):
+def spread_ids(ids, n):
+    """n ids spread evenly over the result list (cheapest to dearest of what the search returned)."""
+    if len(ids) <= n:
+        return list(ids)
+    step = len(ids) / n
+    return [ids[int(i * step)] for i in range(n)]
+
+
+def _search_and_fetch(league, body, n_fetch, spread=False):
     r = request("POST", f"{API}/search/{urllib.parse.quote(league)}", data=json.dumps(body))
     data = _json_or_error(r, "search")
     sid, ids, total = data.get("id"), data.get("result", []), data.get("total", 0)
+    if spread:
+        ids = spread_ids(ids, n_fetch)
     listings = []
     for i in range(0, min(len(ids), n_fetch), 10):
         chunk = ids[i:i + 10][: n_fetch - i]

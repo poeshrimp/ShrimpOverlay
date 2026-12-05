@@ -28,6 +28,8 @@ class Engine:
     def __init__(self, cfg, ui):
         self.cfg, self.ui = cfg, ui
         self.ninja = NinjaStore(cfg.get("ninja_refresh_minutes", 60))
+        from .watch import WatchStore
+        self.watch = WatchStore()                 # poe.watch prices for the Items tab
         self.item_idx = None
         self.stat_idx = None
         self.pseudo = {}
@@ -502,6 +504,35 @@ class Engine:
                 self._lf_busy = False
                 self.ui.post(self.ui.economy_updated)
         threading.Thread(target=run, daemon=True, name="lootfilter").start()
+
+    # -- Items tab: corrupted implicits from live listings --------------------------------------------------------------
+    CORRUPT_CACHE_S = 3600
+
+    def scan_corruptions(self, name, normal_implicits, done, force=False):
+        """One trade search for corrupted copies of a unique (cheapest first, 40 listings), grouped by the implicit
+        the corruption added. done(result | None, rows | error text) runs on the UI thread."""
+        from . import watch
+        cache = self.__dict__.setdefault("_corrupt_cache", {})
+        hit = cache.get(name)
+        if hit and not force and time.time() - hit[0] < self.CORRUPT_CACHE_S:
+            self.ui.post(lambda: done(hit[1], hit[2]))
+            return
+
+        def run():
+            try:
+                idx = getattr(self, "item_idx", None)
+                ent = (idx.by_name.get(items.norm(name)) or [{}])[0] if idx else {}
+                body = watch.corrupted_query(name, ent.get("type"), online=True)
+                league = self.league or self.ninja.league
+                res = trade.search_and_fetch(league, body, n_fetch=40, spread=True)
+                rows = watch.corruption_summary(res["listings"], normal_implicits,
+                                                lambda l: trade.to_chaos(l, self.ninja.rates))
+                cache[name] = (time.time(), res, rows)
+                self.ui.post(lambda: done(res, rows))
+            except Exception as exc:
+                log.info("corruption scan for %s failed: %s", name, exc)
+                self.ui.post(lambda: done(None, str(exc)))
+        threading.Thread(target=run, daemon=True, name="corrupt-scan").start()
 
     # -- retier / hide in your loot filter ----------------------------------------------------------------------------
     def filter_editable(self):

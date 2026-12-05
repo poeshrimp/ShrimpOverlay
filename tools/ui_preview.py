@@ -206,7 +206,7 @@ def main(out):
         app.tabs["price"]._show_idle()
     except ImportError:
         pass
-    for key in ("price", "economy", "trends", "cards", "history", "settings"):
+    for key in ("price", "economy", "trends", "items", "cards", "history", "settings"):
         app.show_tab(key)
         if key == "cards":
             app.tabs["cards"].set_view("map")
