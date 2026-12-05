@@ -68,8 +68,45 @@ FETCHED = {"id": "x", "listing": {"price": {"amount": 40, "currency": "chaos"}, 
                     "craftedMods": ["+15% to Cold Resistance"],
                     "sockets": [{"group": 0, "sColour": "R"}, {"group": 0, "sColour": "G"}, {"group": 1, "sColour": "B"}]}}
 
+FETCHED_NEW = {"id": "y", "listing": FETCHED["listing"], "item": {   # the trade site's current shape (Dec 2026)
+    "name": "Cataclysm Hand", "typeLine": "Apothecary's Gloves", "baseType": "Apothecary's Gloves", "rarity": "Rare",
+    "frameType": 2, "ilvl": 84, "identified": True, "note": "~b/o 80 chaos",
+    "sockets": [{"group": 0, "attr": "I", "sColour": "B"}],
+    "properties": [{"name": "Armour", "values": [["156", 1]], "type": 16},
+                   {"name": "Energy Shield", "values": [["44", 1]], "type": 18},
+                   {"name": "Requires nothing", "values": [["1", 0]]}],
+    "implicitMods": [{"description": "+16% to Damage over Time Multiplier", "domain": "implicit",
+                      "mods": [{"level": 85, "magnitudes": [{"min": "14", "max": "18"}]}]}],
+    "explicitMods": [
+        {"description": "+12 to Dexterity", "domain": "explicit",
+         "mods": [{"name": "of the Mongoose", "tier": "S10", "magnitudes": [{"min": "8", "max": "12"}]}]},
+        {"description": "+44 to Armour\n+14 to maximum Energy Shield", "domain": "explicit",
+         "mods": [{"name": "Sanctified", "tier": "P2", "magnitudes": [{"min": "28", "max": "48"},
+                                                                    {"min": "13", "max": "22"}]}]},
+        {"description": "+59 to maximum Life", "flags": {"crafted": True}, "domain": "crafted",
+         "mods": [{"name": "Upgraded", "tier": "R4", "magnitudes": [{"min": "56", "max": "70"}]}]}],
+    "extended": {"ar": 187, "es": 53, "text": "SXRlbQ=="}}}
+
 
 class ListedItem(unittest.TestCase):
+    def test_current_trade_format_keeps_every_mod_with_tier_and_rolls(self):
+        info = trade.parse_listing(FETCHED_NEW)["item"]
+        got = [(m["kind"], m["text"], m["tier"], m["ranges"]) for m in info["mods"]]
+        self.assertEqual(got, [
+            ("implicit", "+16% to Damage over Time Multiplier", "", "14–18"),
+            ("explicit", "+12 to Dexterity", "S10", "8–12"),
+            ("explicit", "+44 to Armour", "P2", "28–48, 13–22"),       # hybrid: rolls once
+            ("explicit", "+14 to maximum Energy Shield", "P2", ""),
+            ("crafted", "+59 to maximum Life", "R4", "56–70")])
+        self.assertEqual(info["affixes"], {"prefix": 1, "suffix": 1})          # the hybrid counts once
+        self.assertEqual(info["props"], [("Armour", "156"), ("Energy Shield", "44")])
+        self.assertEqual(info["note"], "~b/o 80 chaos")
+
+    def test_odd_entries_are_skipped_not_fatal(self):
+        item = dict(FETCHED_NEW["item"], explicitMods=[None, 5, {"domain": "explicit"}, "+1 to Strength"])
+        self.assertEqual([m["text"] for m in trade.item_details(item)["mods"]],
+                         ["+16% to Damage over Time Multiplier", "+1 to Strength"])
+
     def test_details_are_kept_with_the_listing(self):
         lst = trade.parse_listing(FETCHED)
         info = lst["item"]

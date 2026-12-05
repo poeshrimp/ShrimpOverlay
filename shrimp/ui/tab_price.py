@@ -6,6 +6,7 @@ import threading
 import tkinter as tk
 
 from .. import pseudo, trade
+from ..config import log
 from ..filters import or_ids, slider_domain
 from ..statmatch import extract_numbers, norm_stat
 from . import theme as T
@@ -490,28 +491,36 @@ class PriceTab(tk.Frame):
         btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
         _lbl(f, age_text(l.get("indexed", "")), T.DIM, 8, False, T.GLASS2).pack(side="right", padx=4)
         if not info:
-            return
+            return outer
         detail = {"frame": None}
 
         def toggle(_e=None):
             if detail["frame"] is not None:
-                detail["frame"].destroy()
+                if detail["frame"].winfo_exists():
+                    detail["frame"].destroy()
                 detail["frame"] = None
                 seller.configure(text=l.get("account", "")[:24] + "  ▾", fg=T.MUTED)
                 return
-            detail["frame"] = self._listing_detail(outer, info, wanted)
+            try:
+                detail["frame"] = self._listing_detail(outer, info, wanted)
+            except Exception:
+                log.exception("listing details failed")
+                for w in outer.winfo_children()[1:]:          # never leave half a panel behind
+                    w.destroy()
+                return
             seller.configure(text=l.get("account", "")[:24] + "  ▴", fg=T.TEXT)
         outer.toggle_detail = toggle
-        for w in (f, seller, m) + tuple(f.winfo_children()):
+        for w in {f, seller, m, *f.winfo_children()}:     # a set: each widget bound once, one click = one toggle
             if w is not btn:
                 w.configure(cursor="hand2")
                 w.bind("<Button-1>", toggle, add="+")
+        return outer
 
     def _listing_detail(self, parent, info, wanted):
-        """The listed item, as its tooltip would show it: name, base, item level, sockets, mods. A mod that one of
-        your ticked filters searched for is marked, so you can see what else this copy has (or lacks)."""
+        """The listed item, as its tooltip would show it: name, base, properties, item level, sockets and every modifier
+        with its tier and roll range. A mod that one of your ticked filters searched for gets a gold check, so you can
+        see what else this copy has (or lacks) and why it costs what it costs."""
         d = tk.Frame(parent, bg=T.GLASS, highlightthickness=1, highlightbackground=T.EDGE)
-        d.pack(fill="x", padx=(14, 4), pady=(0, 2))
         head = tk.Frame(d, bg=T.GLASS)
         head.pack(fill="x", padx=10, pady=(6, 2))
         col = T.rarity_color(info.get("rarity"))
@@ -526,6 +535,9 @@ class PriceTab(tk.Frame):
             facts.append(f"{info['links']}L")
         elif info.get("sockets"):
             facts.append(info["sockets"])
+        aff = info.get("affixes")
+        if aff:
+            facts.append(f"{aff['prefix']} prefix · {aff['suffix']} suffix")
         line = tk.Frame(d, bg=T.GLASS)
         line.pack(fill="x", padx=10)
         if facts:
@@ -534,16 +546,35 @@ class PriceTab(tk.Frame):
             _lbl(line, fl.title(), T.FLAG_COLORS.get(fl, T.MUTED), 8).pack(side="left", padx=(8, 0))
         if not info.get("identified", True):
             _lbl(line, "Unidentified", T.CORAL, 8).pack(side="left", padx=(8, 0))
-        for mod in info.get("mods") or ():
+        props = info.get("props") or ()
+        if props:
+            pl = tk.Frame(d, bg=T.GLASS)
+            pl.pack(fill="x", padx=10, pady=(2, 0))
+            for name, val in props:
+                _lbl(pl, name, T.DIM, 8).pack(side="left")
+                _lbl(pl, val, T.TEXT, 8, True).pack(side="left", padx=(3, 10))
+        mods = info.get("mods") or ()
+        if mods:
+            tk.Frame(d, bg=T.EDGE, height=1).pack(fill="x", padx=10, pady=(4, 2))
+        last_kind = None
+        for mod in mods:
+            if last_kind == "implicit" and mod["kind"] != "implicit":
+                tk.Frame(d, bg=T.EDGE, height=1).pack(fill="x", padx=24, pady=2)
+            last_kind = mod["kind"]
             row = tk.Frame(d, bg=T.GLASS)
             row.pack(fill="x", padx=10)
             hit = norm_stat(mod["text"]) in wanted
             _lbl(row, "✓" if hit else "", T.GOLD, 8, True, width=2).pack(side="left")
+            _lbl(row, mod.get("tier") or "", T.GOLD if (mod.get("tier") or "")[1:] in ("1", "2") else T.DIM, 7,
+                 False, width=4, anchor="w").pack(side="left")
+            if mod.get("ranges"):
+                _lbl(row, f"({mod['ranges']})", T.DIM, 8).pack(side="right")
             _lbl(row, mod["text"], T.MOD_COLORS.get(mod["kind"], T.TEXT), 8, False, anchor="w", justify="left",
-                 wraplength=470).pack(side="left", fill="x")
+                 wraplength=400).pack(side="left", fill="x")
         if info.get("note"):
-            _lbl(d, info["note"], T.DIM, 8).pack(anchor="w", padx=10)
+            _lbl(d, info["note"], T.DIM, 8).pack(anchor="w", padx=10, pady=(2, 0))
         tk.Frame(d, bg=T.GLASS, height=4).pack()
+        d.pack(fill="x", padx=(14, 4), pady=(0, 2))       # shown only once it is complete
         return d
 
     def _copy(self, l, btn):

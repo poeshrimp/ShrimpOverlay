@@ -64,6 +64,45 @@ class UIFlow(unittest.TestCase):
             self.app.add_tab(k, t)
         self.app.start()
 
+    def test_listing_details_open_and_close_once_per_click(self):
+        pt = self.tabs["price"]
+        made, killed = [], []
+
+        class Panel:
+            def winfo_exists(self):
+                return True
+
+            def destroy(self):
+                killed.append(self)
+
+        def detail(parent, info, wanted):
+            made.append(info)
+            return Panel()
+        pt._listing_detail = detail
+        outer = pt._listing_row({"amount": 5, "currency": "chaos", "account": "A#1", "item": {"mods": []}})
+        for _ in range(3):
+            outer.toggle_detail()
+        self.assertEqual((len(made), len(killed)), (2, 1))      # open, close, open: never two panels
+
+    def test_a_failing_details_panel_stays_closed(self):
+        pt = self.tabs["price"]
+        calls = []
+
+        def broken(*a):
+            calls.append(1)
+            raise ValueError("bad item")
+        pt._listing_detail = broken
+        outer = pt._listing_row({"amount": 5, "currency": "chaos", "account": "A#1", "item": {"mods": []}})
+        outer.toggle_detail()
+        outer.toggle_detail()
+        self.assertEqual(len(calls), 2)                        # each click retries, nothing half-built is kept
+
+    def test_listing_details_render_current_trade_format(self):
+        from shrimp import trade
+        import test_overlay_behaviour as B
+        info = trade.item_details(B.FETCHED_NEW["item"])
+        self.tabs["price"]._listing_detail(self.tabs["price"].results, info, frozenset())
+
     def test_economy_rows_have_icons_and_both_prices(self):
         t = self.tabs["economy"]
         t.rebuild()

@@ -327,11 +327,66 @@ MOD_GROUPS = (("enchantMods", "enchant"), ("implicitMods", "implicit"), ("fractu
               ("explicitMods", "explicit"), ("craftedMods", "crafted"), ("veiledMods", "veiled"))
 
 
+PROPS_SHOWN = ("Quality", "Armour", "Evasion Rating", "Energy Shield", "Ward", "Chance to Block", "Physical Damage",
+               "Elemental Damage", "Chaos Damage", "Critical Strike Chance", "Attacks per Second", "Level",
+               "Map Tier", "Stack Size")
+KIND_FLAGS = ("fractured", "crafted", "veiled", "enchanted", "scourge")
+
+
+def _mod_entries(item):
+    """Every modifier of a fetched item as {kind, text, tier, affix, name, ranges}. The trade site sends either plain
+    lines (old) or objects with description / domain / mods[{name, tier, magnitudes}] (current)."""
+    out = []
+    for key, kind in MOD_GROUPS:
+        for m in item.get(key) or []:
+            if isinstance(m, str):
+                if m:
+                    out.append({"kind": kind, "text": m, "tier": "", "affix": "", "name": "", "ranges": ""})
+                continue
+            if not isinstance(m, dict) or not m.get("description"):
+                continue
+            k = kind
+            dom, flags = str(m.get("domain") or ""), m.get("flags") or {}
+            for f in KIND_FLAGS:
+                if flags.get(f) or dom == f:
+                    k = "enchant" if f == "enchanted" else f
+            mm = [x for x in (m.get("mods") or []) if isinstance(x, dict)]
+            first = mm[0] if mm else {}
+            tier = str(first.get("tier") or "")
+            ranges = []
+            for x in mm:
+                for g in x.get("magnitudes") or []:
+                    lo, hi = g.get("min"), g.get("max")
+                    if lo is None:
+                        continue
+                    ranges.append(str(lo) if lo == hi else f"{lo}–{hi}")
+            gid = len(out)
+            for line in str(m["description"]).split("\n"):
+                out.append({"kind": k, "text": line, "tier": tier, "group": gid,
+                            "affix": {"P": "prefix", "S": "suffix"}.get(tier[:1], ""),
+                            "name": str(first.get("name") or ""), "ranges": ", ".join(ranges)})
+                ranges = []                      # a hybrid mod's rolls are shown once, on its first line
+    return out
+
+
+def _props(item):
+    out = []
+    for pr in item.get("properties") or []:
+        name, vals = pr.get("name") or "", pr.get("values") or []
+        if name in PROPS_SHOWN and vals:
+            out.append((name, ", ".join(str(v[0]) for v in vals if v)))
+    ext = item.get("extended") or {}
+    for key, label in (("dps", "DPS"), ("pdps", "Physical DPS"), ("edps", "Elemental DPS")):
+        if ext.get(key):
+            out.append((label, f"{ext[key]:.0f}" if isinstance(ext[key], (int, float)) else str(ext[key])))
+    return out
+
+
 def item_details(item):
     """What the listing panel shows about the listed item itself: why THIS one costs what it costs."""
     if not item:
         return None
-    mods = [{"kind": kind, "text": t} for key, kind in MOD_GROUPS for t in (item.get(key) or []) if t]
+    mods = _mod_entries(item)
     groups = {}
     for sk in item.get("sockets") or []:
         groups.setdefault(sk.get("group", 0), []).append((sk.get("sColour") or "?")[:1])
@@ -339,10 +394,17 @@ def item_details(item):
     sockets = " ".join("-".join(g) for _, g in sorted(groups.items()))
     flags = [f for f in ("corrupted", "mirrored", "fractured", "synthesised", "split") if item.get(f)]
     flags += sorted(k for k, v in (item.get("influences") or {}).items() if v)
+    seen_affix = set()
+    for m in mods:                                # count each affix once, even when it spans two lines
+        if m["affix"] and m["kind"] != "implicit":
+            seen_affix.add((m["affix"], m.get("group")))
+    affixes = {"prefix": sum(1 for a in seen_affix if a[0] == "prefix"),
+               "suffix": sum(1 for a in seen_affix if a[0] == "suffix")}
+    rarity = FRAME_RARITY.get(item.get("frameType")) or str(item.get("rarity") or "").lower()
     return {"name": item.get("name") or "", "type": item.get("typeLine") or item.get("baseType") or "",
-            "rarity": FRAME_RARITY.get(item.get("frameType"), ""), "ilvl": item.get("ilvl"),
-            "identified": item.get("identified", True), "sockets": sockets, "links": links, "flags": flags,
-            "mods": mods, "note": item.get("note") or ""}
+            "rarity": rarity, "ilvl": item.get("ilvl"), "identified": item.get("identified", True),
+            "sockets": sockets, "links": links, "flags": flags, "mods": mods, "props": _props(item),
+            "affixes": affixes if seen_affix else None, "note": item.get("note") or ""}
 
 
 # -- bulk exchange (currency, cards, scarabs, fragments ...) ----------------------------

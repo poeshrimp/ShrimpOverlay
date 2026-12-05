@@ -74,14 +74,7 @@ def price_rare(app, eng):
                          "status": "online" if i % 2 else "afk", "indexed": "2026-12-01T10:00:00Z", "stock": None,
                          "icon": None} for i, (a, c) in enumerate(((6, "chaos"), (8, "chaos"), (1, "divine"), (12, "chaos")))],
            "total": 118, "url": "http://x", "stage": "all filters", "div_rate": 122.0, "icon": None}
-    res["listings"][0]["item"] = trade.item_details({
-        "name": "Rune Grip", "typeLine": "Apothecary's Gloves", "frameType": 2, "ilvl": 84, "identified": True,
-        "influences": {"hunter": True}, "sockets": [{"group": 0, "sColour": "B"}, {"group": 0, "sColour": "G"},
-                                                    {"group": 1, "sColour": "B"}, {"group": 1, "sColour": "R"}],
-        "implicitMods": ["+18% to Chaos Damage over Time Multiplier"],
-        "explicitMods": ["+38 to Dexterity", "+71 to maximum Life", "+44% to Lightning Resistance",
-                         "+21% to Chaos Resistance"],
-        "craftedMods": ["+16% to Cold Resistance"], "note": "~price 6 chaos"})
+    res["listings"][0]["item"] = trade.item_details({'name': 'Rune Grip', 'typeLine': "Apothecary's Gloves", 'frameType': 2, 'ilvl': 84, 'identified': True, 'influences': {'hunter': True}, 'note': '~price 6 chaos', 'sockets': [{'group': 0, 'sColour': 'B'}, {'group': 0, 'sColour': 'G'}, {'group': 1, 'sColour': 'B'}, {'group': 1, 'sColour': 'R'}], 'properties': [{'name': 'Quality', 'values': [['+20%', 1]]}, {'name': 'Armour', 'values': [['232', 1]]}, {'name': 'Energy Shield', 'values': [['88', 1]]}], 'implicitMods': [{'description': '+18% to Chaos Damage over Time Multiplier', 'domain': 'implicit', 'mods': [{'magnitudes': [{'min': '14', 'max': '18'}]}]}], 'explicitMods': [{'description': '+38 to Dexterity', 'domain': 'explicit', 'mods': [{'name': 'of the Falcon', 'tier': 'S4', 'magnitudes': [{'min': '33', 'max': '37'}]}]}, {'description': '+71 to maximum Life', 'domain': 'explicit', 'mods': [{'name': 'Rotund', 'tier': 'P3', 'magnitudes': [{'min': '70', 'max': '79'}]}]}, {'description': '+44% to Lightning Resistance', 'domain': 'explicit', 'mods': [{'name': 'of Ephij', 'tier': 'S1', 'magnitudes': [{'min': '46', 'max': '48'}]}]}, {'description': '+21% to Chaos Resistance', 'domain': 'explicit', 'mods': [{'name': 'of the Lost', 'tier': 'S4', 'magnitudes': [{'min': '21', 'max': '25'}]}]}, {'description': '+16% to Cold Resistance', 'domain': 'crafted', 'flags': {'crafted': True}, 'mods': [{'name': 'Upgraded', 'tier': 'R3', 'magnitudes': [{'min': '16', 'max': '20'}]}]}]})
     res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 122.0})
     for r in st["rows"]:                           # one filter ticked by the user's habits (bulb)
         if r["kind"] == "stat" and r["text"] == "+# to maximum Energy Shield":
