@@ -128,11 +128,14 @@ class Engine:
         threading.Thread(target=run, daemon=True).start()
 
     # -- the price check -------------------------------------------------------------------------------
-    def check(self, locked: bool = False):
-        """Hotkey entry point (runs on its own thread)."""
+    def check(self, locked: bool = False, quick: bool = False):
+        """Hotkey entry point (runs on its own thread). quick=True: the same check, shown in the small bubble at the
+        cursor (ui/quick.py) instead of the window."""
         cursor = winutil.cursor_pos()
+        show = (lambda: self.ui.post(self.ui.quick_start, cursor)) if quick else \
+            (lambda: self.ui.post(self.ui.wake, cursor, winutil.monitor_rect(*cursor), locked))
         if not self.ready.is_set():
-            self.ui.post(self.ui.wake, cursor, winutil.monitor_rect(*cursor), locked)
+            show()
             self.ui.post(self.ui.price_error, "Still loading catalogues - try again in a moment.")
             return
         if not self._busy.acquire(blocking=False):
@@ -141,8 +144,7 @@ class Engine:
         try:
             text = clipboard.grab_item_text()
             t_clip = time.time() - t0
-            mon = winutil.monitor_rect(*cursor)
-            self.ui.post(self.ui.wake, cursor, mon, locked)
+            show()
             self.last_text = text or ""
             if not text:
                 self.ui.post(self.ui.price_error,
@@ -150,7 +152,7 @@ class Engine:
                              "hotkey again. (If the game runs in a cloud-gaming client that does not share the "
                              "clipboard, copying cannot work.)")
                 return
-            self._price_text(text, locked, t0, t_clip)
+            self._price_text(text, locked, t0, t_clip, quick)
         except Exception as exc:
             log.exception("price check failed")
             self.ui.post(self.ui.price_error, f"Unexpected error: {exc}")
@@ -171,7 +173,7 @@ class Engine:
                 self._busy.release()
         threading.Thread(target=run, daemon=True, name="recheck").start()
 
-    def _price_text(self, text, locked, t0, t_clip):
+    def _price_text(self, text, locked, t0, t_clip, quick=False):
         """Parse the item text, build the filters and run the pricing pipeline."""
         if self.learner.commit():                # the previous check's final ticks become one observation
             self.learner.save()
@@ -189,6 +191,7 @@ class Engine:
         t_p = time.time()
         state = self.build_state(parsed, item, how, locked)
         state["t0"] = t0
+        state["quick"] = quick
         state["raw"] = text
         state["timing"] = f"copy {t_clip * 1000:.0f} ms \u00b7 parse {(time.time() - t_p) * 1000:.0f} ms"
         self.state = state

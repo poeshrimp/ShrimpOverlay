@@ -17,6 +17,7 @@ show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > U
 |---|---|
 | **Ctrl+D** | Price check. Opens next to the item and **closes when you move the mouse away** from the item and the window; once you have moved into the window it closes when you leave it. Hold Ctrl to keep it, or click "pin" in the footer. |
 | **Ctrl+Alt+D** | Price check in a **locked window** that stays until Esc - for tweaking filters. Also shows tiers and roll ranges. |
+| **Alt+D** | **Quick price**: a small bubble beside the cursor with the item's price and how many are listed (poe.ninja's figure while the trade search runs). No window; it goes when you move away. Click it for the full window with the same check. |
 | **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
 | **F5** | Go to your **hideout** (types `/hideout` into the game chat; only while the game window is in front). |
 | F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |

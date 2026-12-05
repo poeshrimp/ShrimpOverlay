@@ -247,6 +247,7 @@ MACRO_SLOTS = 8
 class SettingsTab(tk.Frame):
     HOTKEYS = (("check", "Price check  (closes when the mouse moves away)"),
                ("check_locked", "Price check  (window stays open)"),
+               ("quick", "Quick price  (small bubble at the cursor)"),
                ("web", "Open trade search"), ("wiki", "Open item on the wiki"), ("poedb", "Open item on poedb"),
                ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"),
                ("hideout", "Go to hideout  (types /hideout in chat)"), ("hide", "Hide"), ("quit", "Quit"))

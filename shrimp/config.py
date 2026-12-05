@@ -83,6 +83,7 @@ DEFAULT_CONFIG = {
     "hotkeys": {
         "check": "ctrl+d",             # price check; window closes when the mouse moves away
         "check_locked": "ctrl+alt+d",  # price check; window stays until you close it
+        "quick": "alt+d",              # quick price: a small bubble at the cursor, no window
         "web": "f6",
         "wiki": "alt+w",               # open the hovered item on the wiki
         "poedb": "alt+g",              # open the hovered item on poedb

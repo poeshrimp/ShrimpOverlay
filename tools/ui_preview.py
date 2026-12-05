@@ -163,6 +163,29 @@ def grab(path, root):
     return im
 
 
+def quick_bubble(app, out):
+    """The quick-price bubble: poe.ninja's figure while searching, then the trade price (fixed sample numbers)."""
+    b = app.quick
+    st = {"display_name": "Kaom's Heart", "rarity": "Unique", "item": {"category": "armour.chest"}, "quick": True,
+          "ninja": {"chaos": 412.0}}
+    b._poll = lambda: None                              # no cursor under Xvfb: keep it up for the capture
+    b.start((60, 60))
+    b.update(st)
+    shots = [("quick_searching.png", None),
+             ("quick_price.png", {"total": 37, "confidence": "medium",
+                                  "valuation": {"floor": 330.0, "realistic": 385.0, "high": 520.0}})]
+    for name, res in shots:
+        if res is not None:
+            b.update(st, res)
+        b.win.update_idletasks()
+        b.win.update()
+        time.sleep(0.15)
+        x, y = b.win.winfo_rootx(), b.win.winfo_rooty()
+        ImageGrab.grab(bbox=(x, y, x + b.win.winfo_width(), y + b.win.winfo_height()),
+                       xdisplay=os.environ.get("DISPLAY")).save(os.path.join(out, name))
+    b.hide()
+
+
 def scroll_to(tab, frac):
     """Scroll a tab's ScrollFrame (a fraction of its height) so the lower part of a long tab can be captured."""
     sf = getattr(tab, "scroll", None)
@@ -222,6 +245,7 @@ def main(out):
         price_unid(app, eng)
         grab(os.path.join(out, "price_unid.png"), app.root)
         app.tabs["price"]._show_idle()
+        quick_bubble(app, out)
     except ImportError:
         pass
     for key in ("price", "economy", "trends", "items", "cards", "regex", "history", "settings"):

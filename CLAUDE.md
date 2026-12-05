@@ -37,7 +37,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
-  glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `sidepanel.py` the slide-out window beside the overlay
+  glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
+  `sidepanel.py` the slide-out window beside the overlay
   (`flyout.py` card art, `market_panel.py` the price check's listings + spread graph, `cfg["listings_side"]`),
   `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
 * Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
@@ -82,7 +83,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
    Next in Phase 2: Corruption Lab, your trades from Client.txt.
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers", Awakened `showHasEmptyModifier`) and cluster-jewel passive-count rules.
-3. Quick-price bubble. 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
+3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
 * In 1.0.1: learned filter ticks (`learning.py`, after Scalpel's adaptive defaults: context levels, empirical-Bayes shrinkage,

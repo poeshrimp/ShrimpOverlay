@@ -73,6 +73,8 @@ class App:
         self.flyout = Flyout(self)
         from .market_panel import MarketPanel, wants_side
         self.market = MarketPanel(self) if wants_side(cfg) else None     # the price check's listings, beside us
+        from .quick import QuickBubble
+        self.quick = QuickBubble(self)                                     # quick price: a bubble at the cursor
         self.root.bind_all("<MouseWheel>", self._on_wheel)
         self.root.bind("<Motion>", self._global_motion, add="+")
         self.root.after(20, self._drain)
@@ -311,22 +313,44 @@ class App:
     def _price(self):
         return self.tabs["price"]
 
+    def _to_bubble(self, state, res=None, error=None):
+        """A quick check (or its later steps) also goes to the bubble while it is showing."""
+        if state is None or state.get("quick"):
+            self.quick.update(state, res, error)
+
+    def quick_start(self, cursor):
+        if self.visible and not self.locked:
+            self.hide()                                   # a quick check replaces a transient window
+        self.quick.start(cursor)
+
+    def escape(self):
+        """The hide key: the bubble first, then the window."""
+        if self.quick.visible:
+            self.quick.hide()
+        elif self.visible:
+            self.hide()
+
     def price_error(self, msg):
         self._price().show_error(msg)
         self.show_tab("price")
         self.status("Could not read the item", "error")
+        if self.quick.visible:
+            self.quick.update(None, error=msg)
 
     def price_show_item(self, state):
         self.show_tab("price")
         self._price().show_item(state)
         self.timing_text.configure(text=state.get("timing", ""))
+        self._to_bubble(state)
 
     def price_show_unid(self, state):
         self._price().show_unid(state)
         self.status("Unidentified unique - pick which one it is", "info")
+        self._to_bubble(state)
 
     def price_show_ninja(self, state):
         self._price().show_ninja(state)
+        self._to_bubble(state)
 
     def price_searching(self, state):
         self._price().show_searching(state)
@@ -334,6 +358,7 @@ class App:
 
     def price_show_results(self, state, res):
         self._price().show_results(state, res)
+        self._to_bubble(state, res)
         val = res.get("valuation")
         if val:
             from ..trade import fmt_price
@@ -343,6 +368,7 @@ class App:
 
     def price_search_error(self, state, msg):
         self._price().show_search_error(msg)
+        self._to_bubble(state, error=msg)
         self.status("Search failed", "error")
 
     # -- visibility / placement --------------------------------------------------------------------------------
@@ -383,6 +409,8 @@ class App:
             self.market.sync()
 
     def wake(self, cursor=None, mon=None, locked=False):
+        if self.quick.visible:
+            self.quick.hide()                             # the window replaces the bubble
         self._wake_time = time.time()
         self._anchor = cursor
         self._entered = False

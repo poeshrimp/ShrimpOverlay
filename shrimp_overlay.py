@@ -71,13 +71,15 @@ def main():
         # check: transient window.  If Alt happens to be down it is the locked variant (Ctrl+Alt+D).
         "check": lambda: run_check(winutil.key_down(winutil.VK_MENU)),
         "check_locked": lambda: run_check(True),
+        "quick": lambda: threading.Thread(target=engine.check, kwargs={"quick": True}, daemon=True,
+                                          name="quick").start(),
         "web": open_web,
         "wiki": lambda: threading.Thread(target=engine.open_reference, args=("wiki",), daemon=True).start(),
         "poedb": lambda: threading.Thread(target=engine.open_reference, args=("poedb",), daemon=True).start(),
         "toggle": lambda: app.post(app.toggle),
         "refresh": engine.reload_catalogues,
         "hideout": lambda: threading.Thread(target=clipboard.chat_command, args=("/hideout",), daemon=True).start(),
-        "hide": lambda: app.post(app.hide) if app.visible else None,
+        "hide": lambda: app.post(app.escape) if (app.visible or app.quick.visible) else None,
         "quit": app.quit,
     }
 
@@ -89,7 +91,7 @@ def main():
     registered = []
 
     def fire(name):
-        group = "check" if name in ("check", "check_locked") else ("lookup" if name in ("wiki", "poedb") else name)
+        group = "check" if name in ("check", "check_locked", "quick") else ("lookup" if name in ("wiki", "poedb") else name)
         if debounce.ok(group):
             try:
                 actions[name]()
