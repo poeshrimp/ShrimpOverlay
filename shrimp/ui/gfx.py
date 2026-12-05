@@ -10,6 +10,8 @@ gradient for the primary action, and nothing that moves unless you are interacti
 from __future__ import annotations
 
 import math
+import os
+import sys
 from collections import OrderedDict
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
@@ -736,3 +738,26 @@ def nav_button_img(size, state="idle", hover=0.0):
         b = _scale_alpha(b, min(1.0, hover * 1.2))
     img.paste(b, (GLOW_PAD, GLOW_PAD), b)
     return img
+
+
+# -- the app's own shrimp icon (assets/shrimp_24.png / shrimp_48.png; the exe uses assets/shrimp.ico) -------------------
+def asset_path(name):
+    base = getattr(sys, "_MEIPASS", None) if getattr(sys, "frozen", False) else None
+    base = base or os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    return os.path.join(base, "assets", name)
+
+
+_LOGO = {}
+
+
+def logo_img(size=24):
+    """The shrimp at `size` px (drawn at 24 and 48; other sizes scaled from the nearer one), None if it is missing."""
+    if size not in _LOGO:
+        try:
+            img = Image.open(asset_path("shrimp_24.png" if size <= 32 else "shrimp_48.png")).convert("RGBA")
+            if img.size != (size, size):
+                img = img.resize((size, size), Image.LANCZOS)
+            _LOGO[size] = img
+        except (OSError, ValueError):
+            _LOGO[size] = None
+    return _LOGO[size]

@@ -53,7 +53,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   notes) + `atlas_panel.py` the tree beside it (`SidePanel.PREFER = "right"`), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
   `sidepanel.py` the slide-out window beside the overlay
   (`flyout.py` card art, `market_panel.py` the price check's listings + spread graph, `cfg["listings_side"]`),
-  `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
+  `tab_*.py` the tabs, `app.py` shell, app icon: `assets/shrimp.ico` (exe / installer) + `shrimp_24.png` / `shrimp_48.png` (`gfx.logo_img`: title bar, window icon), `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
 * Tests: `tests/stub_tk.py` fakes tkinter so UI logic runs headless; `tests/test_pipeline.py` is the search-pipeline suite (Bisco/flask cases);
   `tests/test_item_types.py` every item type (samples in `tests/samples_types.py`); `tests/test_pseudo.py` combined stats / OR groups / trade options; `tests/test_overlay_behaviour.py` close rules, listed items, learning; `tests/test_updater.py` the self-update.
 

@@ -429,6 +429,16 @@ def keycap_row(parent, spec, bg=None, size=8):
 
 
 # -- window header ----------------------------------------------------------------------------------------------
+def draw_logo(cv, cy):
+    """The shrimp icon in a title bar's left corner (a gold diamond if the picture is missing)."""
+    ph = fx.cached_photo(("logo", 24), lambda: gfx.logo_img(24))
+    if ph is not None:
+        cv._logo_photo = ph
+        cv.create_image(9, cy, image=ph, anchor="w", tags="logo")
+    else:
+        cv.create_text(17, cy, text="◆", fill=T.GOLD, font=(T.FONT, 12), anchor="w", tags="logo")
+
+
 class GlassHeader(tk.Canvas):
     """Title bar: warm gradient with a gold hairline, a very soft reflection that drifts across now and then,
     status dot and window buttons. `on_shine(frac)` fires while the reflection sweeps so graphs can react."""
@@ -525,7 +535,7 @@ class GlassHeader(tk.Canvas):
         if self._shine_photo is None:
             self._shine_photo = fx.to_photo(gfx.shine_img(self.SHINE_W, h))
         self.create_image(-200, 0, anchor="nw", image=self._shine_photo, tags="shine", state="hidden")
-        self.create_text(17, 22, text="\u25c6", fill=T.GOLD, font=(T.FONT, 12), anchor="w")
+        draw_logo(self, 22)
         self.create_text(36, 15, text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
         self.create_text(36, 33, text=self.subtitle + (f"  \u00b7  {self.league}" if self.league else ""),
                          fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
@@ -662,7 +672,7 @@ class NavHeader(GlassHeader):
         if self._shine_photo is None:
             self._shine_photo = fx.to_photo(gfx.shine_img(self.SHINE_W, h))
         self.create_image(-200, 0, anchor="nw", image=self._shine_photo, tags="shine", state="hidden")
-        self.create_text(17, h / 2, text="\u25c6", fill=T.GOLD, font=(T.FONT, 12), anchor="w")
+        draw_logo(self, h / 2)
         self.create_text(36, h / 2 - 8, text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
         self.create_text(36, h / 2 + 10, text=self._sub_text(), fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
         self._draw_buttons()

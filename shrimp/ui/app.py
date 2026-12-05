@@ -42,6 +42,7 @@ class App:
         self.root = tk.Tk()
         fonts.resolve(self.root)
         self.root.title(APP_NAME)
+        self._set_window_icon()
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         if not T.GLASS_ON:                                  # frosted glass brings its own see-through
@@ -91,6 +92,17 @@ class App:
             winutil.enable_glass(self.root, glass_tint(cfg))
 
     # -- shell ---------------------------------------------------------------------------
+
+    def _set_window_icon(self):
+        """The shrimp for the taskbar / Alt+Tab when run from source (the built exe carries assets/shrimp.ico)."""
+        from . import fx, gfx
+        imgs = [fx.to_photo(gfx.logo_img(n)) for n in (48, 24)]
+        self._icon_photos = [p for p in imgs if p is not None]
+        if self._icon_photos:
+            try:
+                self.root.iconphoto(True, *self._icon_photos)
+            except tk.TclError:
+                pass
     def _setup_ttk(self):
         st = ttk.Style(self.root)
         try:

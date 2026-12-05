@@ -113,5 +113,17 @@ class NavGlyphs(unittest.TestCase):
             gfx.nav_icon("nope", 16)
 
 
+class AppIcon(unittest.TestCase):
+    def test_logo_sizes(self):
+        self.assertEqual(gfx.logo_img(24).size, (24, 24))
+        self.assertEqual(gfx.logo_img(48).size, (48, 48))
+        self.assertEqual(gfx.logo_img(32).size, (32, 32))
+        self.assertGreater(gfx.logo_img(24).getchannel("A").getextrema()[1], 200)   # a real picture, not blank
+
+    def test_exe_icon_has_the_windows_sizes(self):
+        ico = Image.open(gfx.asset_path("shrimp.ico"))
+        self.assertTrue({(16, 16), (24, 24), (32, 32), (48, 48)} <= set(ico.info["sizes"]))
+
+
 if __name__ == "__main__":
     unittest.main()
