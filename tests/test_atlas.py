@@ -203,6 +203,11 @@ class Tab(unittest.TestCase):
         self.tab.set_view("strategies")
         self.assertEqual(self.app.cfg["atlas_view"], "strategies")
 
+    def test_unknown_saved_view_falls_back(self):
+        from shrimp.ui.tab_atlas import AtlasTab
+        self.app.cfg["atlas_view"] = "tracker"                         # the 1.12 view that was removed
+        self.assertEqual(AtlasTab(self.app, self.app.content).view, "strategies")
+
     def test_notes_saved_and_cleared(self):
         self.tab.save_note("boss_rush", "run with Maven")
         self.assertEqual(self.app.cfg["atlas_notes"]["boss_rush"], "run with Maven")

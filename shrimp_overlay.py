@@ -62,11 +62,6 @@ def main():
     from shrimp.ui.trade_popup import TradeCompanion
     trade = app.trade = TradeCompanion(app)
     app.on_quit.append(trade.stop)
-    from shrimp import maptracker
-    from shrimp.config import TMP
-    tracker = app.tracker = engine.tracker = maptracker.Tracker(
-        os.path.join(TMP, "maptracker.json"), on_change=lambda: app.post(app.tracker_changed))
-    trade.listeners.append(tracker.feed)
 
     # -- actions (every one is safe to call from any thread) --------------------------------------
     def run_check(locked=False):

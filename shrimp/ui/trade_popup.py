@@ -233,25 +233,18 @@ class TradeCompanion:
         self.tail = None
         self.path = None
         self._retry = None
-        self.listeners = []             # other readers of Client.txt lines (the map tracker)
-
-    def _feed(self, line):
-        if self.app.cfg.get("trade_companion", True):
-            self.companion.feed(line)
-        for fn in self.listeners:
-            fn(line)
 
     def start(self):
         """(Re)start reading per the settings. Returns a status line for Settings."""
         self.stop()
-        if not self.app.cfg.get("trade_companion", True) and not self.listeners:
+        if not self.app.cfg.get("trade_companion", True):
             return "Trade companion is off"
         self.path = whispers.find_log(self.app.cfg.get("client_log", ""), self.find_exe())
         if not self.path:
             # the game may not be running yet: look again in a minute (cheap: one window lookup)
             self._retry = self.app.root.after(60_000, self.start)
             return "Client.txt not found yet - start the game, or set its path"
-        self.tail = self.tail_cls(self.path, self._feed).start()
+        self.tail = self.tail_cls(self.path, self.companion.feed).start()
         return f"Reading {self.path}"
 
     def stop(self):

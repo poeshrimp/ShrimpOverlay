@@ -8,17 +8,17 @@ import webbrowser
 
 from .. import atlas_guide as G
 from .. import divcards
-from ..maptracker import fmt_secs
 from ..config import save_config
 from ..ninja import key
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import ScrollFrame, card, make_entry, section_label, shown
+from .widgets import ScrollFrame, card, section_label, shown
 
-VIEWS = (("strategies", "Strategies"), ("maps", "Maps"), ("tracker", "Tracker"))
+VIEWS = (("strategies", "Strategies"), ("maps", "Maps"))
 NICHE = "niche"                     # the pseudo-mechanic chip that lists every niche strategy
 TIER_COLOR = {"start": "EMERALD", "mid": "GOLD", "high": "CORAL"}
 SORTS = (("layout", "Layout"), ("density", "Density"), ("boss", "Boss"), ("cards", "Card value"), ("name", "Name"))
+LEGEND = "L = Layout   D = Density   B = Boss"
 FILTERS = ("boss_rushable", "linear", "outdoors", "league_mechanics", "few_obstacles", "delirium_mirror")
 
 
@@ -47,10 +47,8 @@ class AtlasTab(tk.Frame):
         super().__init__(parent, bg=T.GLASS)
         self.app = app
         cfg = app.cfg
-        self.view = cfg.get("atlas_view", "strategies")
+        self.view = cfg.get("atlas_view") if cfg.get("atlas_view") in dict(VIEWS) else "strategies"
         self.mech = cfg.get("atlas_mech") if cfg.get("atlas_mech") in G.BY_ID or cfg.get("atlas_mech") == NICHE             else G.MECHANICS[0]["id"]
-        self.open_run = None
-        self._tick = None
         self.sort = cfg.get("atlas_sort", "layout")
         self.filters = set()
         self.open_map = None
@@ -111,14 +109,13 @@ class AtlasTab(tk.Frame):
 
     def rebuild(self, force=False):
         maps = self.maps()
-        sig = (self.view, self.mech, self.sort, tuple(sorted(self.filters)), self.open_map, len(maps), self.open_run)
+        sig = (self.view, self.mech, self.sort, tuple(sorted(self.filters)), self.open_map, len(maps))
         if sig == self._drawn and not force:
             return
         self._drawn = sig
         for w in self.body.winfo_children():
             w.destroy()
-        {"strategies": self._strategies, "maps": self._maps_view, "tracker": self._tracker_view}.get(
-            self.view, self._strategies)(maps)
+        (self._maps_view if self.view == "maps" else self._strategies)(maps)
         self.scroll.to_top() if force else None
 
     def _card(self, title):
@@ -186,7 +183,10 @@ class AtlasTab(tk.Frame):
         for step in st["how"]:
             _lbl(c, "•  " + step, T.MUTED, 8, anchor="w", justify="left", wraplength=530).pack(fill="x", padx=(6, 0))
         if maps:
-            _lbl(c, "Best maps for it", T.GOLD, 8, True, anchor="w").pack(fill="x", pady=(6, 1))
+            hd = tk.Frame(c, bg=T.GLASS2)
+            hd.pack(fill="x", pady=(6, 1))
+            _lbl(hd, "Best maps for it", T.GOLD, 8, True).pack(side="left")
+            _lbl(hd, LEGEND, T.DIM, 7).pack(side="left", padx=8)
             for m, score, why in G.best_maps(maps, st, cv, n=5):
                 r = tk.Frame(c, bg=T.GLASS2, cursor="hand2")
                 r.pack(fill="x")
@@ -206,14 +206,6 @@ class AtlasTab(tk.Frame):
                color=T.GOLD).pack(side="left")
         n_alloc = len(self.app.cfg.get("atlas_alloc", {}).get(st["id"]) or ())
         _lbl(row, "your picks saved" if n_alloc else "full 150-point tree", T.DIM, 8).pack(side="left", padx=8)
-        tr = self.tracker()
-        if tr is not None:
-            on = tr.strategy == st["id"]
-            Button(row, "● Tracking" if on else "Track this", lambda: self.track(st["id"]), kind="glass", height=26,
-                   size=8, color=T.EMERALD if on else None).pack(side="right")
-            line = self.stats_line(tr.stats(st["id"], self.cost(st["id"])))
-            if line:
-                _lbl(row, line, T.TEXT, 8).pack(side="right", padx=8)
         _lbl(c, "Key nodes: " + ", ".join(st["nodes"]), T.DIM, 8, anchor="w", justify="left",
              wraplength=540).pack(fill="x", pady=(6, 0))
         src, used = None, 999
@@ -281,15 +273,19 @@ class AtlasTab(tk.Frame):
         self.rebuild()
 
     def _maps_view(self, maps):
+        _lbl(self.body, LEGEND, T.MUTED, 8, anchor="w").pack(fill="x", padx=12, pady=(4, 0))
         top = tk.Frame(self.body, bg=T.GLASS)
         top.pack(fill="x", padx=12, pady=(4, 0))
         _lbl(top, "Sort", T.MUTED, 8).pack(side="left", padx=(0, 4))
         for k, label in SORTS:
             Chip(top, label, k == self.sort, lambda on, k=k: self.set_sort(k), T.GOLD).pack(side="left", padx=(0, 4))
-        flt = tk.Frame(self.body, bg=T.GLASS)
-        flt.pack(fill="x", padx=12, pady=(4, 2))
-        _lbl(flt, "Only", T.MUTED, 8).pack(side="left", padx=(0, 4))
-        for f in FILTERS:
+        flt, used = None, 999
+        for i, f in enumerate(FILTERS):
+            if used + len(G.TAGS[f]) > 66:                 # wrap the chips onto a second line
+                flt, used = tk.Frame(self.body, bg=T.GLASS), 0
+                flt.pack(fill="x", padx=12, pady=(4, 0))
+                _lbl(flt, "Only" if i == 0 else "", T.MUTED, 8, width=4, anchor="w").pack(side="left", padx=(0, 4))
+            used += len(G.TAGS[f]) + 6
             Chip(flt, G.TAGS[f], f in self.filters, lambda on, f=f: self.toggle_filter(f, on), T.CYAN).pack(
                 side="left", padx=(0, 3))
         if not maps:
@@ -355,219 +351,14 @@ class AtlasTab(tk.Frame):
                  wraplength=500).pack(fill="x", padx=8)
         good = G.strategies_for_map(m, cv, top=5)
         if good:
-            r = tk.Frame(d, bg=T.GLASS3)
-            r.pack(fill="x", padx=8, pady=(4, 6))
-            _lbl(r, "Suits:", T.GOLD, 8, True).pack(side="left")
-            for st in good:
-                a = _lbl(r, f"{G.BY_ID[st['mechanic']]['name']} - {st['name']}", T.CYAN, 8, cursor="hand2")
+            r, used = None, 999
+            for i, st in enumerate(good):
+                text = f"{G.BY_ID[st['mechanic']]['name']} - {st['name']}"
+                if used + len(text) > 70:                  # one line per ~70 characters
+                    r, used = tk.Frame(d, bg=T.GLASS3), 0
+                    r.pack(fill="x", padx=8, pady=(4 if i == 0 else 0, 0))
+                    _lbl(r, "Suits:" if i == 0 else "", T.GOLD, 8, True, width=5, anchor="w").pack(side="left")
+                used += len(text) + 3
+                a = _lbl(r, text, T.CYAN, 8, cursor="hand2")
                 a.pack(side="left", padx=4)
                 a.bind("<Button-1>", lambda e, k=st["mechanic"]: self.set_mech(k))
-
-    # tracker -----------------------------------------------------------------------------------------------------
-    def tracker(self):
-        return self.app.__dict__.get("tracker")
-
-    def cost(self, sid):
-        try:
-            return float((self.app.cfg.get("tracker_cost") or {}).get(sid) or 0)
-        except (TypeError, ValueError):
-            return 0.0
-
-    def div_rate(self):
-        st = getattr(self.eng, "ninja", None) if self.eng else None
-        rates = getattr(st, "rates", None) if st is not None else None
-        return (rates or {}).get("divine") if isinstance(rates, dict) else None
-
-    def money(self, chaos):
-        d = self.div_rate()
-        return f"{chaos / d:.2f} div" if d else f"{chaos:.0f}c"
-
-    def stats_line(self, s):
-        if not s["maps"]:
-            return ""
-        return (f"{s['maps']} maps  ·  {self.money(s['per_map'])}/map  ·  "
-                + (f"{self.money(s['per_hour_session'])}/h" if s["per_hour_session"] else "-/h"))
-
-    def track(self, sid):
-        tr = self.tracker()
-        if tr is None:
-            return
-        tr.set_strategy(None if tr.strategy == sid else sid)
-        trade = self.app.__dict__.get("trade")
-        if trade is not None and tr.strategy and not trade.__dict__.get("tail"):
-            self.app.status(trade.start(), "info")
-        self._redraw_keep()
-
-    def _redraw_keep(self):
-        y = self.scroll.__dict__.get("cv")
-        pos = y.yview()[0] if y is not None and hasattr(y, "yview") else None
-        self._drawn = None
-        self.rebuild()
-        if pos is not None:
-            def back():
-                try:
-                    y.yview_moveto(pos)
-                except Exception:
-                    pass
-            self.after_idle(back)
-
-    def tracker_updated(self):
-        if shown(self) and (self.view == "tracker" or self.view == "strategies"):
-            self._redraw_keep()
-
-    def _live(self):
-        """Once a second while the Tracker view shows a map in progress (nothing runs otherwise)."""
-        self._tick = None
-        tr = self.tracker()
-        lbl = self.__dict__.get("_live_lbl")
-        if tr is None or lbl is None or not shown(self) or self.view != "tracker" or tr.since is None:
-            return
-        try:
-            lbl.configure(text=fmt_secs(tr.live_secs()))
-        except tk.TclError:
-            return
-        self._tick = self.after(1000, self._live)
-
-    def _add_manual(self, var):
-        tr = self.tracker()
-        txt = var.get().strip().lower().replace(",", ".")
-        mult = 1.0
-        if txt.endswith("div") or txt.endswith("d"):
-            mult = self.div_rate() or 0.0
-            txt = txt.rstrip("div").strip()
-        txt = txt.rstrip("c").strip()
-        try:
-            chaos = float(txt) * mult
-        except ValueError:
-            self.app.status("Type a value like 50, 50c or 1.5div", "info")
-            return
-        if tr is not None and tr.loot("added by hand", chaos, manual=True):
-            var.set("")
-        else:
-            self.app.status("No map run to add it to - enter a map first", "info")
-
-    def _set_cost(self, sid, var):
-        try:
-            v = float(var.get().strip().rstrip("c") or 0)
-        except ValueError:
-            return
-        self.app.cfg.setdefault("tracker_cost", {})[sid] = v
-        save_config(self.app.cfg)
-
-    def _tracker_view(self, maps):
-        tr = self.tracker()
-        if tr is None:
-            _lbl(self.body, "The map tracker starts with the app.", T.DIM, 9).pack(pady=20)
-            return
-        trade = self.app.__dict__.get("trade")
-        reading = trade is not None and trade.__dict__.get("tail") is not None
-        c = self._card("Now")
-        top = tk.Frame(c, bg=T.GLASS2)
-        top.pack(fill="x")
-        st = G.STRATEGIES.get(tr.strategy)
-        _lbl(top, "Counting for:", T.MUTED, 8).pack(side="left")
-        _lbl(top, f"{G.BY_ID[st['mechanic']]['name']} - {st['name']}" if st else "no strategy - press Track this on one",
-             T.GOLD if st else T.DIM, 9, True).pack(side="left", padx=6)
-        r = tr.cur
-        row = tk.Frame(c, bg=T.GLASS2)
-        row.pack(fill="x", pady=(6, 0))
-        if r is not None:
-            _lbl(row, r.get("name") or "map", T.TEXT, 10, True).pack(side="left")
-            _lbl(row, f"T{max(1, r['level'] - 67)}" if r.get("level") else "", T.DIM, 8).pack(side="left", padx=4)
-            self._live_lbl = _lbl(row, fmt_secs(tr.live_secs()), T.EMERALD if tr.since is not None else T.MUTED, 9)
-            self._live_lbl.pack(side="left", padx=8)
-            _lbl(row, f"loot {self.money(sum(x['chaos'] for x in r['loot']))}", T.TEXT, 9).pack(side="left", padx=4)
-            Button(row, "Done with map", tr.finish, kind="glass", height=24, size=8).pack(side="right")
-        else:
-            self._live_lbl = None
-            _lbl(row, "Enter a map - the tracker starts by itself." if reading else
-                 "Client.txt is not being read yet: start the game (or set its path in Settings).", T.DIM, 8).pack(
-                side="left")
-        opts = tk.Frame(c, bg=T.GLASS2)
-        opts.pack(fill="x", pady=(8, 0))
-        Chip(opts, "Count price checks as loot", tr.log_checks, lambda on: tr.set_log_checks(on), T.GOLD).pack(
-            side="left")
-        var = tk.StringVar()
-        e = make_entry(opts, var, width=9)
-        e.pack(side="right")
-        e.bind("<Return>", lambda ev: self._add_manual(var))
-        if hasattr(self.app, "bind_entry"):
-            self.app.bind_entry(e)
-        Button(opts, "+ add", lambda: self._add_manual(var), kind="glass", height=22, size=8).pack(side="right",
-                                                                                                padx=4)
-        _lbl(c, "Price-check what you pick up during the map or in the hideout after it (15 minutes) and it counts "
-                "for that map: price x stack. Currency you did not check can be added by hand (50, 50c, 1.5div). "
-                "Time comes from the game's log; the stash is never read.", T.DIM, 7, anchor="w", justify="left",
-             wraplength=540).pack(fill="x", pady=(6, 0))
-        if tr.since is not None and self._tick is None:
-            self._tick = self.after(1000, self._live)
-
-        per = tr.by_strategy({sid: self.cost(sid) for sid in G.STRATEGIES})
-        t = self._card("Per strategy")
-        if not per:
-            _lbl(t, "No maps tracked yet.", T.DIM, 8, anchor="w").pack(fill="x")
-        hdr = tk.Frame(t, bg=T.GLASS2)
-        hdr.pack(fill="x") if per else None
-        for txt, w in (("Strategy", 26), ("Maps", 5), ("Avg time", 8), ("/map", 9), ("/h maps", 9), ("/h session", 9),
-                       ("cost c", 6)):
-            _lbl(hdr, txt, T.MUTED, 8, width=w, anchor="w").pack(side="left")
-        for sid, s in sorted(per.items(), key=lambda kv: -kv[1]["per_hour_session"]):
-            st = G.STRATEGIES.get(sid)
-            rw = tk.Frame(t, bg=T.GLASS2)
-            rw.pack(fill="x", pady=1)
-            _lbl(rw, (st["name"] if st else "no strategy")[:30], T.GOLD if sid == tr.strategy else T.TEXT, 8,
-                 width=26, anchor="w").pack(side="left")
-            for txt, w in ((str(s["maps"]), 5), (fmt_secs(s["secs"] / max(1, s["maps"])), 8),
-                           (self.money(s["per_map"]), 9), (self.money(s["per_hour"]), 9),
-                           (self.money(s["per_hour_session"]), 9)):
-                _lbl(rw, txt, T.TEXT, 8, width=w, anchor="w").pack(side="left")
-            if st:
-                cv = tk.StringVar(value=f"{self.cost(sid):g}" if self.cost(sid) else "")
-                ce = make_entry(rw, cv, width=5, size=8)
-                ce.pack(side="left")
-                ce.bind("<FocusOut>", lambda ev, k=sid, v=cv: self._set_cost(k, v))
-                ce.bind("<Return>", lambda ev, k=sid, v=cv: (self._set_cost(k, v), self._redraw_keep()))
-                if hasattr(self.app, "bind_entry"):
-                    self.app.bind_entry(ce)
-        if per:
-            _lbl(t, "/h maps = loot over time inside maps; /h session also counts the hideout time between maps "
-                    "(breaks over 10 minutes are left out). Cost per map (maps, threads) is taken off.", T.DIM, 7,
-                 anchor="w", justify="left", wraplength=540).pack(fill="x", pady=(4, 0))
-
-        runs = list(reversed(tr.runs[-15:]))
-        if runs:
-            rc = self._card("Recent maps")
-            for r in runs:
-                rw = tk.Frame(rc, bg=T.GLASS2, cursor="hand2")
-                rw.pack(fill="x", pady=1)
-                st = G.STRATEGIES.get(r.get("strategy"))
-                parts = [_lbl(rw, r.get("name") or "map", T.TEXT, 8, True, width=18, anchor="w"),
-                         _lbl(rw, fmt_secs(tr.live_secs(r)), T.MUTED, 8, width=8, anchor="w"),
-                         _lbl(rw, self.money(sum(x["chaos"] for x in r["loot"])), T.TEXT, 8, width=10, anchor="w"),
-                         _lbl(rw, f"{len(r['loot'])} item" + ("" if len(r["loot"]) == 1 else "s"), T.DIM, 8, width=8,
-                              anchor="w"),
-                         _lbl(rw, st["name"] if st else "", T.DIM, 7, anchor="w")]
-                for w in parts:
-                    w.pack(side="left")
-                x = _lbl(rw, "✕", T.DIM, 8, cursor="hand2")
-                x.pack(side="right")
-                x.bind("<Button-1>", lambda ev, k=r["id"]: tr.remove_run(k))
-                for w in [rw] + parts:
-                    w.bind("<Button-1>", lambda ev, k=r["id"]: self._toggle_run(k))
-                if self.open_run == r["id"]:
-                    d = tk.Frame(rc, bg=T.GLASS3)
-                    d.pack(fill="x", padx=(12, 2), pady=(0, 4))
-                    if not r["loot"]:
-                        _lbl(d, "Nothing counted for this map.", T.DIM, 8, anchor="w").pack(fill="x", padx=6)
-                    for i, it in enumerate(r["loot"]):
-                        li = tk.Frame(d, bg=T.GLASS3)
-                        li.pack(fill="x", padx=6)
-                        _lbl(li, it["name"], T.TEXT, 8, anchor="w").pack(side="left")
-                        _lbl(li, self.money(it["chaos"]), T.MUTED, 8).pack(side="left", padx=8)
-                        rm = _lbl(li, "✕", T.DIM, 8, cursor="hand2")
-                        rm.pack(side="right")
-                        rm.bind("<Button-1>", lambda ev, k=r["id"], j=i: tr.remove_loot(k, j))
-
-    def _toggle_run(self, rid):
-        self.open_run = None if self.open_run == rid else rid
-        self.rebuild()

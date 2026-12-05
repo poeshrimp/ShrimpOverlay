@@ -38,12 +38,10 @@ start - free, local, no accounts.
   (`tools/build_atlas_tree.py`, re-run when a league changes the tree); `plan` fills a strategy's tree to 150 points
   (core, map clusters, strategy fill, mechanic notables, general juice, then useful small passives);
   `choices_for` names the option per notable; click to take / drop, picks per strategy (`cfg["atlas_alloc"]`).
-* **Map tracker** (`maptracker.py`, Atlas > Tracker): Client.txt "Generating level" / "You have entered" lines ->
-  runs (side areas count, hideout stops, same instance resumes), loot from price checks (`engine._track_loot`) and by
-  hand, div/map and div/h (maps and session) per strategy with a cost per map. Reads the log through
-  `TradeCompanion.listeners` (also when the trade pop-up is off).
-* Next there: strategies for Torment / Sentinel / Harbinger once there are guides; per-strategy loot breakdown by item
-  kind; stash value only through GGG's OAuth.
+* Next there: strategies for Torment / Sentinel / Harbinger once there are guides.
+* Map / stash tracker: dropped in 1.12.1. Without GGG's OAuth (new applications closed, December 2026) loot could only
+  come from price checks or typed values - too tedious; players use Wealthy Exile for stash tracking. Revisit if GGG
+  opens OAuth registration again (public client, account:stashes).
 
 ## In 1.10
 * **Sell speed** (`pace.py`): market pace from listing ages, "gone since your last check" from the trade site's listing

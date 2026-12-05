@@ -277,7 +277,7 @@ MECHANICS = [
          S("delirium_juiced", "Delirious maps with Abyss, Breach, Legion", "high",
            "Delirious maps packed with three monster-heavy mechanics: splinters scale with monsters killed in the fog.",
            ["Start from Delirium, add Abyss, Breach and Legion.", "Exarch influence.",
-            "Track splinter value against map cost and loot time (the tracker below)."],
+            "Track splinter value against map cost and loot time."],
            ["Divide and Conquer", "Blood Feud", "Outside Entities", "That Which You Seek", "Abyssal Army"],
            _m(_CLEAR, ["Strand", "Dunes"]), ["planner"],
            choices={"Outside Entities": "Mirage", "Divide and Conquer": "Unstable Breaches",
