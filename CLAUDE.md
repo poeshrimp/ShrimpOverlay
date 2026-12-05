@@ -35,7 +35,11 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
   `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
   supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `livesearch.py` live searches (query builders for maps /
-  warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page;
+  warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page, or the plain page with `live=False`;
+  `scan_warrant` / `mod_stars` warrant market scan (stars = commoner on the dearest instant buyouts under `SCAN_CAP_DIV` than on the
+  cheapest; `ScanCache` a day); `jewel_mods` from `assets/data/jewel_mods.json` (`tools/build_jewel_mods.py`, RePoE + trade stats);
+  `seller_query` = a search narrowed to one seller, behind the price tab's "buy ↗" on instant-buyout listings (`listing["instant"]`
+  = fee and no whisper; warrant listings carry `merc` = skills / supports as `mercenary.skill_*` / `mercenary.support_*`);
   shown by `ui/tab_live.py`); `updater.py` self-update; `whispers.py` trade companion
   (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).

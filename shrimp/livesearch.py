@@ -151,14 +151,107 @@ def map_query(tier=(None, None), props=None, drops=None, want=(), avoid=(), want
     return add_stats(b, drops, want, avoid, want_all)
 
 
-def warrant_query(entry, status="online"):
-    """One mercenary's warrant (the trade site's item list names each: type + 'mercenary_warrant')."""
+def warrant_query(entry, status="online", mods=()):
+    """One mercenary's warrant (the trade site's item list names each: type + 'mercenary_warrant'), with the skills /
+    supports it must have (mercenary.skill_* / mercenary.support_* stat ids)."""
     b = _body(status)
     if entry.get("disc"):
         b["query"]["type"] = {"option": entry["type"], "discriminator": entry["disc"]}
     else:
         b["query"]["type"] = entry.get("type") or "Mercenary Warrant"
-    return b
+    return add_stats(b, want=list(mods))
+
+
+# warrant market scan: the cheapest instant-buyout warrants of one mercenary against its dearest ones under a cap
+# (instant buyout, because a price there can actually be paid; the cap, because asking prices run to joke values)
+SCAN_N = 20
+SCAN_CAP_DIV = 200
+SCAN_PATH = os.path.join(TMP, "warrant_scans.json")
+SCAN_TTL = 24 * 3600
+
+
+def mod_stars(dear, cheap):
+    """Which skills / supports are more common on the dear listings than on the cheap ones.
+    dear / cheap: listings with "merc" [(id, text, kind)]. -> [{"id", "text", "kind", "stars" 0-3, "dear", "cheap"}],
+    starred first. A mod on (nearly) every warrant of that mercenary gets no star: it is part of the build."""
+    def count(ls):
+        c = {}
+        for l in ls:
+            for sid, text, kind in {(m[0], m[1], m[2]) for m in l.get("merc") or ()}:
+                c.setdefault(sid, [text, kind, 0])[2] += 1
+        return c
+    d, c = count(dear), count(cheap)
+    nd, nc = max(1, len(dear)), max(1, len(cheap))
+    out = []
+    for sid in set(d) | set(c):
+        text, kind = (d.get(sid) or c.get(sid))[:2]
+        fd, fc = (d.get(sid) or [0, 0, 0])[2] / nd, (c.get(sid) or [0, 0, 0])[2] / nc
+        lift = (fd + 0.05) / (fc + 0.05)
+        stars = 3 if lift >= 4 and fd >= 0.2 else 2 if lift >= 2.5 and fd >= 0.15 else 1 if lift >= 1.6 and fd >= 0.1 else 0
+        out.append({"id": sid, "text": text, "kind": kind, "stars": stars,
+                    "dear": (d.get(sid) or [0, 0, 0])[2], "cheap": (c.get(sid) or [0, 0, 0])[2]})
+    out.sort(key=lambda r: (-r["stars"], -r["dear"], r["kind"] != "skill", r["text"]))
+    return out
+
+
+def scan_warrant(league, entry, search_fetch=None, cap_div=SCAN_CAP_DIV, n=SCAN_N):
+    """Two searches (cheapest and dearest-under-the-cap instant buyouts) for one mercenary -> {"mods", "n_dear",
+    "n_cheap", "dear_range", "cheap_range"}. Only when the user asks (one click = these few requests)."""
+    from . import trade
+    sf = search_fetch or trade.search_and_fetch
+    cheap = sf(league, warrant_query(entry, "securable"), n)
+    hi = with_price(warrant_query(entry, "securable"), cap_div, "divine")
+    hi["sort"] = {"price": "desc"}
+    dear = sf(league, hi, n)
+
+    def rng(ls):
+        return [(l["amount"], l["currency"]) for l in ls[:1]] + [(l["amount"], l["currency"]) for l in ls[-1:]]
+    ch, de = cheap.get("listings") or [], dear.get("listings") or []
+    return {"mods": mod_stars(de, ch), "n_dear": len(de), "n_cheap": len(ch), "cheap_range": rng(ch),
+            "dear_range": rng(de), "total": cheap.get("total")}
+
+
+class ScanCache:
+    """Warrant scans kept for a day per league + mercenary (a small JSON file)."""
+
+    def __init__(self, path=SCAN_PATH, now=time.time):
+        self.path, self.now = path, now
+        try:
+            with open(path, encoding="utf-8") as f:
+                self.data = json.load(f)
+        except Exception:
+            self.data = {}
+
+    def get(self, league, mtype):
+        e = self.data.get(f"{league}|{mtype}")
+        return e["scan"] if e and self.now() - e.get("ts", 0) < SCAN_TTL else None
+
+    def put(self, league, mtype, scan):
+        self.data[f"{league}|{mtype}"] = {"ts": self.now(), "scan": scan}
+        try:
+            with open(self.path, "w", encoding="utf-8") as f:
+                json.dump(self.data, f, separators=(",", ":"))
+        except Exception as exc:
+            log.info("warrant scan not saved: %s", exc)
+
+
+_JEWEL_MODS = None
+
+
+def jewel_mods(kind="jewel"):
+    """[{"id", "text", "kinds", "affix"}] - the modifiers a jewel kind can roll (assets/data/jewel_mods.json, game data
+    matched to trade stats). kind: a JEWEL_KINDS key; "jewel" (any) lists them all."""
+    global _JEWEL_MODS
+    if _JEWEL_MODS is None:
+        import sys
+        base = getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(__file__), "..")
+        try:
+            with open(os.path.join(base, "assets", "data", "jewel_mods.json"), encoding="utf-8") as f:
+                _JEWEL_MODS = json.load(f).get("mods", [])
+        except (OSError, ValueError):
+            _JEWEL_MODS = []
+    want = {"jewel.base": "jewel", "jewel.abyss": "abyss", "jewel.cluster": "cluster"}.get(kind)
+    return [m for m in _JEWEL_MODS if want is None or want in m["kinds"]]
 
 
 def jewel_query(kind="jewel", mins=None, rarity="", status="online"):
@@ -233,8 +326,9 @@ def live_url(site_url):
     return site_url.rstrip("/") + "/live"
 
 
-def open_live(league, body, request=None, open_url=None):
-    """Post the search (one request), then open it live in the browser. -> the URL opened."""
+def open_live(league, body, request=None, open_url=None, live=True):
+    """Post the search (one request), then open it in the browser - live (new listings stream in) or as a plain
+    search. -> the URL opened."""
     from . import trade
     import webbrowser
     request = request or trade.request
@@ -243,9 +337,22 @@ def open_live(league, body, request=None, open_url=None):
     sid = data.get("id")
     if not sid:
         raise trade.TradeError("the trade site returned no search id")
-    url = live_url(trade.web_url(league, sid))
+    url = trade.web_url(league, sid)
+    url = live_url(url) if live else url
     (open_url or webbrowser.open)(url)
     return url
+
+
+def seller_query(body, account, status="securable"):
+    """A search narrowed to one seller's listings (e.g. to buy a listed item: the trade site's own "Travel to
+    Hideout" / whisper buttons then do the rest)."""
+    b = json.loads(json.dumps(body))
+    b["query"]["status"] = {"option": status}
+    tf = b["query"].setdefault("filters", {}).setdefault("trade_filters", {"filters": {}}).setdefault("filters", {})
+    tf.pop("collapse", None)
+    tf["account"] = {"input": account}
+    b["sort"] = {"price": "asc"}
+    return b
 
 
 def summary(entry):

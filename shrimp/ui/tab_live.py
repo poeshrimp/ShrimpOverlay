@@ -100,10 +100,12 @@ class LiveTab(tk.Frame):
         row = tk.Frame(parent, bg=parent.cget("bg"))
         row.pack(fill="x", pady=(10, 0))
         name = self._entry(row, f"name_{kind}", "Name", 18)
-        Button(row, "Open live search ↗", lambda: self.open_new(build, kind, what(), name.get()), kind="gold",
+        Button(row, "Live search ↗", lambda: self.open_new(build, kind, what(), name.get()), kind="gold",
                height=28, size=9).pack(side="right")
+        Button(row, "Search ↗", lambda: self.open_once(build), kind="glass", height=28, size=9,
+               color=T.CYAN).pack(side="right", padx=6)
         Button(row, "Save", lambda: self.save_new(build, kind, what(), name.get()), kind="glass", height=28,
-               size=9).pack(side="right", padx=6)
+               size=9).pack(side="right")
 
     def _currency(self):
         lbl = (self._vars.get("currency") or tk.StringVar(value="")).get()
@@ -199,7 +201,7 @@ class LiveTab(tk.Frame):
             for k, v in rprops.items():
                 if not props.get(k):                      # a minimum typed here wins over the Regex tab's
                     props[k] = v
-        reward = next((sid for sid, lbl in getattr(self, "_rewards", ()) if lbl == self._get("reward")), None)
+        reward = next((sid for sid, lbl in self.__dict__.get("_rewards", ()) if lbl == self._get("reward")), None)
         special = next((k for k, lbl in LS.SPECIALS if lbl == self._get("special")), "")
         b = LS.map_query((self._get("tier_min"), self._get("tier_max")), props, drops, want, avoid, want_all,
                          blight, corr, self._status(), (self._get("deli_min"), self._get("deli_max")), reward,
@@ -239,17 +241,148 @@ class LiveTab(tk.Frame):
             return
         names = [e["text"].replace("Mercenary Warrant (", "").rstrip(")") for e in ents]
         _lbl(row, "Mercenary", T.MUTED, 8).pack(side="left")
-        self._combo(row, "warrant", names, self._get("warrant") or names[0], 32)
+        v = self._combo(row, "warrant", names, self._get("warrant") or names[0], 32)
         self._warrant_map = dict(zip(names, ents))
+        self._wsel = self.__dict__.get("_wsel", {})                 # stat id -> text, the skills / supports it must have
+        if self.__dict__.get("_wsel_for", None) != v.get():
+            self._wsel, self._wsel_for = {}, v.get()
+        m = self._card("Skills and supports - click to require them")
+        self._wbox = tk.Frame(m, bg=T.GLASS2)
+        self._wbox.pack(fill="x")
+        v.trace_add("write", lambda *a: self._warrant_changed())
+        self._draw_warrant_mods()
         p = self._card("Price")
         self._price_row(p)
-        self._actions(p, self._warrant_body, "warrants", lambda: "Warrant: " + self._get("warrant"))
+        self._actions(p, self._warrant_body, "warrants", self._warrant_what)
+
+    def _warrant_changed(self):
+        if self.__dict__.get("_wsel_for", None) != self._get("warrant"):
+            self._wsel, self._wsel_for = {}, self._get("warrant")
+            if self.view == "warrants" and self.__dict__.get("_wbox", None) is not None:
+                self._draw_warrant_mods()
+
+    def _scans(self):
+        if self.__dict__.get("_scan_cache", None) is None:
+            self._scan_cache = LS.ScanCache()
+        return self._scan_cache
+
+    def _draw_warrant_mods(self):
+        box = self._wbox
+        for w in box.winfo_children():
+            w.destroy()
+        e = self._warrant_map.get(self._get("warrant"))
+        scan = self._scans().get(self._league(), e["type"]) if e else None
+        top = tk.Frame(box, bg=T.GLASS2)
+        top.pack(fill="x")
+        Button(top, "Scan market ★", self.scan_warrant, kind="glass", height=24, size=8, color=T.GOLD).pack(
+            side="left")
+        if scan:
+            txt = (f"★ = more common on its dearest instant-buyout warrants (up to {LS.SCAN_CAP_DIV} div) than on the "
+                   f"cheapest - asking prices, {scan['n_dear']} + {scan['n_cheap']} listings")
+        else:
+            txt = "Scan reads this mercenary's cheapest and dearest instant-buyout warrants (a few requests) and stars " \
+                  "the skills and supports the dear ones have more often."
+        _lbl(top, txt, T.DIM, 8, anchor="w", justify="left", wraplength=430).pack(side="left", padx=8, fill="x")
+        mods = scan["mods"] if scan else []
+        for kind, title in (("skill", "Skills"), ("support", "Supports")):
+            rows = [r for r in mods if r["kind"] == kind]
+            if not rows:
+                continue
+            _lbl(box, title, T.MUTED, 8, True, anchor="w").pack(fill="x", pady=(6, 1))
+            flow = tk.Frame(box, bg=T.GLASS2)
+            flow.pack(fill="x")
+            line, used = None, 99
+            for r in rows[:40]:
+                label = ("★" * r["stars"] + " " if r["stars"] else "") + r["text"]
+                if used + len(label) > 70:
+                    line, used = tk.Frame(flow, bg=T.GLASS2), 0
+                    line.pack(fill="x", anchor="w")
+                used += len(label) + 4
+                self._mod_chip(line, r["id"], label, r["text"], r["stars"])
+        picked_extra = [(sid, t) for sid, t in self._wsel.items() if sid not in {r["id"] for r in mods}]
+        if picked_extra:
+            line = tk.Frame(box, bg=T.GLASS2)
+            line.pack(fill="x", pady=(4, 0))
+            for sid, t in picked_extra:
+                self._mod_chip(line, sid, t, t, 0)
+        # any mercenary skill / support by name (before a scan, or one the scan did not see)
+        find = tk.Frame(box, bg=T.GLASS2)
+        find.pack(fill="x", pady=(8, 0))
+        _lbl(find, "Find", T.MUTED, 8).pack(side="left")
+        q = tk.StringVar()
+        ent = make_entry(find, q, width=24)
+        ent.pack(side="left", padx=6, ipady=2)
+        self.app.bind_entry(ent)
+        hits = tk.Frame(box, bg=T.GLASS2)
+        hits.pack(fill="x")
+
+        def update(*_):
+            for w in hits.winfo_children():
+                w.destroy()
+            words = q.get().lower().split()
+            if not words:
+                return
+            n = 0
+            for st in self._entries():
+                if st.get("group") == "Mercenary" and all(w in st["text"].lower() for w in words):
+                    h = _lbl(hits, "+ " + st["text"], T.CYAN, 8, cursor="hand2", anchor="w")
+                    h.pack(fill="x")
+                    h.bind("<Button-1>", lambda ev, st=st: self._toggle_mod(st["id"], st["text"]))
+                    n += 1
+                    if n >= 8:
+                        break
+        q.trace_add("write", update)
+
+    def _mod_chip(self, parent, sid, label, text, stars):
+        on = sid in self._wsel
+        col = T.GOLD if stars >= 2 else T.TEXT if stars else T.MUTED
+        w = tk.Label(parent, text=("✓ " if on else "") + label, fg=T.GOLD if on else col,
+                     bg=T.GLASS3 if on else T.GLASS2, relief="solid" if on else "flat", bd=1 if on else 0,
+                     font=(T.FONT, 8, "bold" if on or stars >= 2 else "normal"), padx=6, pady=1, cursor="hand2")
+        w.pack(side="left", padx=(0, 4), pady=2)
+        w.bind("<Button-1>", lambda ev: self._toggle_mod(sid, text))
+        return w
+
+    def _toggle_mod(self, sid, text):
+        if sid in self._wsel:
+            self._wsel.pop(sid)
+        else:
+            self._wsel[sid] = text
+        self._draw_warrant_mods()
+
+    def scan_warrant(self, run=None):
+        e = self._warrant_map.get(self._get("warrant"))
+        if not e:
+            return
+        league, name = self._league(), self._get("warrant")
+        self.say(f"Scanning {name} warrants on the trade site...", T.MUTED)
+
+        def work():
+            try:
+                scan = LS.scan_warrant(league, e)
+                self._scans().put(league, e["type"], scan)
+                self.app.post(self._scan_done, name, scan)
+            except Exception as exc:
+                self.app.post(self.say, f"Scan failed: {exc}", T.CORAL)
+        (run or (lambda f: threading.Thread(target=f, daemon=True, name="scan").start()))(work)
+
+    def _scan_done(self, name, scan):
+        n = sum(1 for r in scan["mods"] if r["stars"])
+        self.say(f"{name}: {n} skills / supports starred from {scan['n_dear'] + scan['n_cheap']} listings.",
+                 T.EMERALD)
+        if self.view == "warrants" and self._get("warrant") == name:
+            self._draw_warrant_mods()
 
     def _warrant_body(self):
         e = self._warrant_map.get(self._get("warrant"))
         if not e:
             raise ValueError("pick a mercenary first")
-        return LS.with_price(LS.warrant_query(e, self._status()), self._get("price"), self._currency())
+        b = LS.warrant_query(e, self._status(), sorted(self._wsel))
+        return LS.with_price(b, self._get("price"), self._currency())
+
+    def _warrant_what(self):
+        bits = ["Warrant: " + self._get("warrant")] + list(self._wsel.values())[:4]
+        return ", ".join(bits)
 
     # jewels -------------------------------------------------------------------------------------------------------
     def _jewels(self):
@@ -257,52 +390,69 @@ class LiveTab(tk.Frame):
         row = tk.Frame(c, bg=T.GLASS2)
         row.pack(fill="x")
         _lbl(row, "Kind", T.MUTED, 8).pack(side="left")
-        self._combo(row, "jkind", [lbl for _, lbl in LS.JEWEL_KINDS], LS.JEWEL_KINDS[0][1], 14)
+        kv = self._combo(row, "jkind", [lbl for _, lbl in LS.JEWEL_KINDS], LS.JEWEL_KINDS[0][1], 14)
         self._combo(row, "jrarity", ["any rarity", "rare", "magic", "unique"], "any rarity", 11)
-        self._jmods = getattr(self, "_jmods", [])
-        m = self._card("Modifiers - type to add, e.g. 'life 7' or 'crit multi'")
-        q = tk.StringVar()
-        ent = make_entry(m, q)
-        ent.pack(fill="x", ipady=4)
-        self.app.bind_entry(ent)
-        hits = tk.Frame(m, bg=T.GLASS2)
-        hits.pack(fill="x", pady=2)
+        self._jmods = self.__dict__.get("_jmods", [])
+        m = self._card("Modifiers - click to add, filter by typing")
         picked = tk.Frame(m, bg=T.GLASS2)
-        picked.pack(fill="x", pady=(4, 0))
+        picked.pack(fill="x")
+        q = tk.StringVar()
+        find = tk.Frame(m, bg=T.GLASS2)
+        find.pack(fill="x", pady=(6, 2))
+        _lbl(find, "Filter", T.MUTED, 8).pack(side="left")
+        ent = make_entry(find, q, width=30)
+        ent.pack(side="left", padx=6, ipady=2)
+        self.app.bind_entry(ent)
+        count = _lbl(find, "", T.DIM, 8)
+        count.pack(side="left")
+        lst = tk.Frame(m, bg=T.GLASS2)
+        lst.pack(fill="x")
 
         def redraw_picked():
             for w in picked.winfo_children():
                 w.destroy()
+            if not self._jmods:
+                _lbl(picked, "Nothing picked: any jewel of this kind.", T.DIM, 8, anchor="w").pack(fill="x")
             for i, (st, var) in enumerate(self._jmods):
                 r = tk.Frame(picked, bg=T.GLASS2)
                 r.pack(fill="x", pady=1)
-                _lbl(r, st["text"].replace("\n", " ")[:60], T.TEXT, 8).pack(side="left")
+                _lbl(r, "✓ " + st["text"].replace("\n", " ")[:64], T.GOLD, 8, True).pack(side="left")
                 x = _lbl(r, "✕", T.CORAL, 9, True, cursor="hand2")
                 x.pack(side="right")
-                x.bind("<Button-1>", lambda e, i=i: (self._jmods.pop(i), redraw_picked()))
+                x.bind("<Button-1>", lambda e, i=i: (self._jmods.pop(i), redraw_picked(), update()))
                 e = make_entry(r, var, width=5, justify="center")
                 e.pack(side="right", padx=6, ipady=1)
                 self.app.bind_entry(e)
                 _lbl(r, "min", T.DIM, 8).pack(side="right")
 
+        def add(st):
+            if all(st["id"] != p_["id"] for p_, _ in self._jmods):
+                self._jmods.append((st, tk.StringVar(value="")))
+            redraw_picked()
+            update()
+
         def update(*_):
-            for w in hits.winfo_children():
+            for w in lst.winfo_children():
                 w.destroy()
-            eng = self.app.engine
-            idx = getattr(eng, "stat_idx", None) if eng else None
-            text = q.get()
-            if not idx or len(text.strip()) < 2:
-                return
-            import re
-            num = re.search(r"\d+(\.\d+)?", text)
-            for st in idx.search(text, 6):
-                tag = "" if st["group"] == "Explicit" else f"[{st['group'][:3]}] "
-                h = _lbl(hits, "+ " + tag + st["text"].replace("\n", " ")[:64], T.CYAN, 8, cursor="hand2")
-                h.pack(anchor="w", pady=1)
-                h.bind("<Button-1>", lambda e, st=st: (self._jmods.append(
-                    (st, tk.StringVar(value=num.group(0) if num else ""))), q.set(""), redraw_picked()))
+            kind = next((k for k, l in LS.JEWEL_KINDS if l == kv.get()), "jewel")
+            words = q.get().lower().split()
+            have = {p_["id"] for p_, _ in self._jmods}
+            mods = [md for md in LS.jewel_mods(kind) if md["id"] not in have
+                    and all(w in md["text"].lower() for w in words)]
+            if not mods and words:                          # anything else the trade site lists (implicits ...)
+                idx = getattr(self.app.engine, "stat_idx", None) if self.app.engine else None
+                mods = [dict(st, affix=st["group"].lower()) for st in (idx.search(q.get(), 8) if idx else [])]
+            count.configure(text=f"{len(mods)} modifiers" + (" - first 60 shown" if len(mods) > 60 else ""))
+            for md in mods[:60]:
+                r = _lbl(lst, "+ " + md["text"].replace("\n", " ")[:76], T.TEXT, 8, cursor="hand2", anchor="w")
+                r.pack(fill="x", pady=0)
+                r.bind("<Button-1>", lambda e, md=md: add(md))
+                r.bind("<Enter>", lambda e, w=r: w.configure(fg=T.GOLD))
+                r.bind("<Leave>", lambda e, w=r: w.configure(fg=T.TEXT))
         q.trace_add("write", update)
+        kv.trace_add("write", update)
         redraw_picked()
+        update()
         p = self._card("Price")
         self._price_row(p)
         self._actions(p, self._jewel_body, "jewels", self._jewel_what)
@@ -333,8 +483,10 @@ class LiveTab(tk.Frame):
             x = _lbl(r, "✕", T.CORAL, 9, True, cursor="hand2")
             x.pack(side="right", padx=(6, 0))
             x.bind("<Button-1>", lambda ev, eid=e["id"]: (self.store.remove(eid), self.set_view("saved")))
-            Button(r, "Open ↗", lambda eid=e["id"]: self.open_saved(eid), kind="glass", height=24, size=8,
-                   color=T.CYAN).pack(side="right")
+            Button(r, "Live ↗", lambda eid=e["id"]: self.open_saved(eid), kind="glass", height=24, size=8,
+                   color=T.GOLD).pack(side="right")
+            Button(r, "Search ↗", lambda eid=e["id"]: self.open_saved(eid, live=False), kind="glass", height=24,
+                   size=8, color=T.CYAN).pack(side="right", padx=4)
             _lbl(c, LS.summary(e), T.MUTED, 8, anchor="w").pack(fill="x", padx=(2, 0))
 
     # -- actions --------------------------------------------------------------------------------------------------
@@ -364,7 +516,29 @@ class LiveTab(tk.Frame):
         self.open_saved(e["id"])
         return e
 
-    def open_saved(self, eid, run=None):
+    def open_once(self, build, run=None):
+        """The plain "Search" button: open the search on the trade site now (not live, not saved)."""
+        try:
+            body = build()
+        except Exception as exc:
+            self.say(str(exc), T.CORAL)
+            return
+        self.open_body(body, "the search", run=run)
+
+    def open_body(self, body, what, live=False, run=None, league=None):
+        league = league or self._league()
+        self.say(f"Opening {what} on the trade site...", T.MUTED)
+
+        def work():
+            try:
+                url = LS.open_live(league, body, live=live)
+                self.app.post(self.say, f"Opened {what} in your browser.", T.EMERALD)
+                log.info("trade search opened: %s", url)
+            except Exception as exc:
+                self.app.post(self.say, f"Could not open it: {exc}", T.CORAL)
+        (run or (lambda f: threading.Thread(target=f, daemon=True, name="search").start()))(work)
+
+    def open_saved(self, eid, run=None, live=True):
         e = self.store.get(eid)
         if not e:
             return
@@ -373,9 +547,10 @@ class LiveTab(tk.Frame):
 
         def work():
             try:
-                url = LS.open_live(league, e["body"])
+                url = LS.open_live(league, e["body"], live=live)
                 self.store.touch(eid)
-                self.app.post(self.say, f"Opened \"{e['name']}\" live in your browser.", T.EMERALD)
+                self.app.post(self.say, f"Opened \"{e['name']}\" {'live ' if live else ''}in your browser.",
+                              T.EMERALD)
                 log.info("live search opened: %s", url)
             except Exception as exc:
                 self.app.post(self.say, f"Could not open it: {exc}", T.CORAL)

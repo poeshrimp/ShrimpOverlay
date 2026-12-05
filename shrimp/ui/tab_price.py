@@ -778,9 +778,15 @@ class PriceTab(tk.Frame):
             tag = tk.Label(f, text="bait?", fg=T.CORAL, bg=T.blend(T.CORAL, T.GLASS2, 0.85), font=(T.FONT, 7, "bold"),
                            padx=4)
             tag.pack(side="left", padx=(6, 0))
-        btn = tk.Label(f, text="⧉ whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
-        btn.pack(side="right", padx=10)
-        btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
+        if l.get("instant"):
+            # instant buyout: no whisper - the trade site's "Travel to Hideout" buys it (opened on that listing)
+            btn = tk.Label(f, text="⌂ buy ↗", fg=T.GOLD, bg=T.GLASS2, font=(T.FONT, 8, "bold"), cursor="hand2")
+            btn.pack(side="right", padx=10)
+            btn.bind("<Button-1>", lambda e, l=l, b=btn: self._buy(l, b))
+        else:
+            btn = tk.Label(f, text="⧉ whisper", fg=T.CYAN, bg=T.GLASS2, font=(T.FONT, 8), cursor="hand2")
+            btn.pack(side="right", padx=10)
+            btn.bind("<Button-1>", lambda e, l=l, b=btn: self._copy(l, b))
         _lbl(f, age_text(l.get("indexed", "")), T.DIM, 8, False, T.GLASS2).pack(side="right", padx=4)
         if l.get("bait"):
             _lbl(outer, l["bait"], T.CORAL, 7, False, anchor="w", justify="left",
@@ -878,6 +884,28 @@ class PriceTab(tk.Frame):
         tk.Frame(d, bg=T.GLASS, height=4).pack()
         d.pack(fill="x", padx=(14, 4), pady=(0, 2))       # shown only once it is complete
         return d
+
+    def _buy(self, l, btn, run=None):
+        """Open this seller's listings of the searched item on the trade site (instant buyout only), where the site's
+        own "Travel to Hideout" button buys it. One search request; the overlay itself never buys."""
+        st = self.state or {}
+        res = st.get("result") or {}
+        if not res.get("body") or not l.get("account"):
+            btn.configure(text="search again", fg=T.DIM)
+            return
+        from .. import livesearch
+        body = livesearch.seller_query(res["body"], l["account"])
+        league = st.get("league") or getattr(self._engine(), "league", None) or "Standard"
+        btn.configure(text="opening…", fg=T.MUTED)
+
+        def work():
+            try:
+                livesearch.open_live(league, body, live=False)
+                self.app.post(lambda: btn.winfo_exists() and btn.configure(text="✓ opened", fg=T.EMERALD))
+            except Exception as exc:
+                self.app.post(self.app.status, f"Could not open the listing: {exc}", "error")
+                self.app.post(lambda: btn.winfo_exists() and btn.configure(text="⌂ buy ↗", fg=T.GOLD))
+        (run or (lambda f: __import__("threading").Thread(target=f, daemon=True, name="buy").start()))(work)
 
     def _copy(self, l, btn):
         text = trade.whisper_text(l)

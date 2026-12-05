@@ -270,6 +270,32 @@ def main(out):
                     w.toggle_detail()
                     break
         grab(os.path.join(out, f"{key}.png"), app.root)
+        if key == "live":
+            lt = app.tabs["live"]
+            ent = {"text": "Mercenary Warrant (Kineticist)", "type": "KB", "disc": "mercenary_warrant"}
+            lt._warrant_entries = lambda: [ent]
+            M = lambda i, t, k: (f"mercenary.{k}_{i}", t, k)
+            core, kb, ret = M(1, "Flame Wall", "skill"), M(2, "Kinetic Blast of Clustering", "skill"), M(3, "Return (Tier 3)", "support")
+            fa, mp, haste = M(4, "Faster Attacks (Tier 2)", "support"), M(5, "Greater Multiple Projectiles (Tier 3)", "support"), M(6, "Haste", "skill")
+            W = lambda *m: {"merc": list(m)}
+            dear = [W(core, kb, ret, fa)] * 9 + [W(core, haste, mp)] * 11
+            cheap = [W(core, haste, mp)] * 14 + [W(core, kb, fa)] * 6
+            lt._scan_cache = LS.ScanCache(os.path.join(out, "scans.json"))
+            lt._scan_cache.put(lt._league(), "KB", {"mods": LS.mod_stars(dear, cheap), "n_dear": 20, "n_cheap": 20,
+                                                    "dear_range": [], "cheap_range": [], "total": 900})
+            lt.set_view("warrants")
+            lt._toggle_mod(ret[0], ret[1])
+            app.root.update()
+            grab(os.path.join(out, "live_warrants.png"), app.root)
+            lt.set_view("jewels")
+            lt._vars["jkind"].set("Abyss jewel")
+            life = next(m for m in LS.jewel_mods("jewel.abyss") if m["text"] == "+# to maximum Life")
+            import tkinter as _tk
+            lt._jmods.append((life, _tk.StringVar(value="40")))
+            lt.set_view("jewels")
+            app.root.update()
+            grab(os.path.join(out, "live_jewels.png"), app.root)
+            lt.set_view("maps")
         if key == "trends":
             uniq = [("Kaom's Heart", [70, 70, 71, 70, 72, 71, 73], 120), ("Headhunter", [9000, 9100, 9050, 9200, 9300, 9200, 12100], 260),
                     ("Mageblood", [33000, 33000, 32800, 33100, 33000, 33200, 25400], 410), ("Ashes of the Stars", [180, 190, 205, 220, 236, 250, 262], 330),

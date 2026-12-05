@@ -37,6 +37,10 @@ start - free, local, no accounts.
 * **Live search** (`livesearch.py`, `ui/tab_live.py`): maps / warrants / jewels / saved, and Live ↗ from a price check;
   the search is posted once and opened in the browser at its "/live" page (the logged-in browser streams it; the
   session cookie never enters the overlay).
+* **1.11 work**: plain Search ↗ next to Live; warrant skills / supports to pick and a market scan with stars
+  (`livesearch.scan_warrant` / `mod_stars`, instant buyout cheapest vs dearest under 200 div, kept a day); jewel modifiers
+  to pick (`assets/data/jewel_mods.json` from `tools/build_jewel_mods.py`); instant-buyout listings get "buy ↗" (the
+  seller's listing on the trade site, `livesearch.seller_query`).
 * **Map regex data**: map implicits, default-tagged map mods (Nemesis rare / Bloodlines magic monsters ...), the nine
   3.30 rare-only suffixes, Delirium reward types and the 3.30 rewordings (`RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES` in
   `tools/build_map_mods.py` until the RePoE export has them); Delirious min / max (`mapregex.at_most`).

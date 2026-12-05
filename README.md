@@ -120,9 +120,15 @@ Each kind of item starts with the filters that decide its price:
 * **Live search** - build a trade search here and open it live on the trade site in your browser, where new listings
   that match show up (and chime) as they are listed. Maps: tier, quantity / rarity / pack size, atlas drops, a
   Delirious range and reward type, Originator / Nightmare maps, blighted, corrupted, and the Map regex tab's picks.
-  Also mercenary warrants (per mercenary), jewels with modifier minimums, and **Live ↗** on any price check to watch
-  that exact search. A maximum price under the usual one catches bulk sellers' cheap listings. Searches you keep are
-  in *Saved*. Opening one costs one search request; the overlay never touches your login, buys or whispers.
+  Also **mercenary warrants** - pick the mercenary, then click the skills and supports it must have; *Scan market*
+  compares its cheapest and dearest instant-buyout warrants and stars (★ to ★★★) the skills / supports the dear ones
+  carry more often - and **jewels**, whose modifiers you pick from the list of what that jewel kind can roll (with a
+  minimum each). **Live ↗** on any price check watches that exact search. Every view also has a plain **Search ↗**.
+  A maximum price under the usual one catches bulk sellers' cheap listings. Searches you keep are in *Saved*. Opening
+  one costs one search request; the overlay never touches your login, buys or whispers.
+* **Buying a listed item** - listings with instant buyout show **⌂ buy ↗**: it opens that seller's listing on the
+  trade site, where *Travel to Hideout* buys it (the trade site needs your login for that, so it happens in your
+  browser). Other listings keep *whisper*.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
 * **Settings** - hotkeys, chat macros, trade companion, league, trade-search options, updates, animations, diagnostics.
 

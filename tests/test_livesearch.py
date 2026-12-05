@@ -162,6 +162,144 @@ class Store(unittest.TestCase):
         self.assertEqual(opened, [url])
 
 
+def W(*mods, amount=1.0):
+    """A warrant listing with skills / supports [(id, text, kind)]."""
+    return {"amount": amount, "currency": "chaos", "merc": list(mods), "account": "a"}
+
+
+SK = ("mercenary.skill_1", "Kinetic Blast of Clustering", "skill")
+CORE = ("mercenary.skill_2", "Flame Wall", "skill")
+RET = ("mercenary.support_3", "Return (Tier 3)", "support")
+MPR = ("mercenary.support_4", "Multiple Projectiles (Tier 1)", "support")
+
+
+class Warrants(unittest.TestCase):
+    def test_parse_warrant_listing(self):
+        from shrimp import trade
+        ent = {"id": "x", "listing": {"price": {"amount": 1, "currency": "chaos"}, "fee": 901, "account": {"name": "s"}},
+               "item": {"properties": [{"name": "Build", "values": [["Kineticist", 0]]}],
+                        "mercenarySkills": [{"hash": 7, "name": "Holy Sweep",
+                                             "supports": [{"hash": 987, "name": "Faster Attacks", "tier": 2}]}]}}
+        l = trade.parse_listing(ent)
+        self.assertTrue(l["instant"])                        # fee, no whisper: instant buyout
+        self.assertEqual(l["build"], "Kineticist")
+        self.assertEqual(l["merc"], [("mercenary.skill_7", "Holy Sweep", "skill"),
+                                     ("mercenary.support_987", "Faster Attacks (Tier 2)", "support")])
+        ent["listing"].pop("fee")
+        ent["listing"]["whisper"] = "@s hi"
+        self.assertFalse(trade.parse_listing(ent)["instant"])
+
+    def test_stars_go_to_what_the_dear_ones_have_more_often(self):
+        dear = [W(CORE, SK, RET) for _ in range(8)] + [W(CORE, MPR) for _ in range(2)]
+        cheap = [W(CORE, MPR) for _ in range(8)] + [W(CORE, SK) for _ in range(2)]
+        rows = {r["id"]: r for r in LS.mod_stars(dear, cheap)}
+        self.assertEqual(rows[RET[0]]["stars"], 3)           # 8/10 dear, 0/10 cheap
+        self.assertGreaterEqual(rows[SK[0]]["stars"], 2)     # 8/10 against 2/10
+        self.assertEqual(rows[CORE[0]]["stars"], 0)          # on every warrant: part of the build
+        self.assertEqual(rows[MPR[0]]["stars"], 0)           # commoner on the cheap ones
+        self.assertEqual(LS.mod_stars(dear, cheap)[0]["id"], RET[0])
+
+    def test_scan_makes_two_capped_instant_searches(self):
+        calls = []
+
+        def sf(league, body, n):
+            calls.append(body)
+            dear = body["sort"] == {"price": "desc"}
+            return {"total": 50, "listings": [W(CORE, RET, amount=150 if dear else 1)] * 3}
+        e = {"type": "KB", "disc": "mercenary_warrant"}
+        scan = LS.scan_warrant("Covens", e, search_fetch=sf)
+        self.assertEqual(len(calls), 2)
+        self.assertTrue(all(c["query"]["status"] == {"option": "securable"} for c in calls))
+        self.assertEqual(calls[1]["query"]["filters"]["trade_filters"]["filters"]["price"],
+                         {"max": LS.SCAN_CAP_DIV, "option": "divine"})
+        self.assertEqual((scan["n_dear"], scan["n_cheap"]), (3, 3))
+        self.assertEqual(scan["dear_range"][0], (150, "chaos"))
+
+    def test_warrant_query_requires_the_picked_mods(self):
+        b = LS.warrant_query({"type": "KB", "disc": "mercenary_warrant"}, mods=[RET[0], SK[0]])
+        self.assertEqual([f["id"] for f in b["query"]["stats"][0]["filters"]], [RET[0], SK[0]])
+
+    def test_scan_cache_keeps_a_day(self):
+        t = [1000.0]
+        c = LS.ScanCache(os.path.join(tempfile.mkdtemp(), "s.json"), now=lambda: t[0])
+        c.put("Covens", "KB", {"mods": []})
+        self.assertEqual(LS.ScanCache(c.path, now=lambda: t[0]).get("Covens", "KB"), {"mods": []})
+        t[0] += LS.SCAN_TTL + 1
+        self.assertIsNone(c.get("Covens", "KB"))
+
+
+class Jewels(unittest.TestCase):
+    def test_bundled_jewel_mods_by_kind(self):
+        allm, base, abyss, cluster = (LS.jewel_mods(k) for k in ("jewel", "jewel.base", "jewel.abyss", "jewel.cluster"))
+        self.assertGreater(len(base), 40)
+        self.assertGreater(len(abyss), 40)
+        self.assertGreater(len(cluster), 40)
+        self.assertEqual(len(allm), len({m["id"] for m in allm}))
+        self.assertTrue(all(m["id"].startswith("explicit.") for m in allm))
+        self.assertTrue(any("maximum Life" in m["text"] for m in abyss))
+        self.assertTrue(any(m["text"].startswith("1 Added Passive Skill is") for m in cluster))
+
+
+class SellerSearch(unittest.TestCase):
+    def test_seller_query_narrows_to_one_account(self):
+        body = {"query": {"status": {"option": "online"}, "filters": {"trade_filters": {"filters": {
+            "collapse": {"option": "true"}}}}}, "sort": {"price": "asc"}}
+        b = LS.seller_query(body, "seller#1234")
+        tf = b["query"]["filters"]["trade_filters"]["filters"]
+        self.assertEqual(tf, {"account": {"input": "seller#1234"}})
+        self.assertEqual(b["query"]["status"], {"option": "securable"})
+        self.assertIn("collapse", body["query"]["filters"]["trade_filters"]["filters"])      # a copy
+
+    def test_plain_search_opens_without_live(self):
+        class R:
+            status_code = 200
+            headers = {}
+            text = '{"id": "Q1", "result": []}'
+
+            def json(self):
+                return json.loads(self.text)
+        opened = []
+        url = LS.open_live("Covens", LS.map_query(), request=lambda *a, **k: R(), open_url=opened.append, live=False)
+        self.assertEqual(url, "https://www.pathofexile.com/trade/search/Covens/Q1")
+
+
+class BuyButton(unittest.TestCase):
+    def test_instant_listing_opens_that_sellers_listing(self):
+        from shrimp.ui.tab_price import PriceTab
+
+        class Btn:
+            text = ""
+
+            def configure(self, **kw):
+                self.text = kw.get("text", self.text)
+
+            def winfo_exists(self):
+                return True
+
+        class Fake:
+            state = {"league": "Covens", "result": {"body": {"query": {"status": {"option": "online"}, "filters": {}},
+                                                             "sort": {"price": "asc"}}}}
+
+            class app:
+                post = staticmethod(lambda fn, *a: fn(*a))
+                status = staticmethod(lambda *a: None)
+
+            def _engine(self):
+                return None
+        got = []
+        orig = LS.open_live
+        LS.open_live = lambda league, body, **kw: got.append((league, body, kw)) or "u"
+        try:
+            b = Btn()
+            PriceTab._buy(Fake(), {"account": "seller#1", "instant": True}, b, run=lambda f: f())
+        finally:
+            LS.open_live = orig
+        league, body, kw = got[0]
+        self.assertEqual((league, kw), ("Covens", {"live": False}))
+        self.assertEqual(body["query"]["filters"]["trade_filters"]["filters"]["account"], {"input": "seller#1"})
+        self.assertEqual(b.text, "✓ opened")
+
+
 class Tab(unittest.TestCase):
     def setUp(self):
         from shrimp.config import load_config
@@ -182,6 +320,46 @@ class Tab(unittest.TestCase):
         self.tab = LiveTab(self.app, self.app.content, self.store)
         self.opened = []
         self.tab.open_saved = lambda eid, run=None: self.opened.append(eid)
+
+    def test_plain_search_button(self):
+        got = []
+        orig = LS.open_live
+        LS.open_live = lambda league, body, **kw: got.append(kw) or "u"
+        try:
+            self.tab.open_once(self.tab._map_body, run=lambda f: f())
+        finally:
+            LS.open_live = orig
+        self.assertEqual(got, [{"live": False}])
+        self.assertEqual(self.store.items, [])               # a plain search is not kept
+
+    def test_warrant_mod_picking_and_scan(self):
+        self.tab._scan_cache = LS.ScanCache(os.path.join(tempfile.mkdtemp(), "s.json"))
+        self.tab.set_view("warrants")
+        scan = {"mods": LS.mod_stars([W(CORE, RET)] * 5, [W(CORE)] * 5), "n_dear": 5, "n_cheap": 5,
+                "dear_range": [], "cheap_range": [], "total": 10}
+        orig = LS.scan_warrant
+        LS.scan_warrant = lambda league, e: scan
+        try:
+            self.tab.scan_warrant(run=lambda f: f())
+        finally:
+            LS.scan_warrant = orig
+        self.assertEqual(self.tab._scan_cache.get("Covens of Umbra", "Cardinal"), scan)
+        self.tab._toggle_mod(RET[0], RET[1])
+        body = self.tab._warrant_body()
+        self.assertEqual([f["id"] for f in body["query"]["stats"][0]["filters"]], [RET[0]])
+        self.assertIn("Return (Tier 3)", self.tab._warrant_what())
+        self.tab._toggle_mod(RET[0], RET[1])
+        self.assertEqual(self.tab._warrant_body()["query"]["stats"], [])
+
+    def test_jewel_picker_adds_mods(self):
+        self.tab.set_view("jewels")
+        self.tab._vars["jkind"].set("Abyss jewel")
+        life = next(m for m in LS.jewel_mods("jewel.abyss") if m["text"] == "+# to maximum Life")
+        self.tab._jmods.append((life, __import__("tkinter").StringVar(value="40")))
+        body = self.tab._jewel_body()
+        self.assertEqual(body["query"]["filters"]["type_filters"]["filters"]["category"], {"option": "jewel.abyss"})
+        self.assertEqual(body["query"]["stats"][0]["filters"][0], {"id": life["id"], "value": {"min": 40},
+                                                                   "disabled": False})
 
     def test_map_view_builds_and_saves(self):
         self.tab._vars["tier_min"].set("17")
@@ -234,7 +412,7 @@ class Tab(unittest.TestCase):
         said = []
         tab.say = lambda text, color=None: said.append(text)
         orig = LS.open_live
-        LS.open_live = lambda league, body: (_ for _ in ()).throw(RuntimeError("rate limited"))
+        LS.open_live = lambda league, body, **kw: (_ for _ in ()).throw(RuntimeError("rate limited"))
         try:
             tab.open_saved(e["id"], run=lambda f: f())
         finally:

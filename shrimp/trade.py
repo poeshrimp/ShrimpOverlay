@@ -399,10 +399,31 @@ def parse_listing(ent):
     item = ent.get("item") or {}
     status = "online" if lst.get("fee") is not None else (
         ((acc.get("online") or {}).get("status") or "online") if acc.get("online") else "offline")
-    return {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"), "lid": ent.get("id"),
-            "account": acc.get("name", ""), "whisper": lst.get("whisper", ""), "status": status,
-            "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon"),
-            "item": item_details(item)}
+    out = {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"), "lid": ent.get("id"),
+           "account": acc.get("name", ""), "whisper": lst.get("whisper", ""), "status": status,
+           "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon"),
+           # instant buyout: the listing has a fee and no whisper; buying means "Travel to Hideout" on the trade site
+           "instant": lst.get("fee") is not None,
+           "item": item_details(item)}
+    if item.get("mercenarySkills"):
+        out["merc"] = warrant_mods(item)
+        out["build"] = next((p["values"][0][0] for p in item.get("properties") or ()
+                             if p.get("name") == "Build" and p.get("values")), "")
+    return out
+
+
+def warrant_mods(item):
+    """A mercenary warrant's skills and their supports as trade stats: [(stat id, text, "skill" / "support")].
+    The trade site's ids are mercenary.skill_<hash> and mercenary.support_<hash> (texts "Arc", "Chain (Tier 2)")."""
+    out = []
+    for sk in item.get("mercenarySkills") or ():
+        if sk.get("hash") is not None:
+            out.append((f"mercenary.skill_{sk['hash']}", sk.get("name", ""), "skill"))
+        for sp in sk.get("supports") or ():
+            if sp.get("hash") is not None:
+                t = f"{sp.get('name', '')} (Tier {sp['tier']})" if sp.get("tier") else sp.get("name", "")
+                out.append((f"mercenary.support_{sp['hash']}", t, "support"))
+    return out
 
 
 FRAME_RARITY = {0: "normal", 1: "magic", 2: "rare", 3: "unique", 4: "gem", 5: "currency", 6: "card"}
