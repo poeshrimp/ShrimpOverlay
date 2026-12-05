@@ -34,17 +34,20 @@ def normalize(u):
     return CDN + "/" + u
 
 
-# The small picture a divination card has in your inventory (the same for every card). The trade site's static data
-# carries the exact URL, so the engine learns it from there at start-up (set_card_icon); this built-in address is only
-# the fallback if that data is unavailable.
-_B64_CARD = "WzI4LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9JbnZlbnRvcnlJY29uIiwidyI6MSwiaCI6MSwic2NhbGUiOjF9XQ"
-DEFAULT_CARD_ICON = f"{CDN}/gen/image/{_B64_CARD}/f34bf8cbb5/InventoryIcon.png"
+# The small picture a divination card has in your inventory (the same for every card). The image server keeps it at a
+# plain path (checked: 200, 78x78); a "gen/image" address the trade data may carry is accepted too (set_card_icon).
+# poe.ninja gives cards no icon of their own, so this is what every card row shows.
+CARD_ICON_PATH = "/image/Art/2DItems/Divination/InventoryIcon.png"
+DEFAULT_CARD_ICON = CDN + CARD_ICON_PATH
 _card_icon = DEFAULT_CARD_ICON
 
 
 def is_card_icon(url) -> bool:
-    """True when `url` is a trade-CDN 'gen/image' address whose encoded path is the divination-card inventory icon."""
+    """True when `url` is the divination-card inventory icon: the plain image path, or a trade-CDN 'gen/image'
+    address whose encoded path is that icon."""
     import base64
+    if (url or "").endswith(CARD_ICON_PATH):
+        return True
     m = re.search(r"/gen/image/([A-Za-z0-9_\-]+)/", url or "")
     if not m:
         return False

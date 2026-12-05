@@ -280,6 +280,9 @@ class MarketTab(tk.Frame):
             if it["chaos"] < self.min_value or (self.query and self.query not in it["name"].lower()):
                 continue
             stack = it.get("stack")
+            if not stack and self.mode == "cards":            # poe.ninja's exchange has none: the drop data does
+                dc = (getattr(eng, "divcards", None) or {}).get("cards", {}).get(nj.key(it["name"]))
+                stack = (dc or {}).get("stack")
             row = {"_id": it["name"], "name": it["name"], "icon": it.get("icon"), "icon_fallback": fallback,
                    "chaos_m": (T.fmt_amount(it["chaos"]), ci),
                    "div_m": (T.fmt_amount(it["chaos"] / div, True), di) if div else None,

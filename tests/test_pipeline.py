@@ -79,7 +79,9 @@ class CardIcon(unittest.TestCase):
         self.assertFalse(icons.is_card_icon(None))
         icons.set_card_icon(other)                                # not a card icon: ignored
         self.assertEqual(icons.card_icon(), icons.DEFAULT_CARD_ICON)
-        learned = icons.DEFAULT_CARD_ICON.replace("f34bf8cbb5", "0123456789")
+        self.assertEqual(icons.DEFAULT_CARD_ICON, "https://web.poecdn.com/image/Art/2DItems/Divination/InventoryIcon.png")
+        learned = ("https://web.poecdn.com/gen/image/WzI4LDE0LHsiZiI6IjJESXRlbXMvRGl2aW5hdGlvbi9JbnZlbnRvcnlJY29uIiwidy"
+                   "I6MSwiaCI6MSwic2NhbGUiOjF9XQ/0123456789/InventoryIcon.png")
         icons.set_card_icon(learned)
         self.assertEqual(icons.card_icon(), learned)
         icons.set_card_icon(icons.DEFAULT_CARD_ICON)

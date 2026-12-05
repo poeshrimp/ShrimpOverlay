@@ -454,6 +454,17 @@ class UIFlow(unittest.TestCase):
         self.assertIn("priced drop", t.info.cget("text"))
         self.assertIn("not how many you get per hour", t.note.cget("text"))
 
+    def test_card_list_uses_the_inventory_icon_and_the_drop_datas_stack_size(self):
+        from shrimp import icons
+        self.eng.divcards = self._explorer_model()
+        t = self.tabs["cards"]
+        t.set_view("card")
+        t.card_view.rebuild()
+        doc = next(r for r in t.card_view.table.rows if r["name"] == "The Doctor")
+        self.assertEqual(doc["stack"], "8")
+        self.assertEqual(doc["icon_fallback"], icons.card_icon())
+        self.assertTrue(icons.card_icon().endswith("/Divination/InventoryIcon.png"))
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"
