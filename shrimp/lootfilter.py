@@ -2,7 +2,8 @@
 filter shows them (white background + blue text = top tier in NeverSink / FilterBlade filters, ...).
 
 Where the styles come from, best first:
-  1. your own filter - the one the game has selected (production_Config.ini `item_filter`), if it is on disk;
+  1. your own filter - the one the game has selected (production_Config.ini `item_filter`): a local .filter, or the
+     copy the game saves in OnlineFilters whenever it loads an online (FilterBlade) filter - nothing to download;
   2. NeverSink's current filter from GitHub (the base FilterBlade builds every filter from; MIT licence);
   3. nothing: the caller falls back to tiers by price.
 
@@ -154,20 +155,58 @@ def selected_filter_name(folder):
     return None
 
 
+def _online_files(folder):
+    """Files the game wrote into OnlineFilters (it saves a copy of an online filter - FilterBlade etc. - whenever it
+    loads one), newest first."""
+    d = os.path.join(folder, "OnlineFilters")
+    try:
+        files = [os.path.join(d, f) for f in os.listdir(d)]
+    except OSError:
+        return []
+    files = [f for f in files if os.path.isfile(f)]
+    return sorted(files, key=lambda f: -os.path.getmtime(f))
+
+
+def filter_name(path):
+    """The name a filter gives itself ("#name:" in an online filter's first lines), else its file name."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            for _, line in zip(range(15), f):
+                if line.startswith("#name:"):
+                    return line[6:].strip() or os.path.basename(path)
+    except OSError:
+        pass
+    base = os.path.basename(path)
+    return base[:-7] if base.lower().endswith(".filter") else base
+
+
 def find_user_filter(folder=None, override=""):
-    """Path of the filter the game uses, or None (e.g. an online filter the game keeps elsewhere)."""
+    """Path of the filter the game uses, or None. Like Scalpel: the game's selected filter (production_Config.ini) as a
+    local file or as the copy the game keeps of an online filter; else the online filter the game saved last."""
     if override and os.path.isfile(override):
         return override
     folder = folder or game_dir()
     name = selected_filter_name(folder)
-    if not name:
-        return None
-    for d in (folder, os.path.join(folder, "OnlineFilters")):
-        for cand in (name, name + ".filter"):
-            p = os.path.join(d, cand)
-            if os.path.isfile(p):
+    online = _online_files(folder)
+    if name:
+        for d in (folder, os.path.join(folder, "OnlineFilters")):
+            for cand in (name, name + ".filter"):
+                p = os.path.join(d, cand)
+                if os.path.isfile(p):
+                    return p
+        for p in online:                                   # the copy may be stored under its display name
+            if filter_name(p).lower() == name.lower():
                 return p
-    return None
+    return online[0] if online else None
+
+
+def signature(override=""):
+    """(path, modified time) of the user's filter - changes when the game downloads a new version."""
+    p = find_user_filter(override=override)
+    try:
+        return (p, os.path.getmtime(p)) if p else (None, 0)
+    except OSError:
+        return (None, 0)
 
 
 def _neversink(force=False, fetch=None, now=time.time):
@@ -204,7 +243,7 @@ def load(override="", force=False):
                 with open(path, encoding="utf-8", errors="replace") as f:
                     blocks = parse(f.read())
                 if blocks:
-                    return blocks, "your filter: " + os.path.basename(path)
+                    return blocks, "your filter: " + filter_name(path)
             except OSError as exc:
                 log.info("loot filter unreadable: %s", exc)
         text = _neversink(force)

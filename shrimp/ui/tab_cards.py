@@ -336,9 +336,20 @@ class DivCardTab(tk.Frame):
         base = self._note_text
         self.map_note.configure(text=text or base, fg=T.TEXT if text else T.DIM)
 
-    def _art_photo(self, name, size, widget, cover=False):
+    def art_url(self, name):
+        """The card's artwork: the game's image server (poe.ninja's file name, else the name in CamelCase); for the
+        few cards whose art file is named differently, the wiki copy Maps of Exile links to."""
         ninja = self.eng.ninja.card(name) if self.eng and self.eng.ninja else None
         url = icons.card_art_url(name, (ninja or {}).get("art"))
+        if self.app.icons.failed(url):
+            model = self.eng.divcards if self.eng else None
+            alt = ((model or {}).get("cards", {}).get(key(name)) or {}).get("art")
+            if alt:
+                return alt
+        return url
+
+    def _art_photo(self, name, size, widget, cover=False):
+        url = self.art_url(name)
         ph = self.app.icons.photo(url, size, on_ready=lambda: self._art_ready(), cover=cover)
         if ph is not None:
             self._art.append(ph)

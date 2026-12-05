@@ -372,9 +372,7 @@ class SettingsTab(tk.Frame):
                                                                  apply=self._apply_refresh))
         lf = tk.Frame(e, bg=T.GLASS2)
         lf.pack(fill="x", padx=12, pady=4)
-        _lbl(lf, "Loot filter for card colours", T.TEXT, 9, False, T.GLASS2).pack(side="left")
-        Button(lf, "Auto", self._filter_auto, kind="glass", height=24, size=8).pack(side="right", padx=(4, 0))
-        Button(lf, "Choose file...", self._filter_choose, kind="glass", height=24, size=8).pack(side="right")
+        _lbl(lf, "Card colours (loot filter)", T.TEXT, 9, False, T.GLASS2).pack(side="left")
         self.filter_info = _lbl(e, "", T.DIM, 8, False, T.GLASS2, anchor="w", justify="left", wraplength=520)
         self.filter_info.pack(fill="x", padx=12)
         self._filter_info()
@@ -440,6 +438,7 @@ class SettingsTab(tk.Frame):
     # -- handlers -------------------------------------------------------------------------------------------------
     def on_show(self):
         self.refresh_diag()
+        self._filter_info()
 
     def _load_leagues(self):
         names = trade.list_leagues()
@@ -452,32 +451,13 @@ class SettingsTab(tk.Frame):
         save_config(self.app.cfg)
 
     def _filter_info(self):
-        path = self.app.cfg.get("loot_filter_path", "")
-        self.filter_info.configure(text=(f"Using {os.path.basename(path)}" if path else
-                                         "Auto: the filter the game uses if it is on disk, else NeverSink's (FilterBlade's "
-                                         "default tiers). Online filters stay inside the game - download yours from "
-                                         "FilterBlade and choose the file to see your own tiers."))
-
-    def _filter_set(self, path):
-        self.app.cfg["loot_filter_path"] = path
-        save_config(self.app.cfg)
-        self._filter_info()
-        eng = self.app.engine
-        if eng:
-            eng.lootfilter = None
-            eng.load_lootfilter_async(force=True)
-
-    def _filter_choose(self):
-        from tkinter import filedialog
+        """Which loot filter colours the Div card explorer - picked up by itself, nothing to download."""
         from .. import lootfilter
-        path = filedialog.askopenfilename(parent=self.app.root, title="Loot filter for card colours",
-                                          initialdir=lootfilter.game_dir(),
-                                          filetypes=[("Loot filters", "*.filter"), ("All files", "*.*")])
-        if path:
-            self._filter_set(path)
-
-    def _filter_auto(self):
-        self._filter_set("")
+        path = lootfilter.find_user_filter(override=self.app.cfg.get("loot_filter_path", ""))
+        self.filter_info.configure(text=(
+            f"Your filter: {lootfilter.filter_name(path)} (follows the game's choice and its updates)" if path else
+            "The game's filter is picked up by itself - also online FilterBlade filters, once the game has loaded "
+            "them. Until then NeverSink's tiers are used (the base FilterBlade builds on)."))
 
     def _forget_habits(self):
         eng = self.app.engine

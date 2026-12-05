@@ -479,15 +479,19 @@ class Engine:
 
     def load_lootfilter_async(self, force=False):
         """Loot filter styles for card chips: your filter if the game's choice is on disk, else NeverSink's."""
-        if (getattr(self, "lootfilter", None) and not force) or getattr(self, "_lf_busy", False):
+        from . import lootfilter
+        if getattr(self, "_lf_busy", False):
             return
+        sig = lootfilter.signature(self.cfg.get("loot_filter_path", ""))
+        if getattr(self, "lootfilter", None) and not force and sig == getattr(self, "_lf_sig", None):
+            return                                          # same file, same version: nothing to do
         self._lf_busy = True
 
         def run():
             try:
-                from . import lootfilter
                 blocks, source = lootfilter.load(self.cfg.get("loot_filter_path", ""), force)
                 self.lootfilter = (blocks, source) if blocks else None
+                self._lf_sig = sig
             except Exception as exc:
                 log.info("loot filter load failed: %s", exc)
             finally:

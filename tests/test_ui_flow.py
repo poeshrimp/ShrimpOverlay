@@ -372,6 +372,17 @@ class UIFlow(unittest.TestCase):
         t.rebuild()
         self.assertTrue(t.card_style("The Doctor", 162000)["by_price"])
 
+    def test_card_art_falls_back_to_the_wiki_copy_when_the_cdn_has_none(self):
+        from shrimp import divcards
+        t = self.tabs["cards"]
+        self.eng.divcards = divcards.build(
+            [{"name": "Brother's Gift", "weight": 1, "art": "https://www.poewiki.net/images/4/4e/Brothers_Gift_card_art.png",
+              "drop": {"areas": []}}], [], {"droppool_weight": 1})
+        cdn = t.art_url("Brother's Gift")
+        self.assertIn("web.poecdn.com/image/divination-card/BrothersGift.png", cdn)
+        self.app.icons.failed = lambda url: url == cdn
+        self.assertEqual(t.art_url("Brother's Gift"), "https://www.poewiki.net/images/4/4e/Brothers_Gift_card_art.png")
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

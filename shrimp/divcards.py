@@ -83,7 +83,8 @@ def build(moe_cards, moe_maps, moe_globals, wc_cards=None, wc_league=None):
         areas = sorted({area_to_map[a] for a in drop.get("areas") or [] if a in area_to_map})
         w_moe = float(c.get("weight") or 0)
         w = community.get(k) or w_moe
-        cards[k] = {"name": name, "stack": c.get("stack"), "reward": c.get("reward") or "",
+        art = c.get("art") if str(c.get("art") or "").startswith("https://") else None
+        cards[k] = {"name": name, "stack": c.get("stack"), "reward": c.get("reward") or "", "art": art,
                     "weight": w, "weight_src": "league" if k in community else ("reference" if w_moe else ""),
                     "maps": areas, "anywhere": not drop.get("areas") and not drop.get("monsters"),
                     "monsters": list(drop.get("monsters") or []), "min_level": drop.get("min_level"),

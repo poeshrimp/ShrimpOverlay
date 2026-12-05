@@ -181,7 +181,6 @@ class IconStore:
             self._inflight.discard(url)
             if not ok:
                 self._bad[url] = time.time()
-            waiting = self._waiting.pop(url, []) if ok else self._waiting.pop(url, [])
-        if ok:
-            for cb in waiting:
-                self.post(cb)
+            waiting = self._waiting.pop(url, [])
+        for cb in waiting:                     # also on failure: the view can switch to a fallback picture
+            self.post(cb)

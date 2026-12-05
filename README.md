@@ -56,8 +56,8 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
   layout / density / boss ratings; open a map to see every card, its weight, price and share, and flip a card in or
   out (cheap common cards with an inflated price, and cards your loot filter hides, are left out automatically).
   Cards look the way your **loot filter** shows them - card art next to the filter's label (white + blue = top tier):
-  your own filter if the game's choice is on disk or you pick the file in Settings (download it from FilterBlade),
-  else NeverSink's, which FilterBlade builds on. *By card* is the price list with
+  the filter the game uses is picked up by itself - online FilterBlade filters too, from the copy the game saves when
+  it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
 * **Settings** - hotkeys, league, trade-search options, updates, animations, diagnostics.

@@ -116,6 +116,37 @@ class Finding(unittest.TestCase):
         _write(p, FILTER)
         self.assertEqual(L.find_user_filter(self.dir), p)
 
+    def test_online_copy_found_by_its_name_or_as_the_newest(self):
+        online = os.path.join(self.dir, "OnlineFilters")
+        os.makedirs(online)
+        old = os.path.join(online, "a1")
+        _write(old, "#name:Old League" + chr(10) + FILTER)
+        os.utime(old, (1000, 1000))
+        mine = os.path.join(online, "b2")
+        _write(mine, "#name:Shrimp Strict" + chr(10) + FILTER)
+        self._config("Shrimp Strict")
+        self.assertEqual(L.find_user_filter(self.dir), mine)                      # matched by "#name:"
+        self.assertEqual(L.filter_name(mine), "Shrimp Strict")
+        self._config("Something Else")
+        self.assertEqual(L.find_user_filter(self.dir), mine)                      # newest copy the game saved
+        os.utime(mine, (500, 500))
+        self.assertEqual(L.find_user_filter(self.dir), old)
+
+    def test_signature_changes_when_the_game_saves_a_new_version(self):
+        self._config("Strict.filter")
+        p = os.path.join(self.dir, "Strict.filter")
+        _write(p, FILTER)
+        os.utime(p, (1000, 1000))
+        orig = L.game_dir
+        L.game_dir = lambda: self.dir
+        try:
+            a = L.signature()
+            os.utime(p, (2000, 2000))
+            self.assertNotEqual(a, L.signature())
+            self.assertEqual(L.signature()[0], p)
+        finally:
+            L.game_dir = orig
+
     def test_a_chosen_file_wins(self):
         p = os.path.join(self.dir, "mine.filter")
         _write(p, FILTER)

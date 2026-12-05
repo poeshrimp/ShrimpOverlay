@@ -252,6 +252,42 @@ class IconTests(unittest.TestCase):
         self.assertEqual(len(store._inflight), 1)
 
 
+class IconFailureTests(unittest.TestCase):
+    def test_waiting_views_hear_about_a_missing_picture_too(self):
+        import tempfile
+        class R:
+            status_code, content = 404, b""
+
+        class H:
+            def get(self, url, timeout=None):
+                return R
+        icons.CACHE_DIR = tempfile.mkdtemp()
+        posted = []
+        store = icons.IconStore(lambda fn, *a: posted.append(fn))
+        store._http = H()
+        heard = []
+        store._waiting["https://web.poecdn.com/gone.png"] = [lambda: heard.append(1)]
+        store._download("https://web.poecdn.com/gone.png")
+        self.assertTrue(store.failed("https://web.poecdn.com/gone.png"))
+        self.assertEqual(len(posted), 1)                   # the view is told, so it can use its fallback
+
+    def test_cover_crop_fills_the_box(self):
+        import tempfile
+        from PIL import Image
+        icons.CACHE_DIR = tempfile.mkdtemp()
+        store = icons.IconStore(lambda fn, *a: None)
+        path = os.path.join(icons.CACHE_DIR, "wide.png")
+        Image.new("RGBA", (300, 200), (200, 10, 10, 255)).save(path)
+        import shrimp.ui.fx as fxm
+        orig = fxm.to_photo
+        fxm.to_photo = lambda img: img                     # keep the PIL image to inspect it
+        try:
+            self.assertEqual(store._load(path, ("u", (42, 26), "cover")).size, (42, 26))
+            self.assertEqual(store._load(path, ("u", (42, 26))).size, (39, 26))      # fit keeps the aspect
+        finally:
+            fxm.to_photo = orig
+
+
 class TradeAndEconomyTests(unittest.TestCase):
     def test_series_and_exchange_units(self):
         s, c = nj.build_series({"data": [0, -3.2, None, 5.1, 12.0, 9.0, 12.4], "totalChange": 12.4}, 200)
