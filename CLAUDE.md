@@ -34,7 +34,10 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   compared; `engine.search` reads the recap then records; 60-day retention); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
   `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
-  supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `livesearch.py` live searches (query builders for maps /
+  supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `atlastree.py` the atlas passive tree (`assets/data/atlas_tree.json` from GGG's atlastree-export via
+  `tools/build_atlas_tree.py`; `allocate` greedy paths, `connected` after a node is dropped); `atlas_guide.py` Atlas tab strategies
+  (19 mechanics x 2 strategies + synergies, written from linked guides; `best_maps` scores divcards' map ratings / tags);
+  `livesearch.py` live searches (query builders for maps /
   warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page, or the plain page with `live=False`;
   `scan_warrant` / `mod_stars` warrant market scan (stars = commoner on the dearest instant buyouts under `SCAN_CAP_DIV` than on the
   cheapest; `ScanCache` a day); `jewel_mods` from `assets/data/jewel_mods.json` (`tools/build_jewel_mods.py`, RePoE + trade stats);
@@ -45,7 +48,8 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
-  glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
+  glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `tab_atlas.py` Atlas tab (strategies, maps,
+  notes) + `atlas_panel.py` the tree beside it (`SidePanel.PREFER = "right"`), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
   `sidepanel.py` the slide-out window beside the overlay
   (`flyout.py` card art, `market_panel.py` the price check's listings + spread graph, `cfg["listings_side"]`),
   `tab_*.py` the tabs, `app.py` shell, `fonts.py` font registration (bundled Alegreya SC; Fontin used if installed).
@@ -83,6 +87,8 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
 * Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself.
   Delirium reward types as explicit map stats (`explicit.delirium_reward_*`) are taken from the trade stat list, not seen on a map yet.
+  Atlas strategies come from public guides, not our own testing; the map ratings are Maps of Exile's (the map itself).
+  The atlas tree file must be rebuilt when a league changes the tree.
   Strongbox-filled and calcified special maps are not in the regex data: their exact item text is still unknown.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
 

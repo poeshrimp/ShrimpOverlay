@@ -116,12 +116,21 @@ def mock_ninja(eng):
     n._update_rates(cur)
     n._reindex()
     from shrimp import divcards                       # a small explorer model (real map / card names)
-    mk = lambda name, ids, lv, r: {"name": name + " Map", "type": "map", "ids": [ids], "levels": lv, "rating": r}
-    maps = [mk("Burial Chambers", "BC", [75, 83], {"layout": 7, "density": 6, "boss": 5}),
-            mk("Crimson Temple", "CT", [76, 83], {"layout": 4, "density": 8, "boss": 3}),
-            mk("Cemetery", "CE", [73, 83], {"layout": 8, "density": 5, "boss": 6}),
-            mk("Dunes", "DU", [70, 83], {"layout": 9, "density": 7, "boss": 8}),
-            mk("Academy", "AC", [72, 83], {"layout": 4, "density": 7, "boss": 6})]
+    mk = lambda name, ids, lv, r, tags=(), boss="": {"name": name + " Map", "type": "map", "ids": [ids], "levels": lv,
+                                                    "rating": r, "atlas": True, "tags": {t: True for t in tags},
+                                                    "info": {"boss": boss} if boss else {}, "connected": []}
+    maps = [mk("Burial Chambers", "BC", [75, 83], {"layout": 7, "density": 6, "boss": 5}, ("linear", "outdoors")),
+            mk("Crimson Temple", "CT", [76, 83], {"layout": 4, "density": 8, "boss": 3}, ("boss_rushable",)),
+            mk("Cemetery", "CE", [73, 83], {"layout": 8, "density": 5, "boss": 6}, ("boss_rushable", "league_mechanics")),
+            mk("Dunes", "DU", [70, 83], {"layout": 9, "density": 7, "boss": 8},
+               ("boss_rushable", "linear", "few_obstacles", "league_mechanics", "outdoors", "delirium_mirror")),
+            mk("Academy", "AC", [72, 83], {"layout": 4, "density": 7, "boss": 6}),
+            mk("City Square", "CS", [74, 83], {"layout": 10, "density": 4, "boss": 6},
+               ("boss_rushable", "few_obstacles", "league_mechanics", "outdoors"),
+               "The two Matriarchs throw Magma Orbs; kill Carius first."),
+            mk("Strand", "ST", [70, 83], {"layout": 10, "density": 0, "boss": 10},
+               ("linear", "few_obstacles", "league_mechanics", "outdoors", "delirium_mirror")),
+            mk("Waste Pool", "WP", [71, 83], {"layout": 10, "density": 3, "boss": 4}, ("linear", "few_obstacles"))]
     cd = lambda name, w, areas: {"name": name, "weight": w, "stack": 8, "drop": {"areas": areas}}
     dcards = [cd("The Doctor", 12, ["BC"]), cd("The Apothecary", 3, ["CT"]), cd("The Nurse", 60, ["BC", "CE"]),
               cd("House of Mirrors", 1, ["DU"]), cd("Humility", 2500, ["DU", "AC", "CE"]),
@@ -204,6 +213,8 @@ def main(out):
     from shrimp.ui.tab_price import PriceTab
     from shrimp.ui.tab_cards import DivCardTab
     from shrimp.ui.tab_regex import RegexTab
+    from shrimp.ui.tab_atlas import AtlasTab
+    from shrimp import atlas_guide as G
     from shrimp.ui.tab_live import LiveTab
     from shrimp import livesearch as LS
     from shrimp.ui.tab_trends import TrendsTab
@@ -218,7 +229,7 @@ def main(out):
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
-                     ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("regex", lambda: RegexTab(app, host)),
+                     ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("atlas", lambda: AtlasTab(app, host)), ("regex", lambda: RegexTab(app, host)),
                      ("live", lambda: LiveTab(app, host, LS.Store(os.path.join(out, "live.json")))), ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
@@ -250,7 +261,7 @@ def main(out):
         quick_bubble(app, out)
     except ImportError:
         pass
-    for key in ("price", "economy", "trends", "items", "cards", "regex", "live", "history", "settings"):
+    for key in ("price", "economy", "trends", "items", "cards", "atlas", "regex", "live", "history", "settings"):
         app.show_tab(key)
         if key == "regex":
             rt = app.tabs["regex"]
@@ -270,6 +281,26 @@ def main(out):
                     w.toggle_detail()
                     break
         grab(os.path.join(out, f"{key}.png"), app.root)
+        if key == "atlas":
+            at = app.tabs["atlas"]
+            at.set_mech("essence")
+            app.root.update()
+            grab(os.path.join(out, "atlas.png"), app.root)
+            at.open_tree(G.BY_ID["essence"], G.STRATEGIES["essence_calcified"])
+            p = app.atlas_panel
+            p.progress = p.target = 1.0
+            p._place(1.0)
+            p.win.deiconify()
+            app.root.update()
+            p.fit()
+            app.root.update()
+            grab(os.path.join(out, "atlas_tree.png"), p.win)
+            p.hide_now()
+            at.show_map("City Square")
+            app.root.update()
+            grab(os.path.join(out, "atlas_maps.png"), app.root)
+            at.set_view("strategies")
+            continue
         if key == "live":
             lt = app.tabs["live"]
             ent = {"text": "Mercenary Warrant (Kineticist)", "type": "KB", "disc": "mercenary_warrant"}

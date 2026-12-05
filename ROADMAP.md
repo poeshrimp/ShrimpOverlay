@@ -23,12 +23,23 @@ start - free, local, no accounts.
 5. ~~**UI scale and theme**~~: in 1.9.
 6. **Currency exchange depth**: show how many are listed at the top prices, not only the cheapest.
 
-## In 1.4 (from reading PoE Overlay and the other tools again)
+## In 1.4 (from reading the other tools again)
 * **Trade companion**: trade whispers from Client.txt as a pop-up with invite / trade / thanks / busy / sold, "in your area".
 * **Chat macros**: any command on a hotkey, `{last}` = last whisperer, several commands per key.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
 * **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
   among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
+
+## In 1.12
+* **Atlas tab** (`ui/tab_atlas.py`): strategies per league mechanic from `atlas_guide.py` (two strategies, one or two
+  synergies, the guide's nodes, map preferences as rating weights / tag weights / named maps / card weight; sources
+  linked), best maps per strategy (`best_maps`, map data from `divcards` incl. Maps of Exile tags and boss notes), the
+  Maps view (sort / filter / detail), notes per strategy (`cfg["atlas_notes"]`).
+* **Atlas tree** (`atlastree.py`, `ui/atlas_panel.py`): GGG's atlas tree export -> `assets/data/atlas_tree.json`
+  (`tools/build_atlas_tree.py`, re-run when a league changes the tree); greedy path allocation, click to take / drop,
+  picks per strategy (`cfg["atlas_alloc"]`); opens on the right of the overlay (`SidePanel.PREFER`).
+* Next there: div/h per strategy (map timing from Client.txt + loot logged with the price-check key; stash tracking
+  only through GGG's OAuth), Torment / Rogue Exiles / Beasts / Sentinel / Harbinger once there are solid guides.
 
 ## In 1.10
 * **Sell speed** (`pace.py`): market pace from listing ages, "gone since your last check" from the trade site's listing

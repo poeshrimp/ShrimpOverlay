@@ -65,7 +65,12 @@ def build(moe_cards, moe_maps, moe_globals, wc_cards=None, wc_league=None):
         r = m.get("rating") or {}
         maps[name] = {"name": name, "type": m.get("type"), "levels": list(m.get("levels") or []),
                       "rating": {k: r[k] for k in ("layout", "density", "boss") if isinstance(r.get(k), (int, float))},
-                      "atlas": bool(m.get("atlas")), "cards": []}
+                      "atlas": bool(m.get("atlas")), "cards": [],
+                      # for the Atlas tab: layout facts, the boss note, neighbours on the atlas
+                      "tags": {k: v for k, v in (m.get("tags") or {}).items() if v is True},
+                      "boss_note": ((m.get("info") or {}).get("boss") or "").strip(),
+                      "connected": [map_name({"name": c}) for c in m.get("connected") or []],
+                      "image": m.get("image") or ""}
         for i in m.get("ids") or []:
             area_to_map[i] = name
     community = {}

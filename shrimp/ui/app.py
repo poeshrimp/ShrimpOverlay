@@ -20,7 +20,7 @@ from . import fonts, leave, theme as T
 from .flyout import Flyout
 from .widgets import Animator, NavHeader
 
-TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), ("items", "Items"), ("cards", "Div cards"), ("regex", "Map regex"), ("live", "Live search"), ("history", "History"),
+TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), ("items", "Items"), ("cards", "Div cards"), ("atlas", "Atlas"), ("regex", "Map regex"), ("live", "Live search"), ("history", "History"),
         ("settings", "Settings")]
 LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUTED}
 
@@ -75,6 +75,7 @@ class App:
         self.flyout = Flyout(self)
         from .market_panel import MarketPanel, wants_side
         self.market = MarketPanel(self) if wants_side(cfg) else None     # the price check's listings, beside us
+        self.atlas_panel = None                                            # the atlas tree (Atlas tab), made on first use
         from .quick import QuickBubble
         self.quick = QuickBubble(self)                                     # quick price: a bubble at the cursor
         self.root.bind_all("<MouseWheel>", self._on_wheel)
@@ -213,6 +214,8 @@ class App:
             self.flyout.collapse_quietly()
         if key != "price" and self.market is not None:
             self.market.collapse_quietly()
+        if key != "atlas" and self.__dict__.get("atlas_panel") is not None:
+            self.atlas_panel.collapse_quietly()
         self.cfg["last_tab"] = key
         if self.tabbar.current != key:
             self.tabbar.select(key, notify=False)
@@ -409,6 +412,8 @@ class App:
         self.flyout.sync()
         if self.market is not None:
             self.market.sync()
+        if self.__dict__.get("atlas_panel") is not None:
+            self.atlas_panel.sync()
 
     def wake(self, cursor=None, mon=None, locked=False):
         if self.quick.visible:
@@ -425,6 +430,8 @@ class App:
         self.visible = True
         if self.market is not None and self.current_tab == "price":
             self.market.reopen()
+        if self.__dict__.get("atlas_panel") is not None and self.current_tab == "atlas":
+            self.atlas_panel.reopen()
         if self.cfg.get("no_focus_steal", True) and not self._text_mode:
             winutil.set_noactivate(self.root, True)
 
@@ -446,6 +453,8 @@ class App:
         self.flyout.hide_now()
         if self.market is not None:
             self.market.hide_now(keep=True)
+        if self.__dict__.get("atlas_panel") is not None:
+            self.atlas_panel.hide_now(keep=True)
         self.visible = False
 
     def toggle(self):
@@ -607,7 +616,7 @@ class App:
                     and time.time() - self._wake_time > 0.6 and not winutil.ctrl_held()):
                 r = self.root
                 rects = [(r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height())]
-                for panel in (self.flyout, self.market):
+                for panel in (self.flyout, self.market, self.__dict__.get("atlas_panel")):
                     rc = panel.rect() if panel is not None else None
                     if rc:
                         rects.append(rc)

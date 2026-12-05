@@ -11,6 +11,7 @@ from . import theme as T
 
 class SidePanel:
     W = 316
+    PREFER = "left"                                       # the side it opens on when both fit
 
     def __init__(self, app):
         self.app = app
@@ -89,7 +90,10 @@ class SidePanel:
     def _place(self, p):
         mx, my, mw, mh = self._main()
         mon = winutil.monitor_rect(mx, my) or self.app.monitor_rect()
-        side = "left" if mx - self.W >= mon["left"] else "right"
+        if self.PREFER == "right":
+            side = "right" if mx + mw + self.W <= mon["left"] + mon["width"] else "left"
+        else:
+            side = "left" if mx - self.W >= mon["left"] else "right"
         if side != self.side:
             self.side = side
         x, vis, off = self.frame_for(p, mx, mw, self.side)

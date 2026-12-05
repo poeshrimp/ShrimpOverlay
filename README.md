@@ -110,6 +110,14 @@ Each kind of item starts with the filters that decide its price:
   the filter the game uses is picked up by itself - online FilterBlade filters too, from the copy the game saves when
   it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
+* **Atlas** - strategies for 19 league mechanics, two each: what the strategy is, how to run it, which mechanics it
+  pairs with, the five atlas maps that suit it best (from each map's layout / density / boss ratings and layout facts
+  such as boss rushable or linear, plus card value for card strategies), and a notes box per strategy. **Atlas tree ↗**
+  opens the 3.30 atlas passive tree beside the overlay with the guide's nodes taken: zoom with the wheel, drag to move,
+  click a node to take it (with its path) or drop it; points are counted against 150 and your picks are kept per
+  strategy. *Maps* lists the atlas maps sorted by layout, density, boss or card value, filtered by layout facts; click
+  one for its boss, neighbours and the strategies it suits. Strategies are written from public atlas guides (linked);
+  the ratings are of the map itself, before map mods and mechanics.
 * **Map regex** - click map modifiers red (never run it) or green (want it), set minimum quantity / rarity / pack
   size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
   250-character limit, and picks can be saved as presets. Each modifier gets the shortest piece of its text that no
