@@ -109,12 +109,13 @@ class IconStore:
         return bool(url) and os.path.exists(self.path_for(normalize(url)))
 
     # -- public --------------------------------------------------------------------------------------------
-    def photo(self, url, size=28, on_ready=None):
-        """PhotoImage for `url` fitted into size (int = max side, or (w, h)); None until downloaded."""
+    def photo(self, url, size=28, on_ready=None, cover=False):
+        """PhotoImage for `url` fitted into size (int = max side, or (w, h)); None until downloaded.
+        cover=True fills the whole size and crops the middle (card-art strips)."""
         url = normalize(url)
         if not url:
             return None
-        key = (url, size if isinstance(size, tuple) else (size, size))
+        key = (url, size if isinstance(size, tuple) else (size, size)) + (("cover",) if cover else ())
         ph = self._mem.get(key)
         if ph is not None:
             return ph
@@ -135,9 +136,15 @@ class IconStore:
             from .ui import fx
             img = Image.open(path).convert("RGBA")
             w, h = key[1]
-            r = min(w / img.width, h / img.height)
-            if r != 1:
-                img = img.resize((max(1, int(img.width * r)), max(1, int(img.height * r))), Image.LANCZOS)
+            if len(key) > 2 and key[2] == "cover":
+                r = max(w / img.width, h / img.height)
+                img = img.resize((max(w, int(img.width * r + 0.5)), max(h, int(img.height * r + 0.5))), Image.LANCZOS)
+                x0, y0 = (img.width - w) // 2, (img.height - h) // 2
+                img = img.crop((x0, y0, x0 + w, y0 + h))
+            else:
+                r = min(w / img.width, h / img.height)
+                if r != 1:
+                    img = img.resize((max(1, int(img.width * r)), max(1, int(img.height * r))), Image.LANCZOS)
             ph = fx.to_photo(img)
             if ph is not None:
                 if len(self._mem) > 600:

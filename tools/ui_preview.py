@@ -46,17 +46,34 @@ def fake_icon(url, size):
     return img
 
 
+def fake_art(url, size):
+    """A painterly strip standing in for a card-art crop (preview only)."""
+    rnd = random.Random(int(hashlib.md5((url or "x").encode()).hexdigest(), 16))
+    w, h = size
+    img = Image.new("RGB", (w, h))
+    d = ImageDraw.Draw(img)
+    a = (rnd.randint(20, 90), rnd.randint(20, 80), rnd.randint(30, 110))
+    b = (rnd.randint(120, 230), rnd.randint(80, 200), rnd.randint(60, 180))
+    for y in range(h):
+        t = y / max(h - 1, 1)
+        d.line([(0, y), (w, y)], fill=tuple(int(a[i] + (b[i] - a[i]) * t) for i in range(3)))
+    for _ in range(3):
+        x, y, r = rnd.randint(0, w), rnd.randint(0, h), rnd.randint(3, 9)
+        d.ellipse((x - r, y - r, x + r, y + r), fill=tuple(min(255, c + 50) for c in b))
+    return img.convert("RGBA")
+
+
 def install_fake_icons():
-    def photo(self, url, size=28, on_ready=None):
+    def photo(self, url, size=28, on_ready=None, cover=False):
         url = icons_mod.normalize(url)
         if not url:
             return None
         if getattr(self, "_fail_urls", None) and url in self._fail_urls:
             return None
-        key = (url, size if isinstance(size, tuple) else (size, size))
+        key = (url, size if isinstance(size, tuple) else (size, size), cover)
         ph = self._mem.get(key)
         if ph is None:
-            ph = self._mem[key] = fx.to_photo(fake_icon(url, size))
+            ph = self._mem[key] = fx.to_photo(fake_art(url, size) if cover else fake_icon(url, size))
         return ph
     icons_mod.IconStore.photo = photo
 
@@ -109,10 +126,22 @@ def mock_ninja(eng):
     dcards = [cd("The Doctor", 12, ["BC"]), cd("The Apothecary", 3, ["CT"]), cd("The Nurse", 60, ["BC", "CE"]),
               cd("House of Mirrors", 1, ["DU"]), cd("Humility", 2500, ["DU", "AC", "CE"]),
               cd("The Hoarder", 250, ["AC"]), cd("Unrequited Love", 30, ["CT", "AC"]), cd("The Fiend", 8, ["CE"]),
-              cd("Rain of Chaos", 120000, [])]
+              cd("Rain of Chaos", 120000, ["DU", "BC"])]
     eng.divcards = divcards.build(dcards, maps, {"droppool_weight": 8_000_000},
                                   [{"name": "Humility", "community_estimated_weight": 2400}], {"name": "Covens"})
     eng.load_divcards_async = lambda force=False: None
+    from shrimp import lootfilter                    # NeverSink's card tiers for the mock cards
+    tiers = (("Show", "t1", '"The Doctor" "House of Mirrors" "The Apothecary" "The Fiend"', "0 0 255", "255 255 255"),
+             ("Show", "t2", '"The Nurse" "Unrequited Love"', "255 255 255", "0 20 180"),
+             ("Show", "t3", '"The Hoarder"', "0 0 0", "0 220 240"),
+             ("Show", "t4", '"Humility"', "0 0 0", "39 141 192"),
+             ("Hide", "t5", '"Rain of Chaos"', "39 141 192", "20 20 0"))
+    nl = chr(10)
+    text = "".join(f"{sh} # $type->divination $tier->{t}{nl} Class == \"Divination Cards\"{nl} BaseType == {names}{nl}"
+                   f" SetTextColor {fg}{nl} SetBorderColor {fg}{nl} SetBackgroundColor {bg}{nl}"
+                   for sh, t, names, fg, bg in tiers)
+    eng.lootfilter = (lootfilter.parse(text), "NeverSink filter (FilterBlade's default tiers)")
+    eng.load_lootfilter_async = lambda force=False: None
 
 
 def grab(path, root):

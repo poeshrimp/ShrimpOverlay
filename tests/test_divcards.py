@@ -81,6 +81,15 @@ class Explore(unittest.TestCase):
         self.assertTrue(D.explore(model, prices)["maps"][0]["n_excluded"])
         self.assertFalse(D.explore(model, prices, {key("C5"): "in"})["maps"][0]["n_excluded"])
 
+    def test_cards_the_filter_hides_do_not_count_unless_flagged_in(self):
+        hide = {key("Hope")}
+        ct = D.explore(self.model, self.prices, hidden=hide)["maps"][0]
+        self.assertAlmostEqual(ct["ev"], 30.0)
+        hope = next(r for r in ct["card_rows"] if r["name"] == "Hope")
+        self.assertTrue(hope["excluded"] and hope["filter_hidden"])
+        ct = D.explore(self.model, self.prices, {key("Hope"): "in"}, hidden=hide)["maps"][0]
+        self.assertAlmostEqual(ct["ev"], 31.8)
+
     def test_ev_colour_runs_red_to_green(self):
         self.assertEqual(D.ev_color(0), "#c84034")
         self.assertEqual(D.ev_color(1), "#40ba60")

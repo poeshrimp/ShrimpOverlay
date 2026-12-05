@@ -16,7 +16,7 @@ class FakeIcons:
     def __init__(self):
         self.asked = []
 
-    def photo(self, url, size=28, on_ready=None):
+    def photo(self, url, size=28, on_ready=None, cover=False):
         self.asked.append((url, size))
         return None
 
@@ -352,6 +352,25 @@ class UIFlow(unittest.TestCase):
         self.eng.divcards = self._explorer_model()
         self.assertEqual(t._card_drop_info("The Doctor"), ["drops in Burial Chambers", "weight 12 (reference)"])
         self.assertEqual(t._card_drop_info("Unknown Card"), [])
+
+    def test_card_chips_look_like_the_loot_filter_or_tier_by_price(self):
+        from shrimp import lootfilter
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        self.eng.lootfilter = (lootfilter.parse(
+            'Show # $tier->t1' + chr(10) + ' Class == "Divination Cards"' + chr(10) + ' BaseType == "The Doctor"'
+            + chr(10) + ' SetTextColor 0 0 255' + chr(10) + ' SetBackgroundColor 255 255 255' + chr(10)), "test filter")
+        t.set_view("map")
+        t.rebuild()
+        doc = t.card_style("The Doctor", 162000)
+        self.assertEqual((doc["tier"], doc["bg"], doc["text"]), ("t1", (255, 255, 255), (0, 0, 255)))
+        hum = t.card_style("Humility", 12)                     # not in the filter: tier by price
+        self.assertTrue(hum["by_price"])
+        self.assertEqual(hum["tier"], "t3")
+        self.assertIn("test filter", t.look_note.cget("text"))
+        self.eng.lootfilter = None                             # filter gone: styles rebuilt by price
+        t.rebuild()
+        self.assertTrue(t.card_style("The Doctor", 162000)["by_price"])
 
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import tkinter as tk
 
-from .. import divcards, icons
+from .. import divcards, icons, lootfilter
 from ..ninja import key
 from . import fx, gfx
 from . import theme as T
@@ -13,6 +13,20 @@ from .tab_market import MarketTab
 from .widgets import ScrollFrame, make_entry
 
 PAGE = 30                                 # map rows drawn at a time (more on "Show more")
+MAP_COL = 96                              # width of the map block on the left of a row
+ART_W, CHIP_H = 42, 26                    # card-art strip in a chip
+CHIPS_PER_MAP = 8
+
+
+def _hex(c):
+    return c if isinstance(c, str) else "#%02x%02x%02x" % tuple(c[:3])
+
+
+def _tier_label(st):
+    t = st.get("tier") or ""
+    if not t:
+        return ""
+    return f"tier {t.upper()}" + (" by price" if st.get("by_price") else "")
 
 
 def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, font=None, **kw):
@@ -51,6 +65,9 @@ class DivCardTab(tk.Frame):
         self.open_maps = set()
         self.result = None
         self._art = []                     # PhotoImage refs for the map list
+        self._styles = {}                  # card name -> loot filter style
+        self._note_text = ""
+        self._filter_source = None
 
         bar = tk.Frame(self, bg=T.GLASS)
         bar.pack(fill="x", padx=10, pady=(8, 4))
@@ -79,8 +96,10 @@ class DivCardTab(tk.Frame):
         self.map_view = tk.Frame(self, bg=T.GLASS)
         head = tk.Frame(self.map_view, bg=T.GLASS)
         head.pack(fill="x", padx=12, pady=(0, 2))
-        self.map_note = _lbl(head, "", T.DIM, 8, anchor="w", justify="left", wraplength=560)
-        self.map_note.pack(side="left", fill="x", expand=True)
+        self.map_note = _lbl(head, "", T.DIM, 8, anchor="w", justify="left")
+        self.map_note.pack(fill="x")
+        self.look_note = _lbl(head, "", T.DIM, 8, anchor="w", justify="left")
+        self.look_note.pack(fill="x")
         self.list = ScrollFrame(self.map_view)
         self.list.pack(fill="both", expand=True, padx=(10, 4), pady=(2, 6))
 
@@ -105,6 +124,8 @@ class DivCardTab(tk.Frame):
         if self.eng:
             self.eng.load_divcards_async()
             self.eng.load_drops_async()
+            if hasattr(self.eng, "load_lootfilter_async"):
+                self.eng.load_lootfilter_async()
         self.card_view._ensure()
         self.rebuild()
 
@@ -155,7 +176,13 @@ class DivCardTab(tk.Frame):
                 msg = "Loading card drop weights (Maps of Exile, wraeclast.cards)..."
             self.map_note.configure(text=msg)
             return
-        self.result = divcards.explore(model, prices, self._flags())
+        lf = getattr(self.eng, "lootfilter", None)
+        if (lf[1] if lf else None) != self._filter_source:
+            self._filter_source = lf[1] if lf else None
+            self._styles = {}
+        hidden = {k for k, c in model["cards"].items() if self.card_style(c["name"], prices.get(k)).get("hidden")
+                  and not self.card_style(c["name"]).get("by_price")}
+        self.result = divcards.explore(model, prices, self._flags(), hidden=hidden)
         self._draw_maps()
 
     # -- By map list ---------------------------------------------------------------------------------------------------
@@ -177,8 +204,12 @@ class DivCardTab(tk.Frame):
         maps = self._visible_maps()
         src = f"weights from {model['league']} league drops" if model.get("league") else "reference drop weights"
         err = self.eng.divcards_error
-        self.map_note.configure(text=(f"{len(maps)} maps · value of the cards that only drop there, per 1,000 cards "
-                                      f"· {src}" + (f" · {err}" if err else "")))
+        look = self._filter_source or "by price (no loot filter found)"
+        self._note_text = (f"{len(maps)} maps · value of the cards that only drop there, per 1,000 cards · {src}"
+                           + (f" · {err}" if err else ""))
+        self.map_note.configure(text=self._note_text, fg=T.DIM)
+        self.look_note.configure(text=f"Card colours: {look}" + (" · cards it hides are not counted"
+                                                                  if self._filter_source else ""))
         div = self.eng.ninja.chaos_per_div() if self.eng.ninja else 0
         top_q = sorted((m["ev"] for m in maps), reverse=True)[max(len(maps) // 4 - 1, 0)] if maps else 0
         for m in maps[:self.shown]:
@@ -196,33 +227,34 @@ class DivCardTab(tk.Frame):
         self._draw_maps()
 
     def _map_row(self, m, div, top):
+        """Like Scalpel's explorer: a map block tinted by how good the map is, then the map's cards as they look in
+        your loot filter (card art + the filter's label), wrapping onto as many lines as they need."""
         outer = tk.Frame(self.list.body, bg=T.GLASS)
-        outer.pack(fill="x", pady=2)
-        row = tk.Frame(outer, bg=T.GLASS2, highlightthickness=1, highlightbackground=T.EDGE)
+        outer.pack(fill="x", pady=1)
+        row = tk.Frame(outer, bg=T.GLASS2)
         row.pack(fill="x")
         col = divcards.ev_color(m["share"])
         tk.Frame(row, bg=col, width=3).pack(side="left", fill="y")
-        info = tk.Frame(row, bg=T.GLASS2)
-        info.pack(side="left", fill="y", padx=(8, 4), pady=5)
-        tk.Frame(info, bg=T.GLASS2, width=170, height=0).pack()          # fixed column width, height follows text
-        _lbl(info, m["name"], T.TEXT, font=(T.DISPLAY, 10, "bold"), anchor="w").pack(fill="x")
-        sub = "  ·  ".join(x for x in (level_text(m["levels"]), "unique" if m["type"] == "unique map" else "") if x)
-        _lbl(info, sub, T.DIM, 8, anchor="w").pack(fill="x")
-        if m["rating"]:
-            _lbl(info, rating_text(m["rating"]), T.MUTED, 7, anchor="w").pack(fill="x")
-        val = tk.Frame(row, bg=T.GLASS2)
-        val.pack(side="right", padx=10)
-        _lbl(val, f"{m['ev']:,.1f}c" if m["ev"] < 100 else f"{m['ev']:,.0f}c", T.GOLD if top else T.TEXT,
-             font=(T.MONO, 11, "bold"), anchor="e").pack(anchor="e")
-        _lbl(val, "per 1k cards", T.DIM, 7, anchor="e").pack(anchor="e")
+        tint = T.blend(T.GLASS2, col, 0.22)
+        block = tk.Frame(row, bg=tint, width=MAP_COL)
+        block.pack(side="left", fill="y")
+        block.pack_propagate(False)
+        inner = tk.Frame(block, bg=tint)
+        inner.place(relx=0.5, rely=0.5, anchor="center")
+        _lbl(inner, m["name"], T.TEXT, font=(T.DISPLAY, 9, "bold"), bg=tint, wraplength=MAP_COL - 10,
+             justify="center").pack()
+        lv = level_text(m["levels"])
+        if lv:
+            _lbl(inner, lv, T.DIM, 7, bg=tint).pack()
+        pill = tk.Frame(inner, bg=T.blend(tint, "#000000", 0.45))
+        pill.pack(pady=(3, 0))
+        _lbl(pill, f"{m['ev']:,.1f}c" if m["ev"] < 100 else f"{m['ev']:,.0f}c", T.GOLD_HI if top else T.TEXT,
+             font=(T.MONO, 9, "bold"), bg=pill.cget("bg"), padx=6).pack()
         chips = tk.Frame(row, bg=T.GLASS2)
-        chips.pack(side="left", fill="both", expand=True, pady=4)
-        rows = [r for r in m["card_rows"] if r["chaos"]]
-        shown = rows if len(rows) <= 4 else rows[:3]
-        for r in shown:
-            self._card_chip(chips, r, div)
-        if len(rows) > len(shown):
-            _lbl(chips, f"+{len(rows) - len(shown)} more", T.DIM, 8, anchor="w").pack(anchor="w", padx=4)
+        chips.pack(side="left", fill="both", expand=True, padx=(6, 4), pady=5)
+        cards = [r for r in m["card_rows"] if r["chaos"]] or m["card_rows"]
+        self._flow(chips, cards[:CHIPS_PER_MAP], div, extra=len(cards) - CHIPS_PER_MAP)
+        block.configure(height=max(84 if len(m["name"]) > 13 else 70, self._flow_height))
         detail = {"frame": None}
 
         def toggle(_e=None):
@@ -230,38 +262,84 @@ class DivCardTab(tk.Frame):
                 detail["frame"].destroy()
                 detail["frame"] = None
                 self.open_maps.discard(m["name"])
-                row.configure(highlightbackground=T.EDGE)
                 return
             detail["frame"] = self._map_detail(outer, m, div, col)
             self.open_maps.add(m["name"])
-            row.configure(highlightbackground=T.GOLD_LO)
         outer.toggle_detail = toggle
-        for w in {row, info, val, chips, *info.winfo_children(), *val.winfo_children()}:
+        for w in (block, inner, pill, *inner.winfo_children(), *pill.winfo_children()):
             w.configure(cursor="hand2")
             w.bind("<Button-1>", toggle, add="+")
         if m["name"] in self.open_maps:
             toggle()
 
-    def _card_chip(self, parent, r, div):
-        ch = tk.Frame(parent, bg=T.blend(T.GLASS2, "#ffffff", 0.04))
-        ch.pack(anchor="w", pady=1, padx=2)
-        art = self._art_photo(r["name"], (40, 22), ch)
-        if art is not None:
-            tk.Label(ch, image=art, bg=ch.cget("bg"), bd=0).pack(side="left")
-        dear = bool(div and r["chaos"] and r["chaos"] >= div)
-        _lbl(ch, r["name"], T.GOLD_HI if dear else T.rarity_color("card"), font=(T.DISPLAY, 9, "bold" if dear else "normal"),
-             bg=ch.cget("bg")).pack(side="left", padx=(5, 4))
-        _lbl(ch, fmt_value(r["chaos"], div), T.MUTED, 8, bg=ch.cget("bg")).pack(side="left", padx=(0, 6))
-        if r["excluded"]:
-            ch.configure(bg=T.blend(T.GLASS2, T.CORAL, 0.10))
-        for w in (ch, *ch.winfo_children()):
+    def _flow(self, parent, cards, div, extra=0):
+        """Lay chips out left to right, starting a new line when the next one would not fit."""
+        avail = max(self.list.cv.winfo_width(), 560) - MAP_COL - 34
+        line, used, lines = None, avail + 1, 0
+        for r in cards:
+            w = self._chip_width(r["name"])
+            if used + w > avail:
+                line = tk.Frame(parent, bg=parent.cget("bg"))
+                line.pack(anchor="w", pady=2)
+                used, lines = 0, lines + 1
+            self._card_chip(line, r, div).pack(side="left", padx=(0, 5))
+            used += w + 5
+        if extra > 0:
+            more = _lbl(line or parent, f"+{extra} more", T.DIM, 8)
+            more.pack(side="left", padx=2)
+        self._flow_height = 10 + lines * (CHIP_H + 4)
+
+    @staticmethod
+    def _chip_width(name):
+        return ART_W + fx.text_width(name, 10, True, T.DISPLAY) + 20
+
+    def card_style(self, name, chaos=None):
+        """The card's loot-filter look: from your filter / NeverSink's, else by price."""
+        st = self._styles.get(name)
+        if st is None:
+            lf = self.eng.lootfilter if self.eng else None
+            st = lootfilter.style_for(lf[0], "Divination Cards", name) if lf else None
+            if st is None:
+                div = self.eng.ninja.chaos_per_div() if self.eng and self.eng.ninja else 0
+                st = lootfilter.price_style(chaos, div) or dict(lootfilter.DEFAULT_STYLE, hidden=False, tier="")
+                st["by_price"] = True
+            self._styles[name] = st
+        return st
+
+    def _card_chip(self, parent, r, div, art=True):
+        st = self.card_style(r["name"], r["chaos"])
+        hidden = st.get("hidden") or r.get("excluded")
+        dim = (lambda c: T.blend(_hex(c), T.GLASS2, 0.62)) if hidden else _hex
+        border = st.get("border") or st.get("bg")
+        ch = tk.Frame(parent, bg=dim(border), padx=1, pady=1)
+        holder = tk.Frame(ch, bg=dim(st["bg"]))
+        holder.pack()
+        if art:
+            ph = self._art_photo(r["name"], (ART_W, CHIP_H), holder, cover=True)
+            if ph is not None:
+                tk.Label(holder, image=ph, bg=dim(st["bg"]), bd=0).pack(side="left")
+            else:
+                tk.Frame(holder, bg=T.blend(dim(st["bg"]), "#000000", 0.4), width=ART_W, height=CHIP_H).pack(side="left")
+        name = tk.Label(holder, text=r["name"], fg=dim(st["text"]), bg=dim(st["bg"]), font=(T.DISPLAY, 10, "bold"),
+                        padx=8, pady=0, height=1)
+        name.pack(side="left", fill="y")
+        tip = "  \u00b7  ".join(x for x in (fmt_value(r["chaos"], div), _tier_label(st),
+                                            "hidden by your filter" if st.get("hidden") else "") if x)
+        for w in (ch, holder, name, *holder.winfo_children()):
             w.configure(cursor="hand2")
             w.bind("<Button-1>", lambda e, n=r["name"]: self._open_card(n))
+            w.bind("<Enter>", lambda e, t=tip: self._hint(t), add="+")
+            w.bind("<Leave>", lambda e: self._hint(None), add="+")
+        return ch
 
-    def _art_photo(self, name, size, widget):
+    def _hint(self, text):
+        base = self._note_text
+        self.map_note.configure(text=text or base, fg=T.TEXT if text else T.DIM)
+
+    def _art_photo(self, name, size, widget, cover=False):
         ninja = self.eng.ninja.card(name) if self.eng and self.eng.ninja else None
         url = icons.card_art_url(name, (ninja or {}).get("art"))
-        ph = self.app.icons.photo(url, size, on_ready=lambda: self._art_ready())
+        ph = self.app.icons.photo(url, size, on_ready=lambda: self._art_ready(), cover=cover)
         if ph is not None:
             self._art.append(ph)
         return ph
@@ -283,6 +361,10 @@ class DivCardTab(tk.Frame):
         tk.Frame(d, bg=col, width=2).pack(side="left", fill="y")
         body = tk.Frame(d, bg=T.GLASS)
         body.pack(side="left", fill="both", expand=True, padx=(6, 6), pady=4)
+        facts = "  ·  ".join(x for x in (level_text(m["levels"]), "unique map" if m["type"] == "unique map" else "",
+                                             rating_text(m["rating"]),
+                                             f"{m['n_priced']} priced card(s)") if x)
+        _lbl(body, facts, T.MUTED, 8, anchor="w").pack(fill="x", pady=(0, 3))
         hdr = tk.Frame(body, bg=T.GLASS)
         hdr.pack(fill="x")
         _lbl(hdr, "CARD", T.DIM, 7, True, anchor="w").pack(side="left", padx=(40, 0))
@@ -292,8 +374,8 @@ class DivCardTab(tk.Frame):
             _lbl(body, "* reference weight (not enough drops recorded this league)", T.DIM, 7, anchor="w").pack(
                 fill="x", side="bottom")
         if m["n_excluded"]:
-            _lbl(body, f"{m['n_excluded']} card(s) left out of the value (price looks off for how common it is - "
-                       "click ✖ to count it)", T.blend(T.CORAL, T.GOLD, 0.4), 8, anchor="w").pack(fill="x", pady=(2, 0))
+            _lbl(body, f"{m['n_excluded']} card(s) not counted: hidden by your loot filter, or a price that looks off "
+                       "for how common the card is - click ✖ to count one", T.blend(T.CORAL, T.GOLD, 0.4), 8, anchor="w").pack(fill="x", pady=(2, 0))
         for r in m["card_rows"]:
             self._detail_row(body, r, div)
         return d
@@ -302,9 +384,11 @@ class DivCardTab(tk.Frame):
         line = tk.Frame(parent, bg=T.GLASS)
         line.pack(fill="x", pady=1)
         dim = r["excluded"] or not r["chaos"]
-        art = self._art_photo(r["name"], (34, 24), line)
+        art = self._art_photo(r["name"], (34, 24), line, cover=True)
         if art is not None:
             tk.Label(line, image=art, bg=T.GLASS, bd=0).pack(side="left")
+        else:
+            tk.Frame(line, bg=T.GLASS2, width=34, height=24).pack(side="left")
         flag_txt = "✖" if r["excluded"] else "⚑"
         flag = _lbl(line, flag_txt if r["chaos"] else "", T.CORAL if r["excluded"] else T.DIM, 9, width=3, anchor="e",
                     cursor="hand2")
@@ -318,12 +402,7 @@ class DivCardTab(tk.Frame):
              anchor="e", font=(T.MONO, 8, "overstrike") if r["excluded"] else None).pack(side="right")
         wt = f"{r['weight']:,.0f}" + ("" if r["weight_src"] == "league" else "*") if r["weight"] else "?"
         _lbl(line, wt, T.DIM, 8, width=7, anchor="e").pack(side="right")
-        name = _lbl(line, r["name"], T.DIM if dim else (T.GOLD_HI if dear else T.rarity_color("card")), 9,
-                    dear and not dim, anchor="w", cursor="hand2")
-        name.pack(side="left", padx=(6, 0))
-        name.bind("<Button-1>", lambda e, n=r["name"]: self._open_card(n))
-        name.bind("<Enter>", lambda e, w=name: w.configure(font=(T.FONT, 9, "underline")))
-        name.bind("<Leave>", lambda e, w=name, b=dear and not dim: w.configure(font=(T.FONT, 9, "bold" if b else "normal")))
+        self._card_chip(line, r, div, art=False).pack(side="left", padx=(6, 0))
         if r["stack"]:
             _lbl(line, f"×{r['stack']}", T.DIM, 7).pack(side="left", padx=(4, 0))
 

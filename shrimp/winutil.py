@@ -347,3 +347,16 @@ def restore_foreground(hwnd) -> None:
         _user32.SetForegroundWindow(ctypes.c_void_p(hwnd))
     except Exception:
         pass
+
+
+def documents_dir():
+    """The user's Documents folder (follows a OneDrive / moved Documents folder on Windows), or None."""
+    if not IS_WIN:
+        return None
+    try:
+        buf = ctypes.create_unicode_buffer(260)
+        if ctypes.windll.shell32.SHGetFolderPathW(None, 5, None, 0, buf) == 0:       # CSIDL_PERSONAL
+            return buf.value or None
+    except Exception:
+        pass
+    return None

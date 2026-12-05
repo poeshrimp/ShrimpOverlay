@@ -46,6 +46,7 @@ class Engine:
         self.drops = {}                  # card -> sources (poewiki)
         self.drops_error = None
         self.divcards, self.divcards_error = None, None   # explorer model (divcards.py)
+        self.lootfilter = None                            # (blocks, source label) for card chip styles
         self._drops_busy = False
         self.drops_error = None
 
@@ -475,6 +476,24 @@ class Engine:
                 self._divcards_busy = False
                 self.ui.post(self.ui.economy_updated)
         threading.Thread(target=run, daemon=True, name="divcards").start()
+
+    def load_lootfilter_async(self, force=False):
+        """Loot filter styles for card chips: your filter if the game's choice is on disk, else NeverSink's."""
+        if (getattr(self, "lootfilter", None) and not force) or getattr(self, "_lf_busy", False):
+            return
+        self._lf_busy = True
+
+        def run():
+            try:
+                from . import lootfilter
+                blocks, source = lootfilter.load(self.cfg.get("loot_filter_path", ""), force)
+                self.lootfilter = (blocks, source) if blocks else None
+            except Exception as exc:
+                log.info("loot filter load failed: %s", exc)
+            finally:
+                self._lf_busy = False
+                self.ui.post(self.ui.economy_updated)
+        threading.Thread(target=run, daemon=True, name="lootfilter").start()
 
     # -- history -------------------------------------------------------------------------------------------------------
     @staticmethod

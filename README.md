@@ -54,7 +54,10 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 * **Div cards** - an explorer with two views. *By map* ranks maps by what their divination cards are worth
   (drop weights from this league's community data x live poe.ninja prices, per 1,000 cards), with each map's
   layout / density / boss ratings; open a map to see every card, its weight, price and share, and flip a card in or
-  out (cheap common cards with an inflated price are left out automatically). *By card* is the price list with
+  out (cheap common cards with an inflated price, and cards your loot filter hides, are left out automatically).
+  Cards look the way your **loot filter** shows them - card art next to the filter's label (white + blue = top tier):
+  your own filter if the game's choice is on disk or you pick the file in Settings (download it from FilterBlade),
+  else NeverSink's, which FilterBlade builds on. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
 * **Settings** - hotkeys, league, trade-search options, updates, animations, diagnostics.

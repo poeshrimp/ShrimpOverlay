@@ -64,6 +64,7 @@ DEFAULT_CONFIG = {
     "learn_filters": "normal",   # tick filters the way you usually do (Scalpel-style): normal / careful / off         # "" = any time, else 1day / 3days / 1week / 2weeks / 1month / 2months
     "ninja_refresh_minutes": 60,
     "cards_view": "map",         # Div cards tab: "map" (value per map) or "card" (price list)
+    "loot_filter_path": "",      # a .filter file for card colours; blank = the game's choice, else NeverSink's
     "card_flags": {},            # card key -> "out" | "in": manual outlier choices in the Div cards explorer
     "layout_grades": {},         # your own map layout grades {"Strand": "A"}
     "last_tab": "price",

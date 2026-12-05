@@ -23,12 +23,12 @@ _fonts = {}
 _photo_cache = {}
 
 
-def text_width(text: str, size: int = 9, bold: bool = False) -> int:
+def text_width(text: str, size: int = 9, bold: bool = False, family: str | None = None) -> int:
     try:
-        key = (size, bold)
+        key = (size, bold, family)
         f = _fonts.get(key)
         if f is None:
-            f = _fonts[key] = tkfont.Font(family=T.FONT, size=size, weight="bold" if bold else "normal")
+            f = _fonts[key] = tkfont.Font(family=family or T.FONT, size=size, weight="bold" if bold else "normal")
         return int(f.measure(text))
     except Exception:
         return int(len(text) * size * 0.64)

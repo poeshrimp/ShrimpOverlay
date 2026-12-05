@@ -120,22 +120,24 @@ def _quantile(vals, q):
     return vals[lo] + (vals[hi] - vals[lo]) * (pos - lo)
 
 
-def explore(model, prices, flags=None, min_level=None):
+def explore(model, prices, flags=None, min_level=None, hidden=frozenset()):
     """Rank maps by the value of their cards.
 
-    prices: {card key: chaos}. flags: {card key: "out" | "in"} (a manual choice beats the automatic outlier rule).
+    prices: {card key: chaos}. flags: {card key: "out" | "in"} (a manual choice beats the automatic rules).
+    hidden: card keys your loot filter hides - you would not pick them up, so they do not count unless flagged "in".
     -> {"maps": [map rows, best first], "cards": [card rows, dearest first], "outliers": set of keys}"""
     flags = flags or {}
     pool = model.get("pool") or 0
     cards = model.get("cards") or {}
     auto = auto_outliers([(k, c["weight"], prices.get(k)) for k, c in cards.items()])
-    excluded = {k for k in cards if (k in auto and flags.get(k) != "in") or flags.get(k) == "out"}
+    excluded = {k for k in cards if ((k in auto or k in hidden) and flags.get(k) != "in") or flags.get(k) == "out"}
     rows = {}
     for k, c in cards.items():
         chaos = prices.get(k)
         rate = (c["weight"] / pool) if pool and c["weight"] else 0.0
         ev = chaos * rate * PER if chaos and rate else 0.0
-        rows[k] = {**c, "key": k, "chaos": chaos, "rate": rate, "ev": ev, "auto_outlier": k in auto,
+        rows[k] = {**c, "key": k, "chaos": chaos, "rate": rate, "ev": ev, "auto_outlier": k in auto or k in hidden,
+                   "filter_hidden": k in hidden,
                    "excluded": k in excluded, "flag": flags.get(k)}
     maps = []
     for m in (model.get("maps") or {}).values():
