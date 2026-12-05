@@ -95,6 +95,9 @@ def age_text(iso):
     return f"{int(s // 86400)}d"
 
 
+LISTINGS_SHOWN = 6                        # listing rows shown before "Show N more"
+
+
 class PriceTab(tk.Frame):
     def __init__(self, app, parent):
         super().__init__(parent, bg=T.GLASS)
@@ -159,7 +162,7 @@ class PriceTab(tk.Frame):
         head = tk.Frame(body, bg=T.GLASS)
         head.pack(fill="x", pady=(10, 2), **pad)
         _lbl(head, "FILTERS", T.DIM, 8, True).pack(side="left")
-        self.search_btn = Button(head, "Search", self.search, kind="gold", width=100, height=30)
+        self.search_btn = Button(head, "Search", self._search_clicked, kind="gold", width=100, height=30)
         self.search_btn.pack(side="right")
         self.reset_btn = Button(head, "Reset", self.reset, kind="glass", height=28, size=8)
         self.reset_btn.pack(side="right", padx=8)
@@ -183,6 +186,17 @@ class PriceTab(tk.Frame):
         self.note = _lbl(body, "", T.DIM, 8, False, anchor="w", justify="left", wraplength=540)
         self.note.pack(fill="x", padx=12, pady=(4, 14))
         self._lower.append((self.note, dict(fill="x", padx=12, pady=(4, 14))))
+        if app.cfg.get("listings_first", True):
+            # the price and who sells it first; graph and filters below (no scrolling to see listings)
+            order = (lh, self.results, self.note, gwrap, self.opts, head, self.filters)
+            spacing = {lh: dict(fill="x", pady=(2, 2), **pad), self.note: dict(fill="x", padx=12, pady=(2, 6)),
+                       gwrap: dict(fill="x", pady=(4, 4), **pad)}
+            self._lower = [(w, spacing.get(w, dict(kw))) for w in order for (x, kw) in self._lower if x is w]
+            self.graph.configure(height=118)
+            for w, _ in self._lower:
+                w.pack_forget()
+            for w, kw in self._lower:
+                w.pack(**kw)
         self._lower_on = True
         self._set_lower(self.state is not None)
 
@@ -363,6 +377,9 @@ class PriceTab(tk.Frame):
 
     def show_search_error(self, msg):
         self.search_btn.configure(text="Search", state="normal")
+        if getattr(self, "_jump_to_results", False):
+            self._jump_to_results = False
+            self.scroll.to_top()
         self._clear(self.results)
         _lbl(self.results, msg, T.CORAL, 9, wraplength=520, justify="left").pack(anchor="w", pady=6)
         self.price_big.set([("-", None, T.DIM)])
@@ -421,8 +438,20 @@ class PriceTab(tk.Frame):
             Button(row, "Price the base only", self._base_only, kind="glass", height=26, size=8,
                    color=T.CYAN).pack(side="left", padx=6)
         wanted = searched_norms(state)
-        for l in listings[:self._engine().cfg.get("listings_fetch", 10)]:
+        shown = listings[:self._engine().cfg.get("listings_fetch", 10)]
+        first = shown[:LISTINGS_SHOWN] if len(shown) > LISTINGS_SHOWN + 1 else shown
+        for l in first:
             self._listing_row(l, wanted)
+        if len(first) < len(shown):
+            more = tk.Label(self.results, text=f"Show {len(shown) - len(first)} more  ▾", fg=T.GOLD, bg=T.GLASS,
+                            font=(T.FONT, 8, "bold"), cursor="hand2")
+            more.pack(anchor="w", padx=4, pady=(2, 0))
+
+            def show_rest(_e=None, rest=shown[len(first):], more=more):
+                more.destroy()
+                for l in rest:
+                    self._listing_row(l, wanted)
+            more.bind("<Button-1>", show_rest)
         self.note.configure(text=self._scope_text(state, res))
 
     def _scope_text(self, state, res):
@@ -790,6 +819,11 @@ class PriceTab(tk.Frame):
         if self._debounce:
             self.after_cancel(self._debounce)
         self._debounce = self.after(1300, self.search)
+
+    def _search_clicked(self):
+        """The Search button sits under the filters; with the listings on top, bring them into view for the answer."""
+        self._jump_to_results = bool(self.app.cfg.get("listings_first", True))
+        self.search()
 
     def search(self):
         st = self.state

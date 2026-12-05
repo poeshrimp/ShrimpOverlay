@@ -18,6 +18,7 @@ show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > U
 | **Ctrl+D** | Price check. Opens next to the item and **closes when you move the mouse away** from the item and the window; once you have moved into the window it closes when you leave it. Hold Ctrl to keep it, or click "pin" in the footer. |
 | **Ctrl+Alt+D** | Price check in a **locked window** that stays until Esc - for tweaking filters. Also shows tiers and roll ranges. |
 | **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
+| **F5** | Go to your **hideout** (types `/hideout` into the game chat; only while the game window is in front). |
 | F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |
 
 All keys can be changed in Settings. The game has to share the clipboard with Windows (a normal PC client); cloud-gaming

@@ -383,6 +383,56 @@ class UIFlow(unittest.TestCase):
         self.app.icons.failed = lambda url: url == cdn
         self.assertEqual(t.art_url("Brother's Gift"), "https://www.poewiki.net/images/4/4e/Brothers_Gift_card_art.png")
 
+    def test_card_panel_never_covers_the_main_window_while_sliding(self):
+        fl = self.app.flyout
+        mx, mw = 500, 600
+        for side in ("left", "right"):
+            for i in range(11):
+                x, vis, off = fl.frame_for(i / 10, mx, mw, side)
+                if side == "left":
+                    self.assertLessEqual(x + vis, mx)                        # ends at the overlay's left edge
+                    self.assertEqual(off + fl.W, vis)                        # the panel's inner edge stays visible
+                else:
+                    self.assertGreaterEqual(x, mx + mw)
+            self.assertEqual(fl.frame_for(1.0, mx, mw, side)[1], fl.W)       # fully open = full width
+
+    def test_reopening_the_explorer_does_not_redraw_an_unchanged_list(self):
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        self.eng.load_divcards_async = self.eng.load_drops_async = lambda force=False: None
+        t.set_view("map")
+        draws = []
+        orig = t._draw_maps
+        t._draw_maps = lambda: draws.append(1) or orig()
+        t.on_show()
+        t.on_show()
+        t.data_updated()
+        self.assertEqual(len(draws), 1)
+        t.query = "doctor"                                       # a real change draws again
+        t.rebuild()
+        self.assertEqual(len(draws), 2)
+
+    def test_card_art_arrives_in_its_slot_without_redrawing_the_list(self):
+        import tkinter as tk
+        t = self.tabs["cards"]
+        self.eng.divcards = self._explorer_model()
+        waiting, ph = [], object()
+        icons = self.app.icons
+        orig_photo = icons.photo
+        icons.photo = lambda url, size=28, on_ready=None, cover=False: waiting.append(on_ready)
+        try:
+            slot = tk.Frame(None)
+            draws = []
+            t._draw_maps = lambda: draws.append(1)
+            t._art = []
+            t._fill_art(slot, "The Doctor")
+            self.assertEqual((len(waiting), t._art), (1, []))
+            icons.photo = lambda url, size=28, on_ready=None, cover=False: ph
+            waiting[0]()                                         # the picture downloaded
+            self.assertEqual((t._art, draws), ([ph], []))
+        finally:
+            icons.photo = orig_photo
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"

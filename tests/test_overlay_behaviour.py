@@ -258,6 +258,54 @@ class EngineLearning(unittest.TestCase):
         self.assertEqual(st["learned"], 1)
 
 
+class Resp:
+    def __init__(self, **headers):
+        self.headers = headers
+
+
+class RateLimit(unittest.TestCase):
+    def setUp(self):
+        self.t = [1000.0]
+        self.L = trade._Limiter(now=lambda: self.t[0])
+
+    def test_busiest_window_is_reported_and_drains(self):
+        self.L.observe(Resp(**{"X-Rate-Limit-Policy": "trade-search-request-limit", "X-Rate-Limit-Rules": "Ip",
+                               "X-Rate-Limit-Ip": "8:10:60,15:60:300", "X-Rate-Limit-Ip-State": "5:10:0,6:60:0"}))
+        st = self.L.status()
+        self.assertEqual((st["hits"], st["max"], st["period"]), (5, 8, 10))
+        self.assertAlmostEqual(st["usage"], 5 / 8)
+        self.t[0] += 11                                   # the 10 s window has passed; the 60 s one still counts
+        st = self.L.status()
+        self.assertEqual((st["hits"], st["max"], st["period"]), (6, 15, 60))
+        self.t[0] += 60
+        self.assertEqual(self.L.status()["usage"], 0.0)
+
+    def test_lockout_shows_a_countdown(self):
+        self.L.observe(Resp(**{"X-Rate-Limit-Rules": "Ip", "X-Rate-Limit-Ip": "8:10:60",
+                               "X-Rate-Limit-Ip-State": "9:10:60"}))
+        self.assertGreater(self.L.status()["wait"], 59)
+
+    def test_account_rules_count_too_and_listeners_hear_it(self):
+        heard = []
+        self.L.on_change = lambda: heard.append(1)
+        self.L.observe(Resp(**{"X-Rate-Limit-Rules": "Account,Ip", "X-Rate-Limit-Account": "3:5:60",
+                               "X-Rate-Limit-Account-State": "3:5:0", "X-Rate-Limit-Ip": "8:10:60",
+                               "X-Rate-Limit-Ip-State": "1:10:0"}))
+        self.assertEqual(self.L.status()["max"], 3)
+        self.assertTrue(heard)
+
+    def test_bar_text_and_colour(self):
+        from shrimp.ui.app import App
+        from shrimp.ui import theme as T
+        view = App.limit_view
+        self.assertEqual(view(None, {"usage": 0, "max": 0, "wait": 0, "hits": 0, "period": 0})[0], False)
+        show, frac, col, text = view(None, {"usage": 0.9, "max": 8, "hits": 7, "period": 10, "wait": 0})
+        self.assertEqual((show, col, text), (True, T.CORAL, "trade 7/8 per 10s"))
+        self.assertEqual(view(None, {"usage": 0.3, "max": 15, "hits": 4, "period": 300, "wait": 0})[3],
+                         "trade 4/15 per 5m")
+        self.assertIn("wait 13s", view(None, {"usage": 1, "max": 8, "hits": 8, "period": 10, "wait": 12.2})[3])
+
+
 class Bulb(unittest.TestCase):
     def test_bulb_icon_renders(self):
         im = gfx.bulb_img(14)

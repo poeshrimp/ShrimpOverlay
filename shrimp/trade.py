@@ -28,37 +28,81 @@ class TradeError(RuntimeError):
 
 # -- rate limiting ---------------------------------------------------------------
 class _Limiter:
-    """Polite pacing: min gap between calls + honour Retry-After / rate headers."""
+    """Polite pacing: min gap between calls + honour Retry-After / rate headers. Also remembers how close each trade
+    endpoint is to its limit, for the bar in the footer (status())."""
 
-    def __init__(self):
+    def __init__(self, now=time.time):
         self.lock = threading.Lock()
+        self.now = now
         self.next_ok = 0.0
+        self.windows = {}             # (policy, rule, period) -> [max hits, hits seen, when seen]
+        self.sent = {}                # policy -> times of our own requests
+        self.on_change = None         # called after every request / penalty (the UI refreshes its bar)
 
     def wait(self):
         with self.lock:
-            now = time.time()
+            now = self.now()
             if self.next_ok > now:
                 time.sleep(self.next_ok - now)
-            self.next_ok = time.time() + 0.28
+            self.next_ok = self.now() + 0.28
 
     def penalise(self, seconds):
         with self.lock:
-            self.next_ok = max(self.next_ok, time.time() + seconds)
+            self.next_ok = max(self.next_ok, self.now() + seconds)
+        self._changed()
+
+    def _changed(self):
+        cb = self.on_change
+        if cb:
+            try:
+                cb()
+            except Exception:
+                pass
 
     def observe(self, resp):
-        """X-Rate-Limit-Ip-State: hits:period:restricted,... -> slow down near the cap."""
+        """X-Rate-Limit-Rules: Ip,Account; X-Rate-Limit-<rule>: max:period:penalty,...;
+        X-Rate-Limit-<rule>-State: hits:period:restricted,... -> remember the state, slow down near the cap."""
         try:
-            lim = resp.headers.get("X-Rate-Limit-Ip", "")
-            st = resp.headers.get("X-Rate-Limit-Ip-State", "")
-            for a, b in zip(lim.split(","), st.split(",")):
-                mx, per, _ = (int(x) for x in a.split(":"))
-                hits, _, restricted = (int(x) for x in b.split(":"))
-                if restricted > 0:
-                    self.penalise(restricted + 0.5)
-                elif hits >= mx - 1:
-                    self.penalise(per / max(mx, 1) + 0.5)
+            h = resp.headers
+            policy = h.get("X-Rate-Limit-Policy", "") or "trade"
+            rules = [r.strip() for r in (h.get("X-Rate-Limit-Rules", "") or "Ip").split(",") if r.strip()]
+            now = self.now()
+            with self.lock:
+                self.sent.setdefault(policy, []).append(now)
+                self.sent[policy] = [t for t in self.sent[policy] if now - t < 1800]
+            for rule in rules:
+                lim = h.get(f"X-Rate-Limit-{rule}", "")
+                st = h.get(f"X-Rate-Limit-{rule}-State", "")
+                for a, b in zip(lim.split(","), st.split(",")):
+                    if not a or not b:
+                        continue
+                    mx, per, _ = (int(x) for x in a.split(":"))
+                    hits, _, restricted = (int(x) for x in b.split(":"))
+                    with self.lock:
+                        self.windows[(policy, rule, per)] = [mx, hits, now]
+                    if restricted > 0:
+                        self.penalise(restricted + 0.5)
+                    elif hits >= mx - 1:
+                        self.penalise(per / max(mx, 1) + 0.5)
         except Exception:
             pass
+        self._changed()
+
+    def status(self):
+        """-> {"usage": 0..1 of the busiest window, "hits", "max", "period", "policy", "wait": seconds locked out}.
+        The server's count stays until its window has passed (it may include other tools / the browser); our own
+        requests are counted too, so the bar never under-reports."""
+        now = self.now()
+        best = {"usage": 0.0, "hits": 0, "max": 0, "period": 0, "policy": ""}
+        with self.lock:
+            for (policy, rule, per), (mx, hits, seen) in self.windows.items():
+                own = sum(1 for t in self.sent.get(policy, ()) if now - t < per)
+                h = max(hits, own) if now - seen < per else own
+                u = h / mx if mx else 0.0
+                if u > best["usage"]:
+                    best = {"usage": min(u, 1.0), "hits": h, "max": mx, "period": per, "policy": policy}
+            best["wait"] = max(0.0, self.next_ok - now) if self.next_ok - now > 1.0 else 0.0
+        return best
 
 
 LIMITER = _Limiter()

@@ -123,6 +123,15 @@ class App:
         self.lock_text.bind("<Button-1>", lambda e: self.set_locked(not self.locked))
         self.timing_text = tk.Label(foot, text="", bg=T.GLASS, fg=T.DIM, font=(T.FONT, 8))
         self.timing_text.pack(side="right", padx=6)
+        # how close the trade site's request limit is (shown only while it matters)
+        self.limit_box = tk.Frame(foot, bg=T.GLASS)
+        self.limit_bar = tk.Canvas(self.limit_box, width=54, height=6, bg=T.GLASS, highlightthickness=0, bd=0)
+        self.limit_bar.pack(side="left", pady=(1, 0))
+        self.limit_text = tk.Label(self.limit_box, text="", bg=T.GLASS, fg=T.DIM, font=(T.FONT, 8))
+        self.limit_text.pack(side="left", padx=(5, 0))
+        self._limit_job = None
+        from .. import trade as _trade
+        _trade.LIMITER.on_change = lambda: self.post(self._limit_refresh)
         # shown only while an update exists: click opens Settings > Updates
         self.update_label = tk.Label(foot, text="", bg=T.GLASS, fg=T.GOLD_HI, font=(T.FONT, 8, "bold"), cursor="hand2")
         self.update_label.bind("<Button-1>", lambda e: self.open_updates())
@@ -363,6 +372,37 @@ class App:
             pass
 
     # -- drag / resize ----------------------------------------------------------------------------------------------
+    def limit_view(self, st):
+        """-> (show, fraction, colour, text) for the trade-limit bar."""
+        if st["wait"] > 0:
+            return True, 1.0, T.CORAL, f"trade limit - wait {int(st['wait'] + 0.99)}s"
+        if st["usage"] <= 0 or not st["max"]:
+            return False, 0.0, T.DIM, ""
+        u = st["usage"]
+        col = T.EMERALD if u < 0.5 else (T.AMBER if u < 0.85 else T.CORAL)
+        per = st["period"]
+        span = f"{per}s" if per < 120 else f"{per // 60}m"
+        return True, u, col, f"trade {st['hits']}/{st['max']} per {span}"
+
+    def _limit_refresh(self):
+        from .. import trade as _trade
+        show, frac, col, text = self.limit_view(_trade.LIMITER.status())
+        if show:
+            if not self.limit_box.winfo_ismapped():
+                self.limit_box.pack(side="right", padx=6, before=self.timing_text)
+            c = self.limit_bar
+            c.delete("all")
+            c.create_rectangle(0, 0, 54, 6, fill=T.GLASS3, outline="")
+            c.create_rectangle(0, 0, max(2, int(54 * frac)), 6, fill=col, outline="")
+            self.limit_text.configure(text=text, fg=col if frac >= 0.5 else T.DIM)
+        elif self.limit_box.winfo_ismapped():
+            self.limit_box.pack_forget()
+        if self._limit_job:
+            self.root.after_cancel(self._limit_job)
+            self._limit_job = None
+        if show:                                       # windows drain over time; nothing runs once the bar is gone
+            self._limit_job = self.root.after(1000, self._limit_refresh)
+
     def _drag_start(self, e):
         on_button = self.header._zone(e.x, e.y) is not None
         self._drag = None if on_button else (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())

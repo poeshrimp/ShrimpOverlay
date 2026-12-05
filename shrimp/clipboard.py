@@ -93,6 +93,32 @@ def send_copy() -> bool:
     return winutil.send_keys(*events)
 
 
+VK_RETURN, VK_A, VK_V = 0x0D, 0x41, 0x56
+
+
+def chat_command(command, *, in_front=None, get=None, put=None, keys=None, held=None, sleep=time.sleep) -> bool:
+    """Type a chat command into the game (like Awakened's F5 = /hideout): open chat, replace whatever is typed there
+    with the command (pasted, so keyboard layouts do not matter), send it, then put the user's clipboard back.
+    Does nothing unless the game window is in front - the keys must never land in another program."""
+    in_front = in_front or winutil.game_in_front
+    get, put = get or get_text, put or set_text
+    keys, held = keys or winutil.send_keys, held or winutil.key_down
+    if not in_front():
+        return False
+    old = get()
+    if not put(command):
+        return False
+    ctrl = winutil.VK_CONTROL
+    lift = [("up", vk) for vk in (winutil.VK_MENU, winutil.VK_SHIFT, ctrl) if held(vk)]   # keys of the hotkey itself
+    ok = keys(*lift, ("down", VK_RETURN), ("up", VK_RETURN),
+              ("down", ctrl), ("down", VK_A), ("up", VK_A), ("down", VK_V), ("up", VK_V), ("up", ctrl),
+              ("down", VK_RETURN), ("up", VK_RETURN))
+    sleep(0.12)                                     # let the game read the clipboard before restoring it
+    if old is not None:
+        put(old)
+    return bool(ok)
+
+
 class Backend:
     """Real Windows clipboard; tests substitute a fake with the same four methods."""
     sequence = staticmethod(sequence)

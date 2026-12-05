@@ -58,6 +58,7 @@ DEFAULT_CONFIG = {
     "window_alpha": 0.96,
     "no_focus_steal": True,      # overlay never takes keyboard focus from the game
     "auto_search_on_change": False,
+    "listings_first": True,      # Price tab: listings right under the item, graph and filters below
     "listings_fetch": 10,        # 10 = one fetch call, 20 = two
     "collapse_listings": True,   # one listing per seller (a single price-fixer cannot fill the cheapest rows)
     "listed_within": "",
@@ -76,6 +77,7 @@ DEFAULT_CONFIG = {
         "wiki": "alt+w",               # open the hovered item on the wiki
         "poedb": "alt+g",              # open the hovered item on poedb
         "refresh": "f8",
+        "hideout": "f5",               # type /hideout into the game chat (only while the game is in front)
         "toggle": "f4",
         "hide": "esc",
         "quit": "ctrl+shift+q",

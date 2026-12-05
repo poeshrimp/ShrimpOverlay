@@ -68,6 +68,9 @@ class DivCardTab(tk.Frame):
         self._styles = {}                  # card name -> loot filter style
         self._note_text = ""
         self._filter_source = None
+        self._drawn = None                 # what the map list shows now (skip identical redraws)
+        self._gen = 0                      # bumps on every redraw; stale chunks stop
+        self.rows = None                   # frame holding the map rows (swapped whole, not emptied widget by widget)
 
         bar = tk.Frame(self, bg=T.GLASS)
         bar.pack(fill="x", padx=10, pady=(8, 4))
@@ -112,6 +115,10 @@ class DivCardTab(tk.Frame):
     @property
     def eng(self):
         return self.app.engine
+
+    def _prices_src(self):
+        st = self.eng.ninja if self.eng else None
+        return st.lists.get("DivinationCard") if st else None
 
     def _prices(self):
         st = self.eng.ninja if self.eng else None
@@ -182,13 +189,27 @@ class DivCardTab(tk.Frame):
             self._styles = {}
         hidden = {k for k, c in model["cards"].items() if self.card_style(c["name"], prices.get(k)).get("hidden")
                   and not self.card_style(c["name"]).get("by_price")}
+        sig = (id(model), id(prices_src := self._prices_src()), self._filter_source, tuple(sorted(
+            self._flags().items())), self.query, self.shown)
+        if sig == self._drawn and self.rows is not None:
+            return                              # nothing changed since the list was drawn: opening the tab is instant
         self.result = divcards.explore(model, prices, self._flags(), hidden=hidden)
+        self._drawn = sig
         self._draw_maps()
 
     # -- By map list ---------------------------------------------------------------------------------------------------
     def _clear_list(self):
+        """Swap in an empty rows frame; the old one is unpacked at once (one relayout) and destroyed when idle -
+        destroying a thousand chips one by one while they are packed costs seconds."""
+        self._gen += 1
+        old, self.rows = self.rows, tk.Frame(self.list.body, bg=T.GLASS)
         for w in self.list.body.winfo_children():
-            w.destroy()
+            if w is not self.rows and w is not old:
+                w.destroy()
+        if old is not None:
+            old.pack_forget()
+            self.after_idle(old.destroy)
+        self.rows.pack(fill="x")
         self._art = []
 
     def _visible_maps(self):
@@ -212,24 +233,38 @@ class DivCardTab(tk.Frame):
                                                                   if self._filter_source else ""))
         div = self.eng.ninja.chaos_per_div() if self.eng.ninja else 0
         top_q = sorted((m["ev"] for m in maps), reverse=True)[max(len(maps) // 4 - 1, 0)] if maps else 0
-        for m in maps[:self.shown]:
+        self._draw_chunk(self._gen, maps[:self.shown], div, top_q, len(maps))
+
+    FIRST, CHUNK = 6, 6
+
+    def _draw_chunk(self, gen, todo, div, top_q, total, first=True):
+        """The first rows appear at once, the rest a few at a time so the tab answers while it fills."""
+        if gen != self._gen or not self.rows or not self.rows.winfo_exists():
+            return
+        n = self.FIRST if first else self.CHUNK
+        for m in todo[:n]:
             self._map_row(m, div, m["ev"] >= top_q and m["ev"] > 0)
-        if len(maps) > self.shown:
-            more = tk.Label(self.list.body, text=f"Show {min(PAGE, len(maps) - self.shown)} more  ▾", fg=T.GOLD,
+        rest = todo[n:]
+        if rest:
+            self.after(1, lambda: self._draw_chunk(gen, rest, div, top_q, total, False))
+            return
+        maps_n = total
+        if maps_n > self.shown:
+            more = tk.Label(self.rows, text=f"Show {min(PAGE, maps_n - self.shown)} more  ▾", fg=T.GOLD,
                             bg=T.GLASS, font=(T.FONT, 9, "bold"), cursor="hand2")
             more.pack(pady=6)
             more.bind("<Button-1>", lambda e: self._more())
-        if not maps:
-            _lbl(self.list.body, "No map drops a card matching that search.", T.MUTED, 9).pack(pady=20)
+        if not maps_n:
+            _lbl(self.rows, "No map drops a card matching that search.", T.MUTED, 9).pack(pady=20)
 
     def _more(self):
         self.shown += PAGE
-        self._draw_maps()
+        self.rebuild()
 
     def _map_row(self, m, div, top):
         """Like Scalpel's explorer: a map block tinted by how good the map is, then the map's cards as they look in
         your loot filter (card art + the filter's label), wrapping onto as many lines as they need."""
-        outer = tk.Frame(self.list.body, bg=T.GLASS)
+        outer = tk.Frame(self.rows, bg=T.GLASS)
         outer.pack(fill="x", pady=1)
         row = tk.Frame(outer, bg=T.GLASS2)
         row.pack(fill="x")
@@ -315,11 +350,10 @@ class DivCardTab(tk.Frame):
         holder = tk.Frame(ch, bg=dim(st["bg"]))
         holder.pack()
         if art:
-            ph = self._art_photo(r["name"], (ART_W, CHIP_H), holder, cover=True)
-            if ph is not None:
-                tk.Label(holder, image=ph, bg=dim(st["bg"]), bd=0).pack(side="left")
-            else:
-                tk.Frame(holder, bg=T.blend(dim(st["bg"]), "#000000", 0.4), width=ART_W, height=CHIP_H).pack(side="left")
+            slot = tk.Frame(holder, bg=T.blend(dim(st["bg"]), "#000000", 0.4), width=ART_W, height=CHIP_H)
+            slot.pack(side="left")
+            slot.pack_propagate(False)
+            self._fill_art(slot, r["name"])
         name = tk.Label(holder, text=r["name"], fg=dim(st["text"]), bg=dim(st["bg"]), font=(T.DISPLAY, 10, "bold"),
                         padx=8, pady=0, height=1)
         name.pack(side="left", fill="y")
@@ -348,23 +382,19 @@ class DivCardTab(tk.Frame):
                 return alt
         return url
 
-    def _art_photo(self, name, size, widget, cover=False):
-        url = self.art_url(name)
-        ph = self.app.icons.photo(url, size, on_ready=lambda: self._art_ready(), cover=cover)
+    def _fill_art(self, slot, name, size=(ART_W, CHIP_H)):
+        """Put the card art into its slot - now if it is cached, else when it arrives (only that slot changes;
+        the list is not redrawn)."""
+        if not slot.winfo_exists() or slot.winfo_children():
+            return
+        ph = self.app.icons.photo(self.art_url(name), size, cover=True,
+                                  on_ready=lambda: self._fill_art(slot, name, size))
         if ph is not None:
             self._art.append(ph)
-        return ph
-
-    def _art_ready(self):
-        if self.view == "map" and self.winfo_ismapped() and not getattr(self, "_art_job", None):
-            self._art_job = self.after(250, self._redraw_after_art)
-
-    def _redraw_after_art(self):
-        self._art_job = None
-        if self.result:
-            y = self.list.cv.yview()[0]
-            self._draw_maps()
-            self.list.cv.yview_moveto(y)
+            lbl = tk.Label(slot, image=ph, bd=0, bg=slot.cget("bg"), cursor="hand2")
+            lbl.pack(fill="both", expand=True)
+            for seq in ("<Button-1>", "<Enter>", "<Leave>"):        # behave like the rest of the chip
+                lbl.bind(seq, lambda e, s=seq: slot.event_generate(s, x=e.x, y=e.y), add="+")
 
     def _map_detail(self, parent, m, div, col):
         d = tk.Frame(parent, bg=T.GLASS, highlightthickness=1, highlightbackground=T.EDGE)
@@ -395,11 +425,10 @@ class DivCardTab(tk.Frame):
         line = tk.Frame(parent, bg=T.GLASS)
         line.pack(fill="x", pady=1)
         dim = r["excluded"] or not r["chaos"]
-        art = self._art_photo(r["name"], (34, 24), line, cover=True)
-        if art is not None:
-            tk.Label(line, image=art, bg=T.GLASS, bd=0).pack(side="left")
-        else:
-            tk.Frame(line, bg=T.GLASS2, width=34, height=24).pack(side="left")
+        slot = tk.Frame(line, bg=T.GLASS2, width=34, height=24)
+        slot.pack(side="left")
+        slot.pack_propagate(False)
+        self._fill_art(slot, r["name"], (34, 24))
         flag_txt = "✖" if r["excluded"] else "⚑"
         flag = _lbl(line, flag_txt if r["chaos"] else "", T.CORAL if r["excluded"] else T.DIM, 9, width=3, anchor="e",
                     cursor="hand2")

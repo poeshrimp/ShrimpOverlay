@@ -35,7 +35,7 @@ class Flyout:
             pass
         self.win.configure(bg=T.EDGE)
         self.body = tk.Frame(self.win, bg=T.GLASS)
-        self.body.pack(fill="both", expand=True, padx=1, pady=1)
+        self.body.place(x=1, y=1, relwidth=1.0, relheight=1.0, width=-2, height=-2)
         self.progress = 0.0
         self.target = 0.0
         self.side = "left"
@@ -183,13 +183,23 @@ class Flyout:
         mx, my, mw, mh = self._main()
         mon = winutil.monitor_rect(mx, my) or self.app.monitor_rect()
         self.side = "left" if mx - self.W >= mon["left"] else "right"
-        e = 1 - (1 - p) ** 3                                   # ease-out
-        x = mx - self.W * e if self.side == "left" else mx + mw - self.W + self.W * e
-        self.win.geometry(f"{self.W}x{mh}+{int(x)}+{my}")
+        x, vis, off = self.frame_for(p, mx, mw, self.side)
+        # the window only ever covers the strip beside the overlay: it grows out of the overlay's edge and shrinks back
+        # into it, so it looks the same whichever of the two windows is in front
+        self.win.geometry(f"{vis}x{mh}+{x}+{my}")
+        self.body.place_configure(x=off + 1, y=1, width=self.W - 2, height=mh - 2, relwidth=0, relheight=0)
         if self.side == "left":
             self.arrow.configure(text="\u203a")
         else:
             self.arrow.configure(text="\u2039")
+
+    def frame_for(self, p, mx, mw, side):
+        """-> (window x, visible width, body offset) for slide progress p (0 hidden .. 1 open)."""
+        e = 1 - (1 - p) ** 3                                   # ease-out
+        vis = max(1, int(round(self.W * e)))
+        if side == "left":
+            return mx - vis, vis, vis - self.W                 # the panel's right-hand part shows first
+        return mx + mw, vis, 0
 
     def _slide(self, target):
         self.target = target

@@ -434,5 +434,37 @@ class Isolation(unittest.TestCase):
         self.assertTrue(os.path.abspath(config.TMP).startswith(os.path.abspath(tempfile.gettempdir())), config.TMP)
 
 
+class HideoutCommand(unittest.TestCase):
+    def _run(self, front=True, held=()):
+        from shrimp import clipboard as C, winutil as W
+        clip = {"v": "my clipboard"}
+        sent = []
+        ok = C.chat_command("/hideout", in_front=lambda: front, get=lambda: clip["v"],
+                            put=lambda t: clip.__setitem__("v", t) or True,
+                            keys=lambda *e: sent.append((e, clip["v"])) or True,
+                            held=lambda vk: vk in held, sleep=lambda s: None)
+        return ok, sent, clip["v"], C, W
+
+    def test_types_the_command_and_restores_the_clipboard(self):
+        ok, sent, clip, C, W = self._run()
+        self.assertTrue(ok)
+        events, clip_at_send = sent[0]
+        self.assertEqual(clip_at_send, "/hideout")
+        self.assertEqual(events[0], ("down", C.VK_RETURN))
+        self.assertIn(("down", C.VK_V), events)
+        self.assertEqual(events[-1], ("up", C.VK_RETURN))
+        self.assertEqual(clip, "my clipboard")
+
+    def test_nothing_happens_outside_the_game(self):
+        ok, sent, clip, C, W = self._run(front=False)
+        self.assertFalse(ok)
+        self.assertEqual((sent, clip), ([], "my clipboard"))
+
+    def test_held_hotkey_modifiers_are_lifted_first(self):
+        from shrimp import winutil as W
+        ok, sent, clip, C, W = self._run(held=(W.VK_MENU,))
+        self.assertEqual(sent[0][0][0], ("up", W.VK_MENU))
+
+
 if __name__ == "__main__":
     unittest.main()

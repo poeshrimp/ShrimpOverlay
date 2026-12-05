@@ -14,7 +14,7 @@ if HERE not in sys.path:
 
 
 def main():
-    from shrimp import winutil
+    from shrimp import clipboard, winutil
     from shrimp.config import APP_NAME, VERSION, load_config, log
     from shrimp.winutil import Debounce, HotkeyPoller
 
@@ -65,6 +65,7 @@ def main():
         "poedb": lambda: threading.Thread(target=engine.open_reference, args=("poedb",), daemon=True).start(),
         "toggle": lambda: app.post(app.toggle),
         "refresh": engine.reload_catalogues,
+        "hideout": lambda: threading.Thread(target=clipboard.chat_command, args=("/hideout",), daemon=True).start(),
         "hide": lambda: app.post(app.hide) if app.visible else None,
         "quit": app.quit,
     }

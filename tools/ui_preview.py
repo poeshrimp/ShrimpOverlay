@@ -211,7 +211,7 @@ def main(out):
         if key == "cards":
             app.tabs["cards"].set_view("map")
             app.root.update()
-            for w in app.tabs["cards"].list.body.winfo_children():       # open the best map
+            for w in app.tabs["cards"].rows.winfo_children():       # open the best map
                 if hasattr(w, "toggle_detail"):
                     w.toggle_detail()
                     break

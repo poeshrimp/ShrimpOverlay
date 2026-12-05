@@ -245,7 +245,8 @@ class SettingsTab(tk.Frame):
     HOTKEYS = (("check", "Price check  (closes when the mouse moves away)"),
                ("check_locked", "Price check  (window stays open)"),
                ("web", "Open trade search"), ("wiki", "Open item on the wiki"), ("poedb", "Open item on poedb"),
-               ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"), ("hide", "Hide"), ("quit", "Quit"))
+               ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"),
+               ("hideout", "Go to hideout  (types /hideout in chat)"), ("hide", "Hide"), ("quit", "Quit"))
     LEARN = (("normal", "after 2 checks"), ("careful", "after 5 checks"), ("off", "off"))
     LISTED = (("", "any time"), ("1day", "1 day"), ("3days", "3 days"), ("1week", "1 week"), ("2weeks", "2 weeks"),
               ("1month", "1 month"), ("2months", "2 months"))
@@ -344,6 +345,7 @@ class SettingsTab(tk.Frame):
         # trade search ------------------------------------------------------------------------------------
         t = section("Trade search")
         toggle(t, "One listing per seller", "collapse_listings", hint="a price-fixer fills one row, not ten")
+        toggle(t, "Listings above the filters", "listings_first", hint="no scrolling to the prices - restart to apply")
         row = tk.Frame(t, bg=T.GLASS2)
         row.pack(fill="x", padx=12, pady=(4, 4))
         _lbl(row, "Only listings newer than", T.TEXT, 9, False, T.GLASS2).pack(side="left")

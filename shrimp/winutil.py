@@ -339,6 +339,22 @@ def foreground_window():
         return 0
 
 
+def window_title(hwnd) -> str:
+    if not (IS_WIN and hwnd):
+        return ""
+    try:
+        buf = ctypes.create_unicode_buffer(256)
+        _user32.GetWindowTextW(ctypes.c_void_p(hwnd), buf, 256)
+        return buf.value
+    except Exception:
+        return ""
+
+
+def game_in_front() -> bool:
+    """Is the Path of Exile window focused? (Its title is exactly "Path of Exile".)"""
+    return window_title(foreground_window()).strip() == "Path of Exile"
+
+
 def restore_foreground(hwnd) -> None:
     """Hand keyboard focus back to the game after the user typed into the overlay."""
     if not (IS_WIN and hwnd):
