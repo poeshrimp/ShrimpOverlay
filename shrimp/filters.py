@@ -192,6 +192,10 @@ def build_chips(item, ctx, filter_ids=None):
         if key in ctx["flags"] and ok(fid):
             chips.append({"key": key, "label": label, "group": grp, "fid": fid,
                           "value": {"option": "true"}, "enabled": True})
+    if "unidentified" in ctx["flags"] and item.get("unique") and ok("identified"):
+        # an unidentified unique (picked from its possible uniques) is priced by other unidentified copies
+        chips.append({"key": "unidentified", "label": "Unidentified", "group": "misc_filters", "fid": "identified",
+                      "value": {"option": "false"}, "enabled": True})
     cat = (item.get("category") or "")
     links = ctx.get("links") or 0
     item_class = ctx.get("item_class")

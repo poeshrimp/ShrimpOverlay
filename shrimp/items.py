@@ -114,6 +114,15 @@ class ItemIndex:
         self._bases = sorted((k for k, v in self.by_type.items() if any(not x.get("unique") for x in v)),
                              key=len, reverse=True)
 
+    def uniques_on(self, base: str) -> list[dict]:
+        """Every unique that drops on this base type (one entry per name): what an unidentified unique can be."""
+        out, seen = [], set()
+        for e in self.by_type.get(norm(base), []):
+            if e.get("unique") and e.get("name") and norm(e["name"]) not in seen:
+                seen.add(norm(e["name"]))
+                out.append(e)
+        return sorted(out, key=lambda e: e["name"])
+
     def resolve(self, p: dict):
         """Parsed clipboard item -> (trade entry | None, how)."""
         rar = (p.get("rarity") or "").lower()

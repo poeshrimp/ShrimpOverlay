@@ -254,6 +254,10 @@ class App:
         self._price().show_item(state)
         self.timing_text.configure(text=state.get("timing", ""))
 
+    def price_show_unid(self, state):
+        self._price().show_unid(state)
+        self.status("Unidentified unique - pick which one it is", "info")
+
     def price_show_ninja(self, state):
         self._price().show_ninja(state)
 

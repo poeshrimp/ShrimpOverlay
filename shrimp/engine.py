@@ -274,8 +274,60 @@ class Engine:
         return state
 
     # -- pricing ---------------------------------------------------------------------------------------------
+    # -- unidentified uniques: the clipboard shows only the base, so the user picks which unique it is ------------
+    def unid_candidates(self, state):
+        """The uniques an unidentified unique can be (same base), dearest on poe.ninja first:
+        [{"item", "name", "chaos", "icon"}]. [] if this is not an unidentified unique we could not name."""
+        p = state.get("parsed") or {}
+        if state.get("rarity") != "unique" or not p.get("unidentified") or state["item"].get("unique")                 or not self.item_idx:
+            return []
+        out = []
+        for e in self.item_idx.uniques_on(p.get("base") or ""):
+            try:
+                hit = self.ninja.lookup_item({**e, "category": state["category"]}, state["ctx"])
+            except Exception as exc:
+                log.info("ninja lookup failed for %s: %s", e.get("name"), exc)
+                hit = None
+            out.append({"item": e, "name": e["name"], "chaos": (hit or {}).get("chaos"),
+                        "icon": (hit or {}).get("icon") or self.ninja.icon_for(e["name"]), "ninja": hit})
+        out.sort(key=lambda c: (-(c["chaos"] or 0), c["name"]))
+        return out
+
+    def identify_unid(self, state, cand):
+        """Turn the unidentified-unique state into a check of the picked unique (still searched unidentified).
+        The state dict is updated in place: the UI holds on to it."""
+        keep = {k: state[k] for k in ("t0", "raw", "timing", "unid") if k in state}
+        new = self.build_state(state["parsed"], dict(cand["item"]), "unidentified", state.get("locked", False))
+        state.clear()
+        state.update(new)
+        state.update(keep)
+        state["unid"]["pick"] = cand["name"]
+        state["display_name"] = cand["name"]
+        state["base_line"] = state["parsed"].get("base") or state["base_line"]
+        return state
+
+    def pick_unid(self, state, name):
+        """The user clicked one of the possible uniques: price that one (runs on a worker thread)."""
+        cand = next((c for c in (state.get("unid") or {}).get("candidates", ()) if c["name"] == name), None)
+        if cand is None:
+            return
+        self.identify_unid(state, cand)
+        self.state = state
+        self.ui.post(self.ui.price_show_item, state)
+        self.price_state(state)
+
     def price_state(self, state):
         """poe.ninja baseline (+ real icon) first, then the live trade search."""
+        if "unid" not in state:
+            cands = self.unid_candidates(state)
+            if cands:
+                state["unid"] = {"candidates": cands, "pick": None}
+                if len(cands) == 1:                      # only one unique drops on this base: no need to ask
+                    self.identify_unid(state, cands[0])
+                    self.ui.post(self.ui.price_show_item, state)
+                else:                                    # never price "any unique on this base": ask which one
+                    self.ui.post(self.ui.price_show_unid, state)
+                    return
         try:
             hit = self.ninja.lookup_item({**state["item"], "category": state["category"]}, state["ctx"])
         except Exception as exc:

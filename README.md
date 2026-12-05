@@ -52,6 +52,9 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 
 ## Tabs
 * **Price** - the item with its real icon, price with floor / spread, trend graph, filters with range sliders, listings with whisper copy.
+  An unidentified unique shows only its base, so the tab lists every unique on that base with its poe.ninja value
+  (dearest first); click the one you think it is (or switch later) and it is searched among other *unidentified*
+  copies (untick *Unidentified* to compare with identified ones). A base with one unique is named straight away.
   On an uncorrupted unique, *Vaal it?* runs one search of corrupted copies and shows the expected value of a Vaal Orb
   against today's price and the chance it ends worth less. The game does not publish the outcome odds, so it assumes an
   even split (1/4 each: no change, new implicit, sockets, turns rare) and says so on screen.

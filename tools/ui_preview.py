@@ -208,6 +208,9 @@ def main(out):
         from preview_data import price_unique
         price_unique(app, eng)
         grab(os.path.join(out, "price_unique.png"), app.root)
+        from preview_data import price_unid
+        price_unid(app, eng)
+        grab(os.path.join(out, "price_unid.png"), app.root)
         app.tabs["price"]._show_idle()
     except ImportError:
         pass

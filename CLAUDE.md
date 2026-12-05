@@ -18,7 +18,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 * `shrimp/itemtext.py` parse clipboard item text; `items.py` item index + trade categories; `statmatch.py` mod text -> trade stat ids;
   `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; rules after Awakened's `filters/pseudo`; folded mods stay
   listed, unticked); `filters.py` which filters exist / are ticked by default + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building + search/fetch + valuation; `engine.py` the pipeline
-  (state building, `_search`, history snapshots); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
+  (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
   `icons.py`, `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
   (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `trends.py` biggest movers (24h/7d from poe.ninja's daily series, thin markets left out) + per-mechanic
   loot index (price-weighted, never drops per hour); `watch.py` poe.watch (get2 uniques, bases, vestigial-mods; corrupted implicits come from our own trade search,

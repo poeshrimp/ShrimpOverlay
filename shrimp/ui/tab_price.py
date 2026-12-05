@@ -145,6 +145,8 @@ class PriceTab(tk.Frame):
         self.props.pack(fill="x", padx=14, pady=(8, 0))
         self.flags = tk.Frame(inner, bg=T.GLASS2)
         self.flags.pack(fill="x", padx=14)
+        self.unid_box = tk.Frame(inner, bg=T.GLASS2)            # unidentified unique: which one is it?
+        self.unid_box.pack(fill="x", padx=14)
         self.vaal_box = tk.Frame(inner, bg=T.GLASS2)            # "Should I vaal it?" on uncorrupted uniques
         self.vaal_box.pack(fill="x", padx=14)
         self._vaal_price = None
@@ -352,6 +354,7 @@ class PriceTab(tk.Frame):
         d = dust.for_item(state.get("parsed") or {})
         if d:                                            # what Faustus gives for it (its own ilvl / quality / influence)
             _lbl(self.flags, f"◆ {d:,} DUST", T.GOLD_LO, 7, True, T.GLASS2).pack(side="right", pady=(4, 0))
+        self._unid_tiles(state)
         self._vaal_price = None
         self._vaal_start(state)
         self.graph.clear("Loading price history...")
@@ -361,6 +364,86 @@ class PriceTab(tk.Frame):
         _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
         self.note.configure(text="")
         self.scroll.to_top()
+
+    # -- unidentified uniques ------------------------------------------------------------------------------------
+    UNID_COLS = 4
+
+    def show_unid(self, state):
+        """An unidentified unique that several uniques can be: ask which one before any price is shown."""
+        if state is not self.state:
+            return
+        self._unid_tiles(state)
+        self.list_title.configure(text="LISTINGS")
+        self.price_big.set([("?", None, T.DIM)])
+        self.price_sub.configure(text="pick which unique it is")
+        self.ninja_line.set([])
+        self.graph.clear("Pick a unique to see its price")
+        self._clear(self.results)
+        _lbl(self.results, "Unidentified: the game only shows the base, so pick which unique it is above. It is then "
+             "searched among other unidentified copies.", T.MUTED, 9, wraplength=520, justify="left"
+             ).pack(anchor="w", pady=6)
+        self.search_btn.configure(text="Search", state="disabled")
+
+    def _unid_tiles(self, state):
+        self._clear(self.unid_box)
+        unid = state.get("unid") or {}
+        cands = unid.get("candidates") or []
+        if len(cands) < 2:
+            return
+        pick = unid.get("pick")
+        head = (f"Unidentified · priced as {pick} · click another to switch" if pick
+                else f"Unidentified {state['parsed'].get('base') or ''} · which unique is it?")
+        _lbl(self.unid_box, head, T.GOLD if not pick else T.MUTED, 8, not pick, T.GLASS2, anchor="w"
+             ).pack(anchor="w", pady=(6, 2))
+        grid = tk.Frame(self.unid_box, bg=T.GLASS2)
+        grid.pack(fill="x")
+        div = self._engine().ninja.chaos_per_div() if self._engine() else None
+        for i, c in enumerate(cands):
+            self._unid_tile(grid, state, c, c["name"] == pick, div).grid(
+                row=i // self.UNID_COLS, column=i % self.UNID_COLS, padx=(0, 6), pady=(0, 6), sticky="nsew")
+        for col in range(self.UNID_COLS):
+            grid.grid_columnconfigure(col, weight=1, uniform="unid")
+
+    def _unid_tile(self, parent, state, cand, selected, div):
+        edge = T.GOLD if selected else T.EDGE
+        tile = tk.Frame(parent, bg=T.GLASS3 if selected else T.GLASS, highlightthickness=1,
+                        highlightbackground=edge, highlightcolor=edge, cursor="hand2")
+        bg = tile.cget("bg")
+        icon = tk.Label(tile, bg=bg, bd=0)
+        icon.pack(pady=(6, 2))
+
+        def set_icon():
+            ph = self.app.icons.photo(cand.get("icon"), 40, on_ready=set_icon) if cand.get("icon") else None
+            if ph is None:
+                ph = fx.cached_photo(("ph", 40, T.RARITY["unique"]),
+                                     lambda: gfx.placeholder_icon(40, T.RARITY["unique"]))
+            icon.configure(image=ph)
+            icon.image = ph
+        set_icon()
+        name = _lbl(tile, cand["name"], T.RARITY["unique"], 8, True, bg, wraplength=120, justify="center")
+        name.pack(padx=4)
+        if cand.get("chaos"):
+            price = _lbl(tile, "≈ " + self._money_text(cand["chaos"], div), T.GOLD, 8, False, bg)
+        else:
+            price = _lbl(tile, "not on poe.ninja", T.DIM, 7, False, bg)
+        price.pack(pady=(0, 6))
+
+        def pick(_e=None):
+            eng = self._engine()
+            if not eng or selected:
+                return
+            threading.Thread(target=eng.pick_unid, args=(state, cand["name"]), daemon=True,
+                             name="unid-pick").start()
+
+        def hover(on):
+            if not selected:
+                for w in (tile, icon, name, price):
+                    w.configure(bg=T.GLASS3 if on else T.GLASS)
+        for w in (tile, icon, name, price):
+            w.bind("<Button-1>", pick)
+            w.bind("<Enter>", lambda _e: hover(True))
+            w.bind("<Leave>", lambda _e: hover(False))
+        return tile
 
     # -- should I vaal it? ----------------------------------------------------------------------------------------
     def _vaal_start(self, state):
@@ -547,7 +630,11 @@ class PriceTab(tk.Frame):
         n = res.get("n_filters", 0)
         mods = f"{n} filter{'s' if n != 1 else ''}" if n else "no modifier filters"
         p = state.get("parsed") or {}
-        if res.get("scope") == "category":
+        pick = (state.get("unid") or {}).get("pick")
+        if pick:
+            unid_on = any(c["key"] == "unidentified" and c["enabled"] for c in state.get("chips") or ())
+            what = f"{'unidentified ' if unid_on else ''}{pick}"
+        elif res.get("scope") == "category":
             what = f"any non-unique {p.get('item_class') or 'item'}"
         else:
             what = f"base type {state['item'].get('type') or state['display_name']}"
@@ -735,7 +822,11 @@ class PriceTab(tk.Frame):
         self._clear(self.filters)
         last = None
         if not state["rows"]:
-            _lbl(self.filters, "No modifiers recognised - searching by base only.", T.MUTED, 9).pack(anchor="w", pady=4)
+            unid = state.get("unid") or {}
+            text = ("No modifiers to filter - searched by name." if unid.get("pick") or state["item"].get("unique")
+                    else "Pick which unique it is first." if unid else
+                    "No modifiers recognised - searching by base only.")
+            _lbl(self.filters, text, T.MUTED, 9).pack(anchor="w", pady=4)
         for row in state["rows"]:
             if row["section"] != last:
                 last = row["section"]

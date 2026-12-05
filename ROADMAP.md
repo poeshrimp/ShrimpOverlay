@@ -32,6 +32,8 @@ start - free, local, no accounts.
 * **Trade companion**: trade whispers from Client.txt as a pop-up with invite / trade / thanks / busy / sold, "in your area".
 * **Chat macros**: any command on a hotkey, `{last}` = last whisperer, several commands per key.
 * **Dust on price checks** for uniques (exact ilvl / quality / influence).
+* **Unidentified uniques**: pick which unique it is from the uniques on that base (poe.ninja value on each), searched
+  among unidentified copies; before, it was priced as "any unique on this base", which mixed different items.
 
 ## GGG's rules (checked December 2026, pathofexile.com/developer/docs#policy) - every feature must keep these
 * A macro is invoked manually, has one fixed function and performs **one action that touches the game** per key press /

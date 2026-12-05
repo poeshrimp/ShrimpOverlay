@@ -655,6 +655,62 @@ class UIFlow(unittest.TestCase):
         self.assertIn(f"◆ {dust.for_item(p):,} DUST", texts)
         self.assertTrue(dust.for_item(p))
 
+    def test_unidentified_unique_picker(self):
+        """Several uniques share the base: tiles with name + poe.ninja value; a click prices that unique."""
+        import tkinter as tk
+        from shrimp.ui import tab_price
+        tab = self.tabs["price"]
+        cands = [{"name": "Headhunter", "chaos": 9000.0, "icon": "https://web.poecdn.com/hh.png", "item": {}},
+                 {"name": "Wurm's Molt", "chaos": 1.0, "icon": None, "item": {}},
+                 {"name": "Replica Headhunter", "chaos": None, "icon": None, "item": {}}]
+        from test_unid import BELT
+        self.eng.stat_idx = StatIndex([])
+        self.eng.item_idx = items.ItemIndex([{"text": "Leather Belt", "name": "", "type": "Leather Belt",
+                                              "unique": False, "category": "accessories", "disc": None}])
+        p = itemtext.parse(BELT)
+        st = self.eng.build_state(p, *self.eng.item_idx.resolve(p))
+        st["unid"] = {"candidates": cands, "pick": None}
+        texts, real = [], tab_price._lbl
+        tab_price._lbl = lambda parent, text="", *a, **k: (texts.append(text), real(parent, text, *a, **k))[1]
+        binds, picked = {}, []
+        tk.Label.bind = lambda w, ev, fn, *a: binds.setdefault((w.opts.get("text"), ev), fn)
+        real_thread = tab_price.threading.Thread
+
+        class Now:
+            def __init__(self, target, args=(), **k):
+                self.go = lambda: target(*args)
+
+            def start(self):
+                self.go()
+        tab_price.threading.Thread = Now
+        self.eng.pick_unid = lambda state, name: picked.append(name)
+        try:
+            tab.show_item(st)
+            tab.show_unid(st)
+            binds[("Wurm's Molt", "<Button-1>")]()
+        finally:
+            tab_price._lbl = real
+            tab_price.threading.Thread = real_thread
+            del tk.Label.bind
+        self.assertTrue(any("which unique is it" in t for t in texts))
+        for n in ("Headhunter", "Wurm's Molt", "Replica Headhunter", "not on poe.ninja", "≈ 42.9 div"):
+            self.assertIn(n, texts)
+        self.assertIn(("https://web.poecdn.com/hh.png", 40), self.app.icons.asked)
+        self.assertEqual(picked, ["Wurm's Molt"])
+        self.assertIn("pick which unique it is", tab.price_sub.cget("text"))
+        self.assertEqual(tab.search_btn.cget("state"), "disabled")
+        st["unid"]["pick"] = "Wurm's Molt"
+        texts.clear()
+        tab_price._lbl = lambda parent, text="", *a, **k: (texts.append(text), real(parent, text, *a, **k))[1]
+        try:
+            tab.show_item(st)
+        finally:
+            tab_price._lbl = real
+        self.assertTrue(any("priced as Wurm's Molt" in t for t in texts))
+        res = {"stage": "exact", "n_filters": 0, "scope": "base"}
+        st["chips"] = [{"key": "unidentified", "enabled": True}]
+        self.assertTrue(tab._scope_text(st, res).startswith("Searched: unidentified Wurm's Molt"))
+
     def test_vaal_it_button_on_unique_price_check(self):
         eng = self.eng
         eng.stat_idx = StatIndex([])

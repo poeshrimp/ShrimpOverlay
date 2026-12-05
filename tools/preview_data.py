@@ -120,3 +120,29 @@ def price_unique(app, eng):
     res["valuation"] = trade.valuation(res["listings"], {"chaos": 1, "divine": 122.0})
     pt.show_results(st, res)
     app.root.update()
+
+
+def price_unid(app, eng):
+    """An unidentified Leather Belt: the 'which unique is it?' tiles (poe.ninja values, unpriced last)."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+    from test_unid import BELT
+    from shrimp import items
+    from shrimp.statmatch import StatIndex
+    eng.stat_idx = StatIndex([])
+    eng.item_idx = items.ItemIndex([{"text": "Leather Belt", "name": "", "type": "Leather Belt", "unique": False,
+                                     "category": "accessories", "disc": None}])
+    p = itemtext.parse(BELT)
+    st = eng.build_state(p, *eng.item_idx.resolve(p))
+    st["unid"] = {"pick": None, "candidates": [
+        {"name": n, "chaos": c, "icon": None, "item": {}} for n, c in
+        (("Headhunter", 5300.0), ("Replica Headhunter", 410.0), ("Wurm's Molt", 1.0), ("Umbilicus Immortalis", 2.0),
+         ("Perseverance", None))]}
+    st["unid"]["candidates"].sort(key=lambda c: -(c["chaos"] or 0))
+    eng.state = st
+    pt = app.tabs["price"]
+    pt.show_item(st)
+    pt.show_unid(st)
+    app.root.update()
+
