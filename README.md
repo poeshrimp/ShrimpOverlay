@@ -188,4 +188,4 @@ python shrimp_overlay.py
 * See every tab with mock data: `python tools/ui_preview.py out_dir` (PNG files).
 * Releasing: see [RELEASING.md](RELEASING.md). Plans: [ROADMAP.md](ROADMAP.md).
 
-Not affiliated with or endorsed by Grinding Gear Games.
+This product isn't affiliated with or endorsed by Grinding Gear Games in any way.
