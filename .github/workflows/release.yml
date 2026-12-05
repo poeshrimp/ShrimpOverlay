@@ -49,6 +49,7 @@ jobs:
         run: |
           if (-not (Test-Path dist\ShrimpOverlay\ShrimpOverlay.exe)) { Write-Error "ShrimpOverlay.exe was not built"; exit 1 }
           if (-not (Test-Path dist\ShrimpOverlay\_internal\assets\fonts\AlegreyaSC-Bold.ttf)) { Write-Error "fonts missing from the build"; exit 1 }
+          if (-not (Test-Path dist\ShrimpOverlay\_internal\assets\data\dust_values.json)) { Write-Error "dust table missing from the build"; exit 1 }
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build the installer

@@ -63,7 +63,8 @@ DEFAULT_CONFIG = {
     "trends_period": "24h",
     "trends_min": "≥ 5c",
     "trends_mech_sort": "7d",
-    "items_view": "corrupted",   # Items tab: uniques / corrupted / foulborn / vestigial / bases
+    "items_view": "corrupted",   # Items tab: uniques / corrupted / foulborn / vestigial / bases / dust
+    "dust_sort": "per_chaos",    # Dust view: per_chaos / per_slot / dust
     "items_min": "≥ 10c",
     "listings_fetch": 10,        # 10 = one fetch call, 20 = two
     "collapse_listings": True,   # one listing per seller (a single price-fixer cannot fill the cheapest rows)

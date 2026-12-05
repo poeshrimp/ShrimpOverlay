@@ -7,6 +7,7 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
+from .. import dust as D
 from .. import trends
 from .. import watch as W
 from . import theme as T
@@ -14,7 +15,9 @@ from .fx import Button, Chip
 from .widgets import RowTable, TrendGraph, card, make_entry
 
 VIEWS = (("uniques", "Uniques"), ("corrupted", "Corrupted"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
-         ("bases", "Bases"))
+         ("bases", "Bases"), ("dust", "Dust"))
+DUST_SORTS = (("per_chaos", "Dust / c"), ("per_slot", "Per slot"), ("dust", "Most dust"))
+DUST_MAX = (("Any price", None), ("Up to 5c", 5.0), ("Up to 20c", 20.0), ("Up to 100c", 100.0))
 ALL = "All uniques"
 CAT_CHOICES = [ALL] + [W.CAT_LABELS[c] for c in W.UNIQUE_CATS]
 MINS = (("≥ 10c", 10.0), ("≥ 100c", 100.0), ("≥ 1 div", "div"))
@@ -70,6 +73,13 @@ class ItemsTab(tk.Frame):
         self.ilvl_combo = ttk.Combobox(opts, state="readonly", width=13, values=[l for l, _ in ILVL_CHOICES])
         self.ilvl_combo.set(ILVL_CHOICES[0][0])
         self.ilvl_combo.bind("<<ComboboxSelected>>", self._ilvl_changed)
+        self.dust_sort = cfg.get("dust_sort", "per_chaos")
+        self.dust_max = None
+        self.dust_frame = tk.Frame(opts, bg=T.GLASS)
+        self._group(self.dust_frame, "dsort", DUST_SORTS, self.dust_sort, self._set_dust_sort)
+        self.dmax_combo = ttk.Combobox(opts, state="readonly", width=10, values=[l for l, _ in DUST_MAX])
+        self.dmax_combo.set(DUST_MAX[0][0])
+        self.dmax_combo.bind("<<ComboboxSelected>>", self._dmax_changed)
         self.min_frame = tk.Frame(opts, bg=T.GLASS)
         self._group(self.min_frame, "min", tuple((k, k) for k, _ in MINS), self.min_key, self._set_min)
         self.search = tk.StringVar()
@@ -109,14 +119,18 @@ class ItemsTab(tk.Frame):
             c._style()
 
     def _layout(self):
-        for w in (self.cat_combo, self.infl_combo, self.ilvl_combo, self.min_frame):
+        for w in (self.cat_combo, self.infl_combo, self.ilvl_combo, self.min_frame, self.dust_frame, self.dmax_combo):
             w.pack_forget()
         if self.view == "bases":
             self.infl_combo.pack(side="left", padx=(0, 6))
             self.ilvl_combo.pack(side="left", padx=(0, 6))
         elif self.view != "vestigial":
             self.cat_combo.pack(side="left", padx=(0, 8))
-        self.min_frame.pack(side="left")
+        if self.view == "dust":
+            self.dust_frame.pack(side="left")
+            self.dmax_combo.pack(side="left", padx=(4, 0))
+        else:
+            self.min_frame.pack(side="left")
         cols = {
             "uniques": [dict(key="name", title="UNIQUE", w=236, kind="item"),
                         dict(key="group", title="TYPE", w=90, kind="text", muted=True),
@@ -134,6 +148,12 @@ class ItemsTab(tk.Frame):
                           dict(key="best", title="BEST ITEM", w=170, kind="text", muted=True),
                           dict(key="price", title="PRICE", w=70, kind="num"),
                           dict(key="n", title="ITEMS", w=50, kind="text", anchor="e", muted=True)],
+            "dust": [dict(key="name", title="UNIQUE", w=180, kind="item"),
+                     dict(key="price", title="PRICE", w=62, kind="num"),
+                     dict(key="dust", title="DUST (ILVL 84)", w=96, kind="text", anchor="e"),
+                     dict(key="per_chaos", title="PER CHAOS", w=78, kind="text", anchor="e", color_key="pc_col"),
+                     dict(key="per_slot", title="PER SLOT", w=66, kind="text", anchor="e", muted=True),
+                     dict(key="filt", title="FILTER", w=86, kind="text", anchor="e", color_key="filt_col")],
             "bases": [dict(key="name", title="BASE", w=200, kind="item"),
                       dict(key="infl", title="INFLUENCE", w=130, kind="text", muted=True),
                       dict(key="ilvl", title="ILVL", w=44, kind="text", anchor="e"),
@@ -161,6 +181,36 @@ class ItemsTab(tk.Frame):
         self.min_key = self.app.cfg["items_min"] = v
         self._mark("min", v)
         self.rebuild()
+
+    def _set_dust_sort(self, v):
+        self.dust_sort = self.app.cfg["dust_sort"] = v
+        self._mark("dsort", v)
+        self.rebuild()
+
+    def _dmax_changed(self, _e=None):
+        self.dust_max = dict(DUST_MAX)[self.dmax_combo.get()]
+        self.rebuild()
+
+    def _filter_look(self, unique, group=""):
+        """('T1' / 'hidden' / '', colour) - how your loot filter treats this unique's base, if a filter is loaded."""
+        eng = self.app.engine
+        lf = getattr(eng, "lootfilter", None) if eng else None
+        idx = getattr(eng, "item_idx", None) if eng else None
+        if not lf or not idx:
+            return "", T.DIM
+        from .. import items, lootfilter
+        ent = (idx.by_name.get(items.norm(unique)) or [{}])[0]
+        klass = W.item_class(group)
+        if not ent.get("type") or not klass:
+            return "", T.DIM                            # without the base and class the answer would be a guess
+        st = lootfilter.style_for(lf[0], klass, ent["type"], rarity="Unique", ilvl=84, quality=0, corrupted=False,
+                                 identified=False, mirrored=False, fractured=False, synthesised=False,
+                                 foulborn=False)          # a plain fresh drop, like the dust column assumes
+        if not st:
+            return "", T.DIM
+        if st["hidden"]:
+            return "hidden", T.CORAL
+        return (st["tier"] or "shown").lower(), T.MUTED
 
     def _cat_changed(self, _e=None):
         lbl = self.cat_combo.get()
@@ -222,7 +272,17 @@ class ItemsTab(tk.Frame):
         keys = self._keys()
         mn, q = self._min_chaos(), self.query
         rows = []
-        if self.view == "vestigial":
+        if self.view == "dust":
+            found = D.rows(W.plain_uniques(st.records(keys)), None, self.cats, self.dust_max, q, self.dust_sort)[:400]
+            best = max((d["per_chaos"] for d in found), default=0)
+            for d in found:
+                look, col = self._filter_look(d["name"], d["rec"].get("group"))
+                rows.append({"_id": d["name"], "name": d["name"], "icon": d["rec"]["icon"], "price": _c(d["chaos"]),
+                             "dust": f"{d['dust']:,}", "per_chaos": f"{d['per_chaos']:,.0f}",
+                             "pc_col": T.GOLD_HI if d["per_chaos"] >= 0.5 * best else T.TEXT,
+                             "per_slot": f"{d['per_slot']:,.0f}", "filt": look, "filt_col": col,
+                             "_rec": {**d["rec"], "name": d["name"]}, "_dust": d})
+        elif self.view == "vestigial":
             for m in W.vestigial(st.data.get("vestigial"), mn, q):
                 top = m["items"][0]
                 rows.append({"_id": m["mod"], "name": " ".join(m["mod"].split()), "best": top.get("name", ""),
@@ -262,8 +322,9 @@ class ItemsTab(tk.Frame):
         when = time.strftime("%H:%M", time.localtime(stamp)) if stamp else "-"
         what = {"uniques": "Unique prices", "corrupted": "Corrupted implicits come from live trade listings "
                 "(one search when you scan) - uncorrupted prices", "foulborn": "Foulborn variants against the normal "
-                "unique", "vestigial": "Uniques by vestigial modifier", "bases": "Bases by influence and item level"
-                }[self.view]
+                "unique", "vestigial": "Uniques by vestigial modifier", "bases": "Bases by influence and item level",
+                "dust": "Dust a unique gives at Faustus (item level 84, no quality) for its price - plain copies, "
+                        "cheapest variant"}[self.view]
         if missing and st.busy():
             text = f"Loading {', '.join(missing)} from poe.watch..."
         elif missing and err:

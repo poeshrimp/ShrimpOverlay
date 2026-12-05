@@ -45,6 +45,24 @@ def split_name(name):
     return (name[len("Foulborn "):] if foul else name), variant, foul
 
 
+# poe.watch "group" -> the game's item Class (what loot filters test). Ambiguous groups (daggers / rune daggers,
+# staves / warstaves, "twomelee") are left out on purpose: no class is better than a wrong one.
+_CLASS = {"amulet": "Amulets", "amulets": "Amulets", "belt": "Belts", "belts": "Belts", "ring": "Rings", "rings": "Rings",
+          "bodyarmours": "Body Armours", "chest": "Body Armours", "boots": "Boots", "gloves": "Gloves",
+          "helmet": "Helmets", "helmets": "Helmets", "hats": "Helmets", "quiver": "Quivers", "quivers": "Quivers",
+          "shield": "Shields", "shields": "Shields", "flasks": None, "jewels": None,
+          "bow": "Bows", "bows": "Bows", "claws": "Claws", "fishingrods": "Fishing Rods",
+          "onehandaxes": "One Hand Axes", "onehandmaces": "One Hand Maces", "onehandswords": "One Hand Swords",
+          "onesword": "One Hand Swords", "rapiers": "Thrusting One Hand Swords", "scepters": "Sceptres",
+          "sceptre": "Sceptres", "twohandaxes": "Two Hand Axes", "twohandmaces": "Two Hand Maces",
+          "twohandswords": "Two Hand Swords", "twosword": "Two Hand Swords", "wand": "Wands", "wands": "Wands"}
+
+
+def item_class(group):
+    """The game's item Class for a poe.watch group, or None when it cannot be told."""
+    return _CLASS.get((group or "").lower())
+
+
 def norm(r, cat=""):
     base, variant, foul = split_name(r.get("name"))
     hist = r.get("history") or r.get("sevenDaysHistory")
@@ -57,7 +75,8 @@ def norm(r, cat=""):
             "listings": r.get("activeListingCount") if r.get("activeListingCount") is not None else r.get("daily"),
             "low": bool(r.get("lowConfidence")), "links": int(r.get("linkCount") or 0), "icon": r.get("icon") or "",
             "implicits": list(r.get("implicits") or []), "explicits": list(r.get("explicits") or []),
-            "influences": infl, "ilvl": int(r.get("itemLevel") or 0)}
+            "influences": infl, "ilvl": int(r.get("itemLevel") or 0),
+            "width": int(r.get("width") or 1), "height": int(r.get("height") or 1)}
 
 
 def uniques(records, cats=None, min_chaos=0.0, query="", include_low=False, foulborn=None):

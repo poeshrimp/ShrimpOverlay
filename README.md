@@ -54,7 +54,9 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 * **Economy** - every poe.ninja category with chaos and divine price and a 7-day trend.
 * **Items** - uniques, *Corrupted* (pick a unique and scan: one trade search reads 40 corrupted copies and shows which
   implicits sell for most), *Foulborn* variants against the normal unique, *Vestigial* modifiers and the uniques that
-  carry them, and *Bases* by influence and item level. Prices from poe.watch; low-confidence prices hidden.
+  carry them, *Bases* by influence and item level, and *Dust*: which uniques give the most Thaumaturgic Dust at
+  Faustus for their price (per chaos, per inventory slot, or most dust; your loot filter's tier for each, so you
+  know which cheap ones it hides). Prices from poe.watch; low-confidence prices hidden.
 * **Loot filter retier** - the price check shows how your filter draws the item; click it to move the item to another
   tier or hide it (right-click a card in the Div card explorer). An online FilterBlade filter is copied to
   "<name> (Shrimp)" and your changes are re-applied whenever FilterBlade updates it.

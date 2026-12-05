@@ -532,6 +532,19 @@ class UIFlow(unittest.TestCase):
         t._infl_changed()
         self.assertEqual(t.table.rows, [])
         self.assertIn("poe.watch", t.note.cget("text"))
+        from shrimp import lootfilter
+        self.eng.lootfilter = (lootfilter.parse('Hide\n  Rarity Unique\n  Class == "Belts"\n'
+                                                '  BaseType == "Leather Belt"\n'), "your filter: Test")
+        self.eng.item_idx = type("Idx", (), {"by_name": {"headhunter": [{"type": "Leather Belt"}]}})()
+        t._set_view("dust")
+        row = t.table.rows[0]
+        self.assertEqual((row["name"], row["dust"]), ("Headhunter", "2,227,900"))       # 891.16 x 125 x 20
+        self.assertEqual(row["filt"], "hidden")
+        t._set_dust_sort("dust")
+        self.assertEqual(self.app.cfg["dust_sort"], "dust")
+        t.dmax_combo.get = lambda: "Up to 5c"
+        t._dmax_changed()
+        self.assertEqual(t.table.rows, [])                                 # Headhunter costs 60k
 
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]

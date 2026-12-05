@@ -22,7 +22,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   `icons.py`, `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
   (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `trends.py` biggest movers (24h/7d from poe.ninja's daily series, thin markets left out) + per-mechanic
   loot index (price-weighted, never drops per hour); `watch.py` poe.watch (get2 uniques, bases, vestigial-mods; corrupted implicits come from our own trade search,
-  `engine.scan_corruptions`); `filteredit.py` retier/hide: local "(Shrimp)" copy + override section, replayed on
+  `engine.scan_corruptions`); `dust.py` Thaumaturgic Dust per unique (our own table of the game's
+  disenchant values in `assets/data/dust_values.json`, bundled by the spec; formula in the module doc); `filteredit.py` retier/hide: local "(Shrimp)" copy + override section, replayed on
   upstream updates; `lootfilter.py` parse a
   .filter and style an item by Class/BaseType (game's selected filter, else NeverSink's from GitHub, else price tiers);
   `updater.py` self-update.
