@@ -58,9 +58,11 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
    when the DB already has a fresh answer.
 
 **Phase 1** (next)
-* **Regex module**: map rolling first (wanted / unwanted map mods, quantity / rarity / pack size thresholds, tiers,
-  corrupted / not), then vendor (links, sockets, movement speed) and stash item regex. Our own token search over the
-  game's mod texts (RePoE data, fetched like NeverSink's filter); poe.re itself is AGPL, not copied.
+* **Regex module**: map rolling is in (Map regex tab: avoid / want, any or all, quantity / rarity / pack size minimums,
+  presets; tokens built by `tools/build_map_mods.py` from the RePoE export into `assets/data/map_mods.json`, re-run
+  each league). Still to do: check the 250-character limit and the tokens against the game, corrupted / not, a
+  "read a copied map, flag deadly mods" helper, then vendor (links, sockets, movement speed) and stash item regex.
+  poe.re itself is AGPL, not copied.
 * **Vaal EV** on a unique's price check: outcomes of a Vaal Orb (unchanged / new implicit / reroll / sockets) priced from
   corruption scans + poe.watch -> "corrupting is worth ~X on average, Y% chance to brick". Double-corrupt (Temple) later.
 * **History DB plumbing**: record every search result; show "seen N times in 14 days, asking fell 20%" on the price check.

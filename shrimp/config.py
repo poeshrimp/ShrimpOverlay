@@ -100,6 +100,9 @@ DEFAULT_CONFIG = {
     "client_log": "",            # path to Client.txt; empty = find it next to the running game
     "trade_replies": {"thanks": "@{name} thanks, good luck!", "busy": "@{name} busy, I'll invite you shortly",
                       "sold": "@{name} sorry, it's sold", "still": "@{name} is it still available?"},
+    "regex_current": None,       # map regex tab: the picks in use ({"avoid", "want", "want_all", "mins"})
+    "regex_presets": {},         # name -> saved picks
+    "regex_hide_t17": False,
     "trade_pos": None,           # [x, y] of the trade pop-up once moved
     "suppress_check_key": False,
     "auto_update_check": True,   # ask GitHub at every start (and every few hours) whether a newer release exists

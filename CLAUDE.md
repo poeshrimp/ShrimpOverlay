@@ -26,7 +26,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   disenchant values in `assets/data/dust_values.json`, bundled by the spec; formula in the module doc); `filteredit.py` retier/hide: local "(Shrimp)" copy + override section, replayed on
   upstream updates; `lootfilter.py` parse a
   .filter and style an item by Class/BaseType (game's selected filter, else NeverSink's from GitHub, else price tiers);
-  `updater.py` self-update; `whispers.py` trade companion
+  `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
+  `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets, `ui/tab_regex.py`); `updater.py` self-update; `whispers.py` trade companion
   (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
@@ -54,6 +55,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 ## Known unverified things (check against reality first)
 * poe.ninja's API type name for **Threads** (3.30 replaced Scarabs): `ninja.THREAD_API_NAMES` tries several; confirm which works and pin it.
 * The divination-card inventory icon URL: learned from the trade static data at start-up; `icons.DEFAULT_CARD_ICON` is only a fallback.
+* Map regex: the game's search-box limit is taken as 250 characters (`mapregex.MAX_LEN`) and the tokens have only been
+  checked against RePoE text, not in the game.
 * The Windows release workflow and the silent update hand-over have not run end to end yet (the hand-over command itself was checked
   on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.

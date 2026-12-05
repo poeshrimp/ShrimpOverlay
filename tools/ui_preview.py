@@ -172,6 +172,7 @@ def main(out):
     from shrimp.ui.tab_misc import HistoryTab, SettingsTab
     from shrimp.ui.tab_price import PriceTab
     from shrimp.ui.tab_cards import DivCardTab
+    from shrimp.ui.tab_regex import RegexTab
     cfg = load_config()
     cfg["animations"] = False
     cfg["window_alpha"] = 1.0                      # no compositor under Xvfb: alpha would render black
@@ -183,7 +184,7 @@ def main(out):
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
-                     ("cards", lambda: DivCardTab(app, host)),
+                     ("cards", lambda: DivCardTab(app, host)), ("regex", lambda: RegexTab(app, host)),
                      ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
@@ -206,8 +207,18 @@ def main(out):
         app.tabs["price"]._show_idle()
     except ImportError:
         pass
-    for key in ("price", "economy", "trends", "items", "cards", "history", "settings"):
+    for key in ("price", "economy", "trends", "items", "cards", "regex", "history", "settings"):
         app.show_tab(key)
+        if key == "regex":
+            rt = app.tabs["regex"]
+            for fid, row in rt.rows.items():
+                if any(w in fid for w in ("reflect", "cannot_regenerate", "maximum_resistances")):
+                    rt._clicked(row, None)
+                elif "pack_size" in fid or "hexproof" in fid:
+                    rt._clicked(row, None)
+                    rt._clicked(row, None)
+            rt.min_vars["quantity"].set("80")
+            app.root.update()
         if key == "cards":
             app.tabs["cards"].set_view("map")
             app.root.update()

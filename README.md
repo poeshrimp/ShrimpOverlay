@@ -72,6 +72,10 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
   the filter the game uses is picked up by itself - online FilterBlade filters too, from the copy the game saves when
   it loads one, and it follows their updates - else NeverSink's, which FilterBlade builds on. Nothing to download. *By card* is the price list with
   7-day trends, card art and reward, and where the selected card drops.
+* **Map regex** - click map modifiers red (never run it) or green (want it), set minimum quantity / rarity / pack
+  size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
+  250-character limit, and picks can be saved as presets. Each modifier gets the shortest piece of its text that no
+  other map modifier or map implicit contains, so a short string still hits only the lines you picked.
 * **History** - past checks with the item, its price and the cheapest listings; re-check with one click.
 * **Settings** - hotkeys, chat macros, trade companion, league, trade-search options, updates, animations, diagnostics.
 

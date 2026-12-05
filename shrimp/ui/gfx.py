@@ -587,7 +587,7 @@ def graph_base_img(w, h, pts, base_y, color, grid_ys, bg, shine=None, phase=0.0)
 
 
 # -- navigation glyphs (two-tone line icons: a stroke in `color`, a faint fill behind it) -----------------------------
-NAV_GLYPHS = ("price", "economy", "trends", "items", "cards", "history", "settings", "hide", "close", "search", "map", "flag", "pin")
+NAV_GLYPHS = ("price", "economy", "trends", "items", "cards", "regex", "history", "settings", "hide", "close", "search", "map", "flag", "pin")
 
 
 def nav_icon(kind, size, color=TEXT, fill_alpha=46):
@@ -635,6 +635,13 @@ def nav_icon(kind, size, color=TEXT, fill_alpha=46):
     elif kind == "history":                             # a clock with a back-arrow
         d.ellipse([3.5 * u, 3.5 * u, 20.5 * u, 20.5 * u], fill=fl, outline=st, width=lw)
         d.line(P((12, 7.5), (12, 12), (15.5, 14)), fill=st, width=lw, joint="curve")
+    elif kind == "regex":                               # '.*' in a search box: the map regex builder
+        d.rounded_rectangle([2.5 * u, 4.5 * u, 21.5 * u, 19.5 * u], radius=int(3.5 * u), fill=fl, outline=st, width=lw)
+        d.ellipse([6 * u, 13.2 * u, 8.8 * u, 16 * u], fill=st)
+        c = (15 * u, 10.5 * u)
+        for a in (90, 30, 150):
+            dx, dy = 3.6 * u * math.cos(math.radians(a)), 3.6 * u * math.sin(math.radians(a))
+            d.line([(c[0] - dx, c[1] - dy), (c[0] + dx, c[1] + dy)], fill=st, width=lw)
     elif kind == "settings":                            # a gear
         c, ro, ri = 12 * u, 9.6 * u, 7.0 * u
         pts = []

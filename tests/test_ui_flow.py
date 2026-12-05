@@ -662,6 +662,36 @@ class UIFlow(unittest.TestCase):
         t.rebuild()
         self.assertIn("unavailable", t.map_note.cget("text"))
 
+    def test_map_regex_tab_click_cycle_minimums_presets_and_filters(self):
+        from shrimp.ui.tab_regex import RegexTab
+        fams = {"hex": {"id": "hex", "text": "Monsters are Hexproof", "token": "e h", "kind": "suffix", "t17": False},
+                "res": {"id": "res", "text": "Players have #% to all maximum Resistances", "token": "o al",
+                        "kind": "suffix", "t17": False},
+                "orb": {"id": "orb", "text": "Area contains Drowning Orbs", "token": "wni", "kind": "prefix", "t17": True}}
+        self.app.cfg["regex_current"] = None
+        self.app.cfg["regex_presets"] = {}
+        t = RegexTab(self.app, self.app.content, fams)
+        t._clicked(t.rows["res"], None)                          # red: never run it
+        t._clicked(t.rows["hex"], None)
+        t._clicked(t.rows["hex"], None)                          # green: want it
+        t.min_vars["quantity"].set("80")
+        t._min_changed("quantity", t.min_vars["quantity"])
+        self.assertEqual(t.out_var.get(), r'"!o al" "e h" "m q.*(8\d|9\d|\d{3})%"')
+        self.assertEqual(self.app.cfg["regex_current"]["avoid"], ["res"])
+        t.save_preset("t16 juice")
+        t.clear()
+        self.assertEqual(t.out_var.get(), "")
+        t.load_preset("t16 juice")
+        self.assertEqual((t.rows["res"].state, t.rows["hex"].state, t.min_vars["quantity"].get()), ("avoid", "want", "80"))
+        t._clicked(t.rows["res"], "")                            # right-click clears
+        self.assertEqual(t.rows["res"].state, "")
+        t._toggle_t17(True)
+        self.assertNotIn("orb", t.visible_ids())
+        t._toggle_marked(True)
+        self.assertEqual(t.visible_ids(), ["hex"])
+        t.delete_preset("t16 juice")
+        self.assertEqual(t.presets(), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -39,6 +39,7 @@ def main():
     from shrimp.ui.tab_cards import DivCardTab
     from shrimp.ui.tab_trends import TrendsTab
     from shrimp.ui.tab_items import ItemsTab
+    from shrimp.ui.tab_regex import RegexTab
 
     app = App(cfg)
     engine = Engine(cfg, app)
@@ -49,6 +50,7 @@ def main():
     app.add_tab("trends", TrendsTab(app, host))
     app.add_tab("items", ItemsTab(app, host))
     app.add_tab("cards", DivCardTab(app, host))
+    app.add_tab("regex", RegexTab(app, host))
     app.add_tab("history", HistoryTab(app, host))
     app.add_tab("settings", SettingsTab(app, host))
     app.start()

@@ -1,0 +1,1098 @@
+{
+ "about": "Path of Exile map modifier lines (game data, RePoE export); token = shortest text fragment unique to that line among map modifier lines and map text, for the in-game search box.",
+ "families": [
+  {
+   "id": "chance_for_rare_monsters_to_fracture_on_death",
+   "text": "#% chance for Rare Monsters to Fracture on death",
+   "kind": "suffix",
+   "t17": true,
+   "token": "r r",
+   "mods": [
+    "MapUberModRareFracture"
+   ]
+  },
+  {
+   "id": "increased_monster_attack_speed",
+   "text": "#% increased Monster Attack Speed",
+   "kind": "prefix",
+   "t17": false,
+   "token": "r a",
+   "mods": [
+    "MapMonsterFast2MapWorlds",
+    "MapMonsterFast3MapWorlds",
+    "MapMonsterFastMapWorlds",
+    "MapUberModTurbo"
+   ]
+  },
+  {
+   "id": "increased_monster_cast_speed",
+   "text": "#% increased Monster Cast Speed",
+   "kind": "prefix",
+   "t17": false,
+   "token": "r ca",
+   "mods": [
+    "MapMonsterFast2MapWorlds",
+    "MapMonsterFast3MapWorlds",
+    "MapMonsterFastMapWorlds",
+    "MapUberModTurbo"
+   ]
+  },
+  {
+   "id": "increased_monster_damage",
+   "text": "#% increased Monster Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "d monster d",
+   "mods": [
+    "MapMonsterDamage2MapWorlds",
+    "MapMonsterDamage3MapWorlds",
+    "MapMonsterDamageMapWorlds_",
+    "MapUberModMonsterDamage"
+   ]
+  },
+  {
+   "id": "increased_monster_movement_speed",
+   "text": "#% increased Monster Movement Speed",
+   "kind": "prefix",
+   "t17": false,
+   "token": "r mo",
+   "mods": [
+    "MapMonsterFast2MapWorlds",
+    "MapMonsterFast3MapWorlds",
+    "MapMonsterFastMapWorlds",
+    "MapUberModTurbo"
+   ]
+  },
+  {
+   "id": "increased_number_of_rare_monsters",
+   "text": "#% increased number of Rare Monsters",
+   "kind": "prefix",
+   "t17": true,
+   "token": "num",
+   "mods": [
+    "MapUberModRareMonsters"
+   ]
+  },
+  {
+   "id": "less_effect_of_curses_on_monsters",
+   "text": "#% less effect of Curses on Monsters",
+   "kind": "prefix",
+   "t17": false,
+   "token": "f cu",
+   "mods": [
+    "MapMonstersCurseEffectOnSelfFinal2MapWorlds",
+    "MapMonstersCurseEffectOnSelfFinal3MapWorlds",
+    "MapMonstersCurseEffectOnSelfFinalMapWorlds"
+   ]
+  },
+  {
+   "id": "monster_chaos_resistance",
+   "text": "#% Monster Chaos Resistance",
+   "kind": "prefix",
+   "t17": false,
+   "token": "os r",
+   "mods": [
+    "MapMonstersAllResistances2MapWorlds",
+    "MapMonstersAllResistances3MapWorlds",
+    "MapMonstersAllResistancesMapWorlds",
+    "MapUberModResistancePDR"
+   ]
+  },
+  {
+   "id": "monster_elemental_resistances",
+   "text": "#% Monster Elemental Resistances",
+   "kind": "prefix",
+   "t17": false,
+   "token": "er e",
+   "mods": [
+    "MapMonstersAllResistances2MapWorlds",
+    "MapMonstersAllResistances3MapWorlds",
+    "MapMonstersAllResistancesMapWorlds",
+    "MapUberModResistancePDR"
+   ]
+  },
+  {
+   "id": "monster_physical_damage_reduction",
+   "text": "#% Monster Physical Damage Reduction",
+   "kind": "prefix",
+   "t17": false,
+   "token": "uct",
+   "mods": [
+    "MapMonsterPhysicalResistance2MapWorlds",
+    "MapMonsterPhysicalResistance3MapWorlds_",
+    "MapMonsterPhysicalResistanceMapWorlds",
+    "MapUberModResistancePDR"
+   ]
+  },
+  {
+   "id": "more_monster_life",
+   "text": "#% more Monster Life",
+   "kind": "prefix",
+   "t17": false,
+   "token": "r li",
+   "mods": [
+    "MapMonsterCannotBeStunned2MapWorlds",
+    "MapMonsterCannotBeStunned3MapWorlds_",
+    "MapMonsterCannotBeStunnedMapWorlds_",
+    "MapMonsterLife2MapWorlds",
+    "MapMonsterLife3MapWorlds",
+    "MapMonsterLifeMapWorlds",
+    "MapUberModMonsterLife"
+   ]
+  },
+  {
+   "id": "to_monster_critical_strike_multiplier",
+   "text": "#% to Monster Critical Strike Multiplier",
+   "kind": "suffix",
+   "t17": false,
+   "token": "mul",
+   "mods": [
+    "MapMonsterCriticalStrikesAndDamage2MapWorlds",
+    "MapMonsterCriticalStrikesAndDamage3MapWorlds",
+    "MapMonsterCriticalStrikesAndDamageMapWorlds",
+    "MapUberModCrit"
+   ]
+  },
+  {
+   "id": "all_damage_from_monsters_hits_can_poison",
+   "text": "All Damage from Monsters' Hits can Poison",
+   "kind": "suffix",
+   "t17": true,
+   "token": "' h",
+   "mods": [
+    "MapUberModPoison"
+   ]
+  },
+  {
+   "id": "all_monster_damage_can_ignite_freeze_and_shock",
+   "text": "All Monster Damage can Ignite, Freeze and Shock",
+   "kind": "prefix",
+   "t17": true,
+   "token": "ge c",
+   "mods": [
+    "MapUberModMonsterAilments"
+   ]
+  },
+  {
+   "id": "area_contains_drowning_orbs",
+   "text": "Area contains Drowning Orbs",
+   "kind": "prefix",
+   "t17": true,
+   "token": "wni",
+   "mods": [
+    "MapUberModDrowningOrbs"
+   ]
+  },
+  {
+   "id": "area_contains_labyrinth_hazards",
+   "text": "Area contains Labyrinth Hazards",
+   "kind": "prefix",
+   "t17": true,
+   "token": "lab",
+   "mods": [
+    "MapUberModLabyrinthHazards"
+   ]
+  },
+  {
+   "id": "area_contains_patches_of_moving_marked_ground_inflicting_ran",
+   "text": "Area contains patches of moving Marked Ground, inflicting random Marks",
+   "kind": "suffix",
+   "t17": true,
+   "token": "ovi",
+   "mods": [
+    "MapUberModPlayerMarked"
+   ]
+  },
+  {
+   "id": "area_contains_runes_of_the_searing_exarch",
+   "text": "Area contains Runes of the Searing Exarch",
+   "kind": "prefix",
+   "t17": true,
+   "token": "run",
+   "mods": [
+    "MapUberModExarch"
+   ]
+  },
+  {
+   "id": "area_contains_unstable_tentacle_fiends",
+   "text": "Area contains Unstable Tentacle Fiends",
+   "kind": "suffix",
+   "t17": true,
+   "token": "s u",
+   "mods": [
+    "MapUberModElderNovas"
+   ]
+  },
+  {
+   "id": "area_has_patches_of_burning_ground",
+   "text": "Area has patches of Burning Ground",
+   "kind": "suffix",
+   "t17": false,
+   "token": "f b",
+   "mods": [
+    "MapBurningGround1MapWorlds_",
+    "MapBurningGround2MapWorlds",
+    "MapBurningGround3MapWorlds"
+   ]
+  },
+  {
+   "id": "area_has_patches_of_chilled_ground",
+   "text": "Area has patches of Chilled Ground",
+   "kind": "suffix",
+   "t17": false,
+   "token": "chi",
+   "mods": [
+    "MapChilledGroundSuffix1MapWorlds",
+    "MapChilledGroundSuffix2MapWorlds",
+    "MapChilledGroundSuffix3MapWorlds_"
+   ]
+  },
+  {
+   "id": "area_has_patches_of_consecrated_ground",
+   "text": "Area has patches of Consecrated Ground",
+   "kind": "suffix",
+   "t17": false,
+   "token": "nse",
+   "mods": [
+    "MapConsecratedGround2MapWorlds",
+    "MapConsecratedGround3MapWorlds__",
+    "MapConsecratedGroundMapWorlds"
+   ]
+  },
+  {
+   "id": "area_has_patches_of_desecrated_ground",
+   "text": "Area has patches of desecrated ground",
+   "kind": "suffix",
+   "t17": false,
+   "token": "f d",
+   "mods": [
+    "MapDesecratedGround1MapWorlds",
+    "MapDesecratedGround2MapWorlds__",
+    "MapDesecratedGround3MapWorlds"
+   ]
+  },
+  {
+   "id": "area_has_patches_of_shocked_ground_which_increase_damage_tak",
+   "text": "Area has patches of Shocked Ground which increase Damage taken by #%",
+   "kind": "suffix",
+   "t17": false,
+   "token": "cke",
+   "mods": [
+    "MapShockedGround1MapWorlds",
+    "MapShockedGround2MapWorlds",
+    "MapShockedGround3MapWorlds"
+   ]
+  },
+  {
+   "id": "auras_from_player_skills_which_affect_allies_also_affect_ene",
+   "text": "Auras from Player Skills which affect Allies also affect Enemies",
+   "kind": "suffix",
+   "t17": true,
+   "token": "h a",
+   "mods": [
+    "MapUberModAurasAffectMonsters"
+   ]
+  },
+  {
+   "id": "buffs_on_players_expire_faster",
+   "text": "Buffs on Players expire #% faster",
+   "kind": "suffix",
+   "t17": false,
+   "token": "on p",
+   "mods": [
+    "MapPlayersBuffsExpireFaster2MapWorlds___",
+    "MapPlayersBuffsExpireFaster3MapWorlds",
+    "MapPlayersBuffsExpireFasterMapWorlds",
+    "MapUberModBuffExpiry"
+   ]
+  },
+  {
+   "id": "debuffs_on_monsters_expire_faster",
+   "text": "Debuffs on Monsters expire #% faster",
+   "kind": "suffix",
+   "t17": true,
+   "token": "deb",
+   "mods": [
+    "MapUberModMonsterDebuffSpeed"
+   ]
+  },
+  {
+   "id": "map_boss_is_accompanied_by_a_synthesis_boss",
+   "text": "Map Boss is accompanied by a Synthesis Boss",
+   "kind": "prefix",
+   "t17": true,
+   "token": "cco",
+   "mods": [
+    "MapUberModSynthMiniboss"
+   ]
+  },
+  {
+   "id": "monster_damage_penetrates_elemental_resistances",
+   "text": "Monster Damage Penetrates #% Elemental Resistances",
+   "kind": "suffix",
+   "t17": true,
+   "token": "pen",
+   "mods": [
+    "MapUberModEleDamagePenetration"
+   ]
+  },
+  {
+   "id": "monsters_are_hexproof",
+   "text": "Monsters are Hexproof",
+   "kind": "prefix",
+   "t17": false,
+   "token": "e h",
+   "mods": [
+    "MapHexproofMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_cannot_be_leeched_from",
+   "text": "Monsters cannot be Leeched from",
+   "kind": "suffix",
+   "t17": false,
+   "token": "be l",
+   "mods": [
+    "MapMonsterLifeLeechImmunityMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_cannot_be_stunned",
+   "text": "Monsters cannot be Stunned",
+   "kind": "prefix/suffix",
+   "t17": false,
+   "token": "stu",
+   "mods": [
+    "MapMonsterCannotBeStunned2MapWorlds",
+    "MapMonsterCannotBeStunned3MapWorlds_",
+    "MapMonsterCannotBeStunnedMapWorlds_",
+    "MapUberModJuggernaut"
+   ]
+  },
+  {
+   "id": "monsters_deal_extra_physical_damage_as_cold",
+   "text": "Monsters deal #% extra Physical Damage as Cold",
+   "kind": "prefix",
+   "t17": false,
+   "token": "cold",
+   "mods": [
+    "MapMonsterColdDamage2MapWorlds",
+    "MapMonsterColdDamage3MapWorlds_",
+    "MapMonsterColdDamageMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_deal_extra_physical_damage_as_fire",
+   "text": "Monsters deal #% extra Physical Damage as Fire",
+   "kind": "prefix",
+   "t17": false,
+   "token": "as fi",
+   "mods": [
+    "MapMonsterFireDamage2MapWorlds",
+    "MapMonsterFireDamage3MapWorlds",
+    "MapMonsterFireDamageMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_deal_extra_physical_damage_as_lightning",
+   "text": "Monsters deal #% extra Physical Damage as Lightning",
+   "kind": "prefix",
+   "t17": false,
+   "token": "htn",
+   "mods": [
+    "MapMonsterLightningDamage2MapWorlds__",
+    "MapMonsterLightningDamage3MapWorlds",
+    "MapMonsterLightningDamageMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_fire_additional_projectiles",
+   "text": "Monsters fire # additional Projectiles",
+   "kind": "prefix",
+   "t17": true,
+   "token": "rs f",
+   "mods": [
+    "MapUberModProjAOE"
+   ]
+  },
+  {
+   "id": "monsters_gain_of_maximum_life_as_extra_maximum_energy_shield",
+   "text": "Monsters gain #% of Maximum Life as Extra Maximum Energy Shield",
+   "kind": "prefix",
+   "t17": false,
+   "token": "f ma",
+   "mods": [
+    "MapMonstersMaximumLifeAddedEnergyShield2MapWorlds_____",
+    "MapMonstersMaximumLifeAddedEnergyShield3MapWorlds",
+    "MapMonstersMaximumLifeAddedEnergyShieldMapWorlds",
+    "MapUberModLifeAsEnergyShield"
+   ]
+  },
+  {
+   "id": "monsters_gain_of_their_physical_damage_as_extra_chaos_damage",
+   "text": "Monsters gain #% of their Physical Damage as Extra Chaos Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "ra c",
+   "mods": [
+    "MapMonsterChaosDamage2MapWorlds",
+    "MapMonsterChaosDamage3MapWorlds",
+    "MapUberModDamageAsChaos"
+   ]
+  },
+  {
+   "id": "monsters_gain_of_their_physical_damage_as_extra_damage_of_a_",
+   "text": "Monsters gain #% of their Physical Damage as Extra Damage of a random Element",
+   "kind": "prefix",
+   "t17": true,
+   "token": "om e",
+   "mods": [
+    "MapUberModDamageAsElemental"
+   ]
+  },
+  {
+   "id": "monsters_gain_a_frenzy_charge_on_hit",
+   "text": "Monsters gain a Frenzy Charge on Hit",
+   "kind": "suffix",
+   "t17": true,
+   "token": "a fr",
+   "mods": [
+    "MapUberModFrenzyCharges"
+   ]
+  },
+  {
+   "id": "monsters_gain_a_power_charge_on_hit",
+   "text": "Monsters gain a Power Charge on Hit",
+   "kind": "suffix",
+   "t17": true,
+   "token": "a po",
+   "mods": [
+    "MapUberModPowerCharges"
+   ]
+  },
+  {
+   "id": "monsters_gain_an_endurance_charge_when_hit",
+   "text": "Monsters gain an Endurance Charge when hit",
+   "kind": "suffix",
+   "t17": true,
+   "token": "e w",
+   "mods": [
+    "MapUberModEnduranceCharges"
+   ]
+  },
+  {
+   "id": "monsters_have_to_maximum_endurance_charges",
+   "text": "Monsters have # to Maximum Endurance Charges",
+   "kind": "suffix",
+   "t17": true,
+   "token": "m end",
+   "mods": [
+    "MapUberModEnduranceCharges"
+   ]
+  },
+  {
+   "id": "monsters_have_to_maximum_frenzy_charges",
+   "text": "Monsters have # to Maximum Frenzy Charges",
+   "kind": "suffix",
+   "t17": true,
+   "token": "m f",
+   "mods": [
+    "MapUberModFrenzyCharges"
+   ]
+  },
+  {
+   "id": "monsters_have_to_maximum_power_charges",
+   "text": "Monsters have # to Maximum Power Charges",
+   "kind": "suffix",
+   "t17": true,
+   "token": "um p",
+   "mods": [
+    "MapUberModPowerCharges"
+   ]
+  },
+  {
+   "id": "monsters_have_chance_to_avoid_elemental_ailments",
+   "text": "Monsters have #% chance to Avoid Elemental Ailments",
+   "kind": "suffix",
+   "t17": false,
+   "token": "ail",
+   "mods": [
+    "MapMonsterStatusAilmentAvoidance2MapWorlds",
+    "MapMonsterStatusAilmentAvoidanceMapWorlds",
+    "MapMonsterStatusAilmentImmunityMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_have_chance_to_block_attack_damage",
+   "text": "Monsters have #% Chance to Block Attack Damage",
+   "kind": "prefix",
+   "t17": true,
+   "token": "k d",
+   "mods": [
+    "MapUberModMonsterAttackBlock"
+   ]
+  },
+  {
+   "id": "monsters_have_chance_to_suppress_spell_damage",
+   "text": "Monsters have #% chance to Suppress Spell Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "o s",
+   "mods": [
+    "MapMonstersChanceToSuppressSpells2MapWorlds",
+    "MapMonstersChanceToSuppressSpells3MapWorlds",
+    "MapMonstersChanceToSuppressSpellsMapWorlds",
+    "MapUberModMonsterSuppress"
+   ]
+  },
+  {
+   "id": "monsters_have_increased_accuracy_rating",
+   "text": "Monsters have #% increased Accuracy Rating",
+   "kind": "suffix",
+   "t17": false,
+   "token": "d ac",
+   "mods": [
+    "MapPlayersEvasionAndUnluckyDodge1MapWorlds",
+    "MapPlayersEvasionAndUnluckyDodge2MapWorlds",
+    "MapPlayersEvasionAndUnluckyDodge3MapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_have_increased_area_of_effect",
+   "text": "Monsters have #% increased Area of Effect",
+   "kind": "prefix/suffix",
+   "t17": false,
+   "token": "mon.*a o",
+   "mods": [
+    "MapMonsterAreaOfEffect2MapWorlds",
+    "MapMonsterAreaOfEffect3MapWorlds",
+    "MapMonsterAreaOfEffectMapWorlds",
+    "MapUberModProjAOE"
+   ]
+  },
+  {
+   "id": "monsters_have_increased_critical_strike_chance",
+   "text": "Monsters have #% increased Critical Strike Chance",
+   "kind": "suffix",
+   "t17": false,
+   "token": "d cr",
+   "mods": [
+    "MapMonsterCriticalStrikesAndDamage2MapWorlds",
+    "MapMonsterCriticalStrikesAndDamage3MapWorlds",
+    "MapMonsterCriticalStrikesAndDamageMapWorlds",
+    "MapUberModCrit"
+   ]
+  },
+  {
+   "id": "monsters_have_increased_poison_duration",
+   "text": "Monsters have #% increased Poison Duration",
+   "kind": "suffix",
+   "t17": true,
+   "token": "n du",
+   "mods": [
+    "MapUberModPoison"
+   ]
+  },
+  {
+   "id": "monsters_have_a_chance_to_avoid_poison_impale_and_bleeding",
+   "text": "Monsters have a #% chance to avoid Poison, Impale, and Bleeding",
+   "kind": "prefix",
+   "t17": false,
+   "token": "id p",
+   "mods": [
+    "MapMonstersAvoidPoisonBleedBlind2MapWorlds",
+    "MapMonstersAvoidPoisonBleedBlind3MapWorlds",
+    "MapMonstersAvoidPoisonBleedBlindMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_have_a_chance_to_ignite_freeze_and_shock_on_hit",
+   "text": "Monsters have a #% chance to Ignite, Freeze and Shock on Hit",
+   "kind": "prefix",
+   "t17": false,
+   "token": "o ig",
+   "mods": [
+    "MapMonstersChanceToInflictStatusAilments2MapWorlds",
+    "MapMonstersChanceToInflictStatusAilmentsMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_ignite_freeze_and_shock_on_hit",
+   "text": "Monsters Ignite, Freeze and Shock on Hit",
+   "kind": "prefix",
+   "t17": true,
+   "token": "s ig",
+   "mods": [
+    "MapUberModMonsterAilments"
+   ]
+  },
+  {
+   "id": "monsters_inflict_grasping_vines_on_hit",
+   "text": "Monsters inflict # Grasping Vines on Hit",
+   "kind": "prefix",
+   "t17": true,
+   "token": "gra",
+   "mods": [
+    "MapUberModVines"
+   ]
+  },
+  {
+   "id": "monsters_inflict_withered_for_seconds_on_hit",
+   "text": "Monsters Inflict Withered for # seconds on Hit",
+   "kind": "prefix",
+   "t17": false,
+   "token": "t w",
+   "mods": [
+    "MapMonsterChaosDamage2MapWorlds",
+    "MapMonsterChaosDamage3MapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_poison_on_hit",
+   "text": "Monsters Poison on Hit",
+   "kind": "suffix",
+   "t17": true,
+   "token": "rs p",
+   "mods": [
+    "MapUberModPoison"
+   ]
+  },
+  {
+   "id": "monsters_take_reduced_extra_damage_from_critical_strikes",
+   "text": "Monsters take #% reduced Extra Damage from Critical Strikes",
+   "kind": "suffix",
+   "t17": false,
+   "token": "kes",
+   "mods": [
+    "MapMonstersBaseSelfCriticalMultiplier2MapWorlds",
+    "MapMonstersBaseSelfCriticalMultiplier3MapWorlds",
+    "MapMonstersBaseSelfCriticalMultiplierMapWorlds",
+    "MapUberModCritDefence"
+   ]
+  },
+  {
+   "id": "monsters_action_speed_cannot_be_modified_to_below_base_value",
+   "text": "Monsters' Action Speed cannot be modified to below Base Value",
+   "kind": "suffix",
+   "t17": true,
+   "token": "n s",
+   "mods": [
+    "MapUberModJuggernaut"
+   ]
+  },
+  {
+   "id": "monsters_attacks_have_chance_to_impale_on_hit",
+   "text": "Monsters' Attacks have #% chance to Impale on Hit",
+   "kind": "prefix",
+   "t17": false,
+   "token": "' at",
+   "mods": [
+    "MapMonstersImpaleOnHit2MapWorlds",
+    "MapMonstersImpaleOnHit3MapWorlds_",
+    "MapMonstersImpaleOnHitMapWorlds"
+   ]
+  },
+  {
+   "id": "monsters_movement_speed_cannot_be_modified_to_below_base_val",
+   "text": "Monsters' Movement Speed cannot be modified to below Base Value",
+   "kind": "suffix",
+   "t17": true,
+   "token": "' m",
+   "mods": [
+    "MapUberModJuggernaut"
+   ]
+  },
+  {
+   "id": "monsters_projectiles_can_chain_when_colliding_with_terrain",
+   "text": "Monsters' Projectiles can Chain when colliding with Terrain",
+   "kind": "prefix",
+   "t17": true,
+   "token": "' p",
+   "mods": [
+    "MapUberModChain"
+   ]
+  },
+  {
+   "id": "monsters_skills_chain_additional_times",
+   "text": "Monsters' skills Chain # additional times",
+   "kind": "prefix",
+   "t17": true,
+   "token": "' s",
+   "mods": [
+    "MapUberModChain"
+   ]
+  },
+  {
+   "id": "players_are_assaulted_by_bloodstained_sawblades",
+   "text": "Players are assaulted by Bloodstained Sawblades",
+   "kind": "prefix",
+   "t17": true,
+   "token": "ssa",
+   "mods": [
+    "MapUberModSawblades"
+   ]
+  },
+  {
+   "id": "players_are_cursed_with_elemental_weakness",
+   "text": "Players are Cursed with Elemental Weakness",
+   "kind": "suffix",
+   "t17": false,
+   "token": "l w",
+   "mods": [
+    "MapPlayerCurseElementalWeakness1MapWorlds",
+    "MapPlayerCurseElementalWeakness2MapWorlds",
+    "MapUberModCurses"
+   ]
+  },
+  {
+   "id": "players_are_cursed_with_enfeeble",
+   "text": "Players are Cursed with Enfeeble",
+   "kind": "suffix",
+   "t17": false,
+   "token": "enf",
+   "mods": [
+    "MapPlayerCurseEnfeeblement1MapWorlds",
+    "MapPlayerCurseEnfeeblement2MapWorlds"
+   ]
+  },
+  {
+   "id": "players_are_cursed_with_temporal_chains",
+   "text": "Players are Cursed with Temporal Chains",
+   "kind": "suffix",
+   "t17": false,
+   "token": "l c",
+   "mods": [
+    "MapPlayerCurseTemporalChains1MapWorlds",
+    "MapPlayerCurseTemporalChains2MapWorlds",
+    "MapUberModCurses"
+   ]
+  },
+  {
+   "id": "players_are_cursed_with_vulnerability",
+   "text": "Players are Cursed with Vulnerability",
+   "kind": "suffix",
+   "t17": false,
+   "token": "h v",
+   "mods": [
+    "MapPlayerCurseVulnerability1MapWorlds",
+    "MapPlayerCurseVulnerability2MapWorlds",
+    "MapUberModCurses"
+   ]
+  },
+  {
+   "id": "players_are_targeted_by_a_meteor_when_they_use_a_flask",
+   "text": "Players are targeted by a Meteor when they use a Flask",
+   "kind": "suffix",
+   "t17": true,
+   "token": "get",
+   "mods": [
+    "MapUberModFlaskMeteor"
+   ]
+  },
+  {
+   "id": "players_cannot_regenerate_life_mana_or_energy_shield",
+   "text": "Players cannot Regenerate Life, Mana or Energy Shield",
+   "kind": "suffix",
+   "t17": false,
+   "token": "t r",
+   "mods": [
+    "MapPlayerNoLifeESRegenMapWorlds"
+   ]
+  },
+  {
+   "id": "players_gain_reduced_flask_charges",
+   "text": "Players gain #% reduced Flask Charges",
+   "kind": "suffix",
+   "t17": false,
+   "token": "k c",
+   "mods": [
+    "MapPlayersGainReducedFlaskCharges2MapWorlds_",
+    "MapPlayersGainReducedFlaskCharges3MapWorlds_",
+    "MapPlayersGainReducedFlaskChargesMapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_less_accuracy_rating",
+   "text": "Players have #% less Accuracy Rating",
+   "kind": "suffix",
+   "t17": false,
+   "token": "ss ac",
+   "mods": [
+    "MapPlayersAccuracyRating2MapWorlds",
+    "MapPlayersAccuracyRating3MapWorlds",
+    "MapPlayersAccuracyRatingMapWorlds_"
+   ]
+  },
+  {
+   "id": "players_have_less_area_of_effect",
+   "text": "Players have #% less Area of Effect",
+   "kind": "suffix",
+   "t17": false,
+   "token": "ss are",
+   "mods": [
+    "MapPlayersLessAoERadius2MapWorlds",
+    "MapPlayersLessAoERadius3MapWorlds",
+    "MapPlayersLessAoERadiusMapWorlds",
+    "MapUberModAOEPlayer"
+   ]
+  },
+  {
+   "id": "players_have_less_armour",
+   "text": "Players have #% less Armour",
+   "kind": "suffix",
+   "t17": false,
+   "token": "arm",
+   "mods": [
+    "MapPlayersBlockAndArmour2MapWorlds",
+    "MapPlayersBlockAndArmour3MapWorlds",
+    "MapPlayersBlockAndArmourMapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_less_cooldown_recovery_rate",
+   "text": "Players have #% less Cooldown Recovery Rate",
+   "kind": "suffix",
+   "t17": false,
+   "token": "coo",
+   "mods": [
+    "MapPlayersLessCooldownRecovery2MapWorlds",
+    "MapPlayersLessCooldownRecovery3MapWorlds",
+    "MapPlayersLessCooldownRecoveryMapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_less_defences",
+   "text": "Players have #% less Defences",
+   "kind": "suffix",
+   "t17": true,
+   "token": "def",
+   "mods": [
+    "MapUberModGlobalDefences"
+   ]
+  },
+  {
+   "id": "players_have_less_effect_of_flasks_applied_to_them",
+   "text": "Players have #% less effect of Flasks applied to them",
+   "kind": "prefix",
+   "t17": true,
+   "token": "f f",
+   "mods": [
+    "MapUberModLessFlaskEffect"
+   ]
+  },
+  {
+   "id": "players_have_less_recovery_rate_of_life_and_energy_shield",
+   "text": "Players have #% less Recovery Rate of Life and Energy Shield",
+   "kind": "suffix",
+   "t17": false,
+   "token": "f l",
+   "mods": [
+    "MapPlayerReducedRegen1MapWorlds",
+    "MapPlayerReducedRegen2MapWorlds_",
+    "MapPlayerReducedRegen3MapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_reduced_chance_to_block",
+   "text": "Players have #% reduced Chance to Block",
+   "kind": "suffix",
+   "t17": false,
+   "token": "ced c",
+   "mods": [
+    "MapPlayersBlockAndArmour2MapWorlds",
+    "MapPlayersBlockAndArmour3MapWorlds",
+    "MapPlayersBlockAndArmourMapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_reduced_effect_of_non_curse_auras_from_skills",
+   "text": "Players have #% reduced effect of Non-Curse Auras from Skills",
+   "kind": "suffix",
+   "t17": false,
+   "token": "f n",
+   "mods": [
+    "MapPlayersReducedAuraEffect2MapWorlds",
+    "MapPlayersReducedAuraEffect3MapWorlds_",
+    "MapPlayersReducedAuraEffectMapWorlds"
+   ]
+  },
+  {
+   "id": "players_have_reduced_maximum_total_life_mana_and_energy_shie",
+   "text": "Players have #% reduced Maximum total Life, Mana and Energy Shield Recovery per second from Leech",
+   "kind": "suffix",
+   "t17": true,
+   "token": "m t",
+   "mods": [
+    "MapUberModLessPlayerLeech"
+   ]
+  },
+  {
+   "id": "players_have_to_all_maximum_resistances",
+   "text": "Players have #% to all maximum Resistances",
+   "kind": "suffix",
+   "t17": false,
+   "token": "o al",
+   "mods": [
+    "MapPlayerMaxResists1MapWorlds",
+    "MapPlayerMaxResists2MapWorlds",
+    "MapUberModMinusMax"
+   ]
+  },
+  {
+   "id": "players_have_to_amount_of_suppressed_spell_damage_prevented",
+   "text": "Players have #% to amount of Suppressed Spell Damage Prevented",
+   "kind": "suffix",
+   "t17": false,
+   "token": "amo",
+   "mods": [
+    "MapPlayersEvasionAndUnluckyDodge1MapWorlds",
+    "MapPlayersEvasionAndUnluckyDodge2MapWorlds",
+    "MapPlayersEvasionAndUnluckyDodge3MapWorlds"
+   ]
+  },
+  {
+   "id": "rare_monsters_each_have_additional_modifier",
+   "text": "Rare Monsters each have # additional Modifier",
+   "kind": "prefix",
+   "t17": true,
+   "token": "s ea",
+   "mods": [
+    "MapUberModRareMonsters"
+   ]
+  },
+  {
+   "id": "rare_monsters_have_elemental_thorns_reflecting_elemental_dam",
+   "text": "Rare Monsters have Elemental Thorns reflecting # Elemental Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "ve e",
+   "mods": [
+    "MapMonsterElementalReflection2MapWorlds",
+    "MapMonsterElementalReflection3MapWorlds",
+    "MapMonsterElementalReflectionMapWorlds",
+    "MapUberModReflect"
+   ]
+  },
+  {
+   "id": "rare_monsters_have_physical_thorns_reflecting_physical_damag",
+   "text": "Rare Monsters have Physical Thorns reflecting # Physical Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "ve p",
+   "mods": [
+    "MapMonsterPhysicalReflection2MapWorlds",
+    "MapMonsterPhysicalReflection3MapWorlds",
+    "MapMonsterPhysicalReflectionMapWorlds",
+    "MapUberModReflect"
+   ]
+  },
+  {
+   "id": "rare_monsters_have_volatile_cores",
+   "text": "Rare Monsters have Volatile Cores",
+   "kind": "prefix",
+   "t17": true,
+   "token": "vol",
+   "mods": [
+    "MapUberModVolatiles"
+   ]
+  },
+  {
+   "id": "rare_monsters_in_area_are_shaper_touched",
+   "text": "Rare monsters in area are Shaper-Touched",
+   "kind": "prefix",
+   "t17": true,
+   "token": "tou",
+   "mods": [
+    "MapUberModShaperTouched"
+   ]
+  },
+  {
+   "id": "rare_monsters_in_area_temporarily_revive_on_death",
+   "text": "Rare monsters in area Temporarily Revive on death",
+   "kind": "suffix",
+   "t17": true,
+   "token": "a t",
+   "mods": [
+    "MapUberModRaresLastGasp"
+   ]
+  },
+  {
+   "id": "the_maven_interferes_with_players",
+   "text": "The Maven interferes with Players",
+   "kind": "suffix",
+   "t17": true,
+   "token": "erf",
+   "mods": [
+    "MapUberModMavenFollower"
+   ]
+  },
+  {
+   "id": "unique_boss_deals_increased_damage",
+   "text": "Unique Boss deals #% increased Damage",
+   "kind": "prefix",
+   "t17": false,
+   "token": "d d",
+   "mods": [
+    "MapDangerousBoss1MapWorlds",
+    "MapDangerousBoss2MapWorlds",
+    "MapDangerousBoss3MapWorlds"
+   ]
+  },
+  {
+   "id": "unique_boss_has_increased_area_of_effect",
+   "text": "Unique Boss has #% increased Area of Effect",
+   "kind": "prefix",
+   "t17": false,
+   "token": "uni.*a o",
+   "mods": [
+    "MapMassiveBoss1MapWorlds",
+    "MapMassiveBoss2MapWorlds",
+    "MapMassiveBoss3MapWorlds"
+   ]
+  },
+  {
+   "id": "unique_boss_has_increased_attack_and_cast_speed",
+   "text": "Unique Boss has #% increased Attack and Cast Speed",
+   "kind": "prefix",
+   "t17": false,
+   "token": "d at",
+   "mods": [
+    "MapDangerousBoss1MapWorlds",
+    "MapDangerousBoss2MapWorlds",
+    "MapDangerousBoss3MapWorlds"
+   ]
+  },
+  {
+   "id": "unique_boss_has_increased_life",
+   "text": "Unique Boss has #% increased Life",
+   "kind": "prefix",
+   "t17": false,
+   "token": "d l",
+   "mods": [
+    "MapMassiveBoss1MapWorlds",
+    "MapMassiveBoss2MapWorlds",
+    "MapMassiveBoss3MapWorlds"
+   ]
+  },
+  {
+   "id": "unique_bosses_are_possessed",
+   "text": "Unique Bosses are Possessed",
+   "kind": "prefix",
+   "t17": true,
+   "token": "pos",
+   "mods": [
+    "MapUberModPossessedBoss"
+   ]
+  },
+  {
+   "id": "unique_monsters_have_a_random_shrine_buff",
+   "text": "Unique Monsters have a random Shrine Buff",
+   "kind": "suffix",
+   "t17": true,
+   "token": "m sh",
+   "mods": [
+    "MapUberModShrineBuff"
+   ]
+  }
+ ]
+}
