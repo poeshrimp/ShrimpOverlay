@@ -1200,6 +1200,56 @@ class ScrollFrame(tk.Frame):
         self._thumb()
 
 
+DIV_FROM = 0.9                                         # shown in divines from about one divine up (as the price check)
+
+
+def _div_rate(app):
+    eng = getattr(app, "engine", None)
+    try:
+        return eng.ninja.chaos_per_div() if eng else None
+    except Exception:
+        return None
+
+
+def _cur_icon(app, cid):
+    eng = getattr(app, "engine", None)
+    try:
+        return eng.currency_icon(cid) if eng and hasattr(eng, "currency_icon") else None
+    except Exception:
+        return None
+
+
+def money(app, chaos):
+    """(text, icon url) for an amount in chaos: divines from about a divine up, else chaos - the real currency icon
+    goes next to the number (RowTable "money" cells, Money). Without an icon the text carries 'c' / ' div'."""
+    if chaos is None:
+        return None
+    rate = _div_rate(app)
+    if rate and chaos >= rate * DIV_FROM:
+        url, txt = _cur_icon(app, "divine"), T.fmt_amount(chaos / rate, True)
+        return (txt, url) if url else (txt + " div", None)
+    url, txt = _cur_icon(app, "chaos"), T.fmt_amount(chaos)
+    return (txt, url) if url else (txt + "c", None)
+
+
+def money_text(app, chaos):
+    """The same amount for running text: '1.50 div' / '120c'."""
+    if chaos is None:
+        return "-"
+    rate = _div_rate(app)
+    if rate and chaos >= rate * DIV_FROM:
+        return f"{T.fmt_amount(chaos / rate, True)} div"
+    return f"{T.fmt_amount(chaos)}c"
+
+
+def money_label(parent, app, chaos, color=None, size=8, bold=True):
+    """A Money widget showing one amount (grid cells); '-' in dim text when there is none."""
+    m = Money(parent, getattr(app, "icons", None), size=size, bold=bold)
+    v = money(app, chaos)
+    m.set([(v[0], v[1], color or T.GOLD)] if v else [("-", None, T.DIM)])
+    return m
+
+
 class Money(tk.Frame):
     """'162,000 [chaos icon]  \u2248 810 [divine icon]' - amounts followed by the real currency icons."""
 

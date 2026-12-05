@@ -12,7 +12,7 @@ from .. import trends
 from .. import watch as W
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import RowTable, TrendGraph, card, make_entry, shown
+from .widgets import RowTable, TrendGraph, card, make_entry, money, money_label, money_text, shown
 
 VIEWS = (("uniques", "Uniques"), ("corrupted", "Corruptions"), ("foulborn", "Foulborn"), ("vestigial", "Vestigial"),
          ("bases", "Bases"), ("dust", "Dust"))
@@ -30,10 +30,6 @@ SCAN_N = 40
 def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
     return tk.Label(parent, text=text, fg=fg, bg=bg or parent.cget("bg"),
                     font=(T.FONT, size, "bold" if bold else "normal"), **kw)
-
-
-def _c(v):
-    return T.fmt_amount(v) + "c" if v is not None else "-"
 
 
 def _change(r):
@@ -134,23 +130,23 @@ class ItemsTab(tk.Frame):
         cols = {
             "uniques": [dict(key="name", title="UNIQUE", w=236, kind="item"),
                         dict(key="group", title="TYPE", w=90, kind="text", muted=True),
-                        dict(key="price", title="PRICE", w=72, kind="num"), dict(key="chg", title="7D", w=62, kind="pct"),
+                        dict(key="price", title="PRICE", w=72, kind="money"), dict(key="chg", title="7D", w=62, kind="pct"),
                         dict(key="series", title="7 DAYS", w=80, kind="spark")],
             "corrupted": [dict(key="name", title="UNIQUE  (select it: the game's odds, then scan prices)", w=300,
                                kind="item"),
                           dict(key="group", title="TYPE", w=90, kind="text", muted=True),
-                          dict(key="price", title="UNCORRUPTED", w=96, kind="num")],
+                          dict(key="price", title="UNCORRUPTED", w=96, kind="money")],
             "foulborn": [dict(key="name", title="FOULBORN VARIANT", w=272, kind="item"),
-                         dict(key="price", title="PRICE", w=70, kind="num"),
-                         dict(key="normal", title="NORMAL", w=66, kind="text", muted=True, anchor="e"),
+                         dict(key="price", title="PRICE", w=70, kind="money"),
+                         dict(key="normal", title="NORMAL", w=66, kind="money"),
                          dict(key="ratio", title="VS NORMAL", w=78, kind="text", anchor="e", color_key="ratio_col"),
                          dict(key="chg", title="7D", w=58, kind="pct")],
             "vestigial": [dict(key="name", title="VESTIGIAL MODIFIER", w=232, kind="text"),
                           dict(key="best", title="BEST ITEM", w=170, kind="text", muted=True),
-                          dict(key="price", title="PRICE", w=70, kind="num"),
+                          dict(key="price", title="PRICE", w=70, kind="money"),
                           dict(key="n", title="ITEMS", w=50, kind="text", anchor="e", muted=True)],
             "dust": [dict(key="name", title="UNIQUE", w=180, kind="item"),
-                     dict(key="price", title="PRICE", w=62, kind="num"),
+                     dict(key="price", title="PRICE", w=62, kind="money"),
                      dict(key="dust", title="DUST (ILVL 84)", w=96, kind="text", anchor="e"),
                      dict(key="per_chaos", title="PER CHAOS", w=78, kind="text", anchor="e", color_key="pc_col"),
                      dict(key="per_slot", title="PER SLOT", w=66, kind="text", anchor="e", muted=True),
@@ -158,7 +154,7 @@ class ItemsTab(tk.Frame):
             "bases": [dict(key="name", title="BASE", w=200, kind="item"),
                       dict(key="infl", title="INFLUENCE", w=130, kind="text", muted=True),
                       dict(key="ilvl", title="ILVL", w=44, kind="text", anchor="e"),
-                      dict(key="price", title="PRICE", w=72, kind="num"), dict(key="chg", title="7D", w=60, kind="pct")],
+                      dict(key="price", title="PRICE", w=72, kind="money"), dict(key="chg", title="7D", w=60, kind="pct")],
         }[self.view]
         self.table.cols = cols
         self.graph.pack_forget()
@@ -267,6 +263,12 @@ class ItemsTab(tk.Frame):
             return (eng.ninja.chaos_per_div() if eng and eng.ninja else 0) or 150.0
         return v
 
+    def _m(self, chaos):
+        return money(self.app, chaos)
+
+    def _t(self, chaos):
+        return money_text(self.app, chaos)
+
     def rebuild(self):
         st = self.store
         if st is None:
@@ -279,7 +281,7 @@ class ItemsTab(tk.Frame):
             best = max((d["per_chaos"] for d in found), default=0)
             for d in found:
                 look, col = self._filter_look(d["name"], d["rec"].get("group"))
-                rows.append({"_id": d["name"], "name": d["name"], "icon": d["rec"]["icon"], "price": _c(d["chaos"]),
+                rows.append({"_id": d["name"], "name": d["name"], "icon": d["rec"]["icon"], "price": self._m(d["chaos"]),
                              "dust": f"{d['dust']:,}", "per_chaos": f"{d['per_chaos']:,.0f}",
                              "pc_col": T.GOLD_HI if d["per_chaos"] >= 0.5 * best else T.TEXT,
                              "per_slot": f"{d['per_slot']:,.0f}", "filt": look, "filt_col": col,
@@ -288,21 +290,21 @@ class ItemsTab(tk.Frame):
             for m in W.vestigial(st.data.get("vestigial"), mn, q):
                 top = m["items"][0]
                 rows.append({"_id": m["mod"], "name": " ".join(m["mod"].split()), "best": top.get("name", ""),
-                             "price": _c(m["best"]),
+                             "price": self._m(m["best"]),
                              "n": str(m["n"]), "_mod": m})
         elif self.view == "bases":
             for r in W.bases(st.data.get("bases") or [], self.influence, self.min_ilvl, mn, q)[:500]:
                 rows.append({"_id": (r["name"], tuple(r["influences"]), r["ilvl"]), "name": r["name"],
                              "icon": r["icon"], "infl": " + ".join(i.title() for i in r["influences"]) or "-",
-                             "ilvl": str(r["ilvl"] or "-"), "price": _c(r["chaos"]), "chg": _change(r),
+                             "ilvl": str(r["ilvl"] or "-"), "price": self._m(r["chaos"]), "chg": _change(r),
                              "series": r["series"], "_rec": r})
         else:
             recs = st.records(keys)
             if self.view == "foulborn":
                 for r in W.foulborn(recs, self.cats, mn, q)[:500]:
                     ratio = r["ratio"]
-                    rows.append({"_id": r["id"], "name": W.label(r), "icon": r["icon"], "price": _c(r["chaos"]),
-                                 "normal": _c(r["normal"]), "ratio": f"×{ratio:.1f}" if ratio else "-",
+                    rows.append({"_id": r["id"], "name": W.label(r), "icon": r["icon"], "price": self._m(r["chaos"]),
+                                 "normal": self._m(r["normal"]), "ratio": f"×{ratio:.1f}" if ratio else "-",
                                  "ratio_col": T.EMERALD if ratio and ratio >= 1.5 else (T.CORAL if ratio and ratio < 1
                                                                                         else T.TEXT),
                                  "chg": _change(r), "_rec": r})
@@ -311,12 +313,12 @@ class ItemsTab(tk.Frame):
                     name = r["unique"] + (f"  ·  {r['variants']} variants, from" if r["variants"] > 1 else "")
                     rows.append({"_id": r["unique"], "name": name, "icon": r["icon"],
                                  "group": r["group"].replace("twohand", "2h ").replace("onehand", "1h "),
-                                 "price": _c(r["chaos"]), "_rec": {**r, "name": r["unique"]}})
+                                 "price": self._m(r["chaos"]), "_rec": {**r, "name": r["unique"]}})
             else:
                 for r in W.uniques(recs, self.cats, mn, q)[:500]:
                     rows.append({"_id": r["id"], "name": W.label(r), "icon": r["icon"],
                                  "group": r["group"].replace("twohand", "2h ").replace("onehand", "1h "),
-                                 "price": _c(r["chaos"]), "chg": _change(r), "series": r["series"], "_rec": r})
+                                 "price": self._m(r["chaos"]), "chg": _change(r), "series": r["series"], "_rec": r})
         self.table.set_rows(rows, keep_selection=True)
         missing = st.missing(keys)
         err = "; ".join(st.errors[k] for k in keys if k in st.errors)
@@ -372,7 +374,7 @@ class ItemsTab(tk.Frame):
             line.pack(fill="x")
             _lbl(line, it.get("name", ""), T.rarity_color("unique"), 9).pack(side="left")
             _lbl(line, (it.get("group") or "").title(), T.DIM, 8).pack(side="left", padx=8)
-            _lbl(line, _c(float(it.get("mean") or 0)), T.GOLD, 9, True).pack(side="right")
+            money_label(line, self.app, float(it.get("mean") or 0), size=9).pack(side="right")
         if m["n"] > 8:
             _lbl(self.panel, f"+{m['n'] - 8} more", T.DIM, 8).pack(anchor="w")
 
@@ -432,9 +434,9 @@ class ItemsTab(tk.Frame):
         rows = rows or []
         plain_c = next((g for g in rows if g.get("implicit") == "no new implicit"), None) if mode == "cheap" else None
         if plain_c and plain_c["n"] >= 2:                          # same search, same variant mix: the fairest base
-            plain, ref = plain_c["floor"], f"corrupted copies that kept the normal implicit (from {_c(plain_c['floor'])})"
+            plain, ref = plain_c["floor"], f"corrupted copies that kept the normal implicit (from {self._t(plain_c['floor'])})"
         else:
-            plain, ref = r["chaos"], f"poe.watch's uncorrupted price ({_c(r['chaos'])})"
+            plain, ref = r["chaos"], f"poe.watch's uncorrupted price ({self._t(r['chaos'])})"
         what = next(w for k, _l, w in self.SCAN_MODES if k == mode)
         line = tk.Frame(self.panel, bg=T.GLASS2)
         line.pack(fill="x", pady=(0, 2))
@@ -471,7 +473,7 @@ class ItemsTab(tk.Frame):
             _lbl(grid, "\n".join(parts), T.TEXT, 8, anchor="w", justify="left").grid(row=i, column=0, sticky="w",
                                                                                      padx=(0, 8), pady=(0, 3))
             _lbl(grid, str(g["n"]), T.MUTED, 8).grid(row=i, column=1, sticky="ne", padx=(0, 8))
-            _lbl(grid, _c(g["floor"]), T.GOLD, 8, True).grid(row=i, column=2, sticky="ne", padx=(0, 8))
+            money_label(grid, self.app, g["floor"]).grid(row=i, column=2, sticky="ne", padx=(0, 2))
             _lbl(grid, f"×{ratio:.1f}" if ratio else "", col, 8, True).grid(row=i, column=3, sticky="ne")
             i += 1
         note = "Pairs of implicits from a double corruption (Temple of Atzoatl's Locus of Corruption); the game does not " \
@@ -516,11 +518,10 @@ class ItemsTab(tk.Frame):
                 cells = (_lbl(grid, odds, T.MUTED, 8),
                          _lbl(grid, txt, T.TEXT if o.get("chance") is not None else T.DIM, 8, anchor="w"),
                          _lbl(grid, str(o["n"]) if o.get("n") else "-", T.MUTED, 8),
-                         _lbl(grid, _c(o["floor"]) if o.get("floor") else "-", T.GOLD if o.get("floor") else T.DIM, 8,
-                              bool(o.get("floor"))),
+                         money_label(grid, self.app, o.get("floor") or None),
                          _lbl(grid, f"×{ratio:.1f}" if ratio else "", col, 8, True))
                 for c, w in enumerate(cells):
-                    w.grid(row=i, column=c, sticky="w" if c < 2 else "e", padx=(0, 8) if c < 4 else 0)
+                    w.grid(row=i, column=c, sticky="w" if c < 2 else "e", padx=(0, 2 if c == 3 else 8) if c < 4 else 0)
                 made.extend(cells)
         fill(limit)
         foot = tk.Frame(self.panel, bg=T.GLASS2)
@@ -528,7 +529,7 @@ class ItemsTab(tk.Frame):
         note = (f"Odds: the game's spawn weights for {base}" + ("" if r.get("ilvl") else ", item level 84")
                 + ", given the Vaal Orb adds an implicit.")
         if tab["value"] is not None:
-            note += f"  Odds-weighted value of a new implicit ≈ {_c(tab['value'])}."
+            note += f"  Odds-weighted value of a new implicit ≈ {self._t(tab['value'])}."
         _lbl(foot, note, T.DIM, 7, anchor="w", justify="left", wraplength=470).pack(side="left")
         if len(allrows) > limit:
             more = _lbl(foot, f"all {len(allrows)} ▾", T.GOLD, 8, True, cursor="hand2")

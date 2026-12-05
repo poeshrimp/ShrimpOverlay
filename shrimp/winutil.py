@@ -496,8 +496,9 @@ def accent_for(build) -> int:
     return ACCENT_BLURBEHIND if build >= 22000 else ACCENT_ACRYLIC
 
 
-def enable_glass(widget, tint=0xC80B0908) -> bool:
-    """Frost a Tk toplevel. tint is 0xAABBGGRR (alpha = how dark the glass is). False when not possible."""
+def enable_glass(widget, tint=0xC80B0908, accent=None) -> bool:
+    """Frost a Tk toplevel. tint is 0xAABBGGRR (alpha = how dark the glass is). False when not possible.
+    accent: force ACCENT_BLURBEHIND / ACCENT_ACRYLIC (default: the one for this Windows, accent_for)."""
     if not IS_WIN:
         return False
     try:
@@ -507,7 +508,7 @@ def enable_glass(widget, tint=0xC80B0908) -> bool:
 
         class WCAD(ctypes.Structure):
             _fields_ = [("Attribute", ctypes.c_int), ("Data", ctypes.c_void_p), ("SizeOfData", ctypes.c_size_t)]
-        accent = ACCENT(accent_for(windows_build()), 2, tint & 0xFFFFFFFF, 0)
+        accent = ACCENT(accent if accent is not None else accent_for(windows_build()), 2, tint & 0xFFFFFFFF, 0)
         data = WCAD(19, ctypes.cast(ctypes.pointer(accent), ctypes.c_void_p), ctypes.sizeof(accent))   # WCA_ACCENT_POLICY
         ok = bool(_user32.SetWindowCompositionAttribute(ctypes.c_void_p(_top_hwnd(widget)), ctypes.byref(data)))
         round_corners(widget)
@@ -515,6 +516,14 @@ def enable_glass(widget, tint=0xC80B0908) -> bool:
     except Exception as exc:
         log.debug("enable_glass failed: %s", exc)
         return False
+
+
+def drag_glass(widget, tint, moving) -> bool:
+    """Windows 10's acrylic glass trails behind the cursor while its window moves (a known DWM issue; Windows 11
+    gets plain blur anyway): plain blur while dragging, acrylic back on release. False when nothing changes."""
+    if not IS_WIN or accent_for(windows_build()) != ACCENT_ACRYLIC:
+        return False
+    return enable_glass(widget, tint, ACCENT_BLURBEHIND if moving else ACCENT_ACRYLIC)
 
 
 def round_corners(widget) -> bool:

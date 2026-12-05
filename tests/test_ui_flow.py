@@ -731,6 +731,51 @@ class UIFlow(unittest.TestCase):
         finally:
             tab_items._lbl = orig
 
+    def test_window_drag_plain_blur_and_one_move_per_turn(self):
+        from types import SimpleNamespace as NS
+        from shrimp import winutil
+        from shrimp.ui import theme as T
+        calls, glass, idle = [], [], []
+        app = self.app
+        app.root.geometry = lambda g=None: calls.append(g)
+        app.root.after_idle = lambda fn: (idle.append(fn), "job")[1]
+        app.root.winfo_x = app.root.winfo_y = lambda: 100
+        app.header._zone = lambda x, y: None
+        orig, on = winutil.drag_glass, T.GLASS_ON
+        winutil.drag_glass = lambda w, tint, moving: glass.append((w, moving))
+        T.GLASS_ON = True
+        try:
+            app._drag_start(NS(x=5, y=5, x_root=110, y_root=110))
+            self.assertEqual(glass[0], (app.root, True))                   # plain blur while it moves
+            for i in range(20):                                            # a burst of mouse moves
+                app._drag_move(NS(x_root=120 + i, y_root=130))
+            self.assertEqual((len(idle), calls), (1, []))                  # one move queued, none applied yet
+            idle[0]()
+            self.assertEqual(calls, ["+129+120"])                          # only the latest position
+            app._drag_move(NS(x_root=200, y_root=200))
+            app._drag_end()
+            self.assertEqual(calls[-1], "+190+190")
+            self.assertIn((app.root, False), glass)                        # acrylic back (side panels too)
+            self.assertEqual(sum(1 for g in glass if g[1]), sum(1 for g in glass if not g[1]))
+            n = len(glass)
+            app._drag_end()                                                # a click without a drag: nothing
+            self.assertEqual(len(glass), n)
+        finally:
+            winutil.drag_glass, T.GLASS_ON = orig, on
+
+    def test_money_shows_divines_from_a_divine_with_icons(self):
+        from shrimp.ui import widgets
+        eng = NS_eng = self.app.engine
+        eng.ninja.chaos_per_div = lambda: 200.0
+        eng.currency_icon = lambda cid: f"https://web.poecdn.com/{cid}.png"
+        self.assertEqual(widgets.money(self.app, 50), ("50.0", "https://web.poecdn.com/chaos.png"))   # fmt_amount, as the economy tab
+        self.assertEqual(widgets.money(self.app, 400), ("2.00", "https://web.poecdn.com/divine.png"))
+        self.assertEqual(widgets.money_text(self.app, 400), "2.00 div")
+        self.assertEqual(widgets.money_text(self.app, 50), "50.0c")
+        self.assertIsNone(widgets.money(self.app, None))
+        eng.currency_icon = lambda cid: None
+        self.assertEqual(widgets.money(self.app, 400), ("2.00 div", None))     # no icon: the unit as text
+
     def test_trade_companion_popup_buttons_and_macros(self):
         from shrimp import whispers as W
         from shrimp.ui.trade_popup import TradeCompanion, actions_for

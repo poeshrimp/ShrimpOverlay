@@ -12,7 +12,8 @@ from ..statmatch import extract_numbers, norm_stat
 from . import theme as T
 from . import fx, gfx
 from .fx import Button, Check, Chip, RangeSlider
-from .widgets import (Money, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label)
+from .widgets import (Money, ScrollFrame, TrendGraph, card, keycap_row, make_entry, money_label, money_text,
+                      section_label)
 
 VARIANT_ORDER = ["Explicit", "Fractured", "Crafted", "Implicit", "Enchant", "Veiled"]
 VARIANT_SHORT = {"Explicit": "EXP", "Fractured": "FRC", "Crafted": "CRF", "Implicit": "IMP",
@@ -579,7 +580,7 @@ class PriceTab(tk.Frame):
         self._clear(self.vaal_box)
         if not res:
             return
-        fmt = lambda v: (T.fmt_amount(v) if v else "0") + "c"
+        fmt = lambda v: money_text(self.app, v) if v else "0c"
         _lbl(self.vaal_box, vaal.summary(res, fmt), T.EMERALD if res["gain"] >= 0 else T.CORAL, 9, True,
              T.GLASS2, anchor="w").pack(anchor="w", pady=(6, 0))
         parts = "  ·  ".join(f"{label} {fmt(v)}" for label, _c, v, _n in res["outcomes"])
@@ -596,7 +597,7 @@ class PriceTab(tk.Frame):
         sell for (corruptions.py)."""
         box = tk.Frame(self.vaal_box, bg=T.GLASS2)
         box.pack(fill="x", pady=(4, 0))
-        best = ", ".join(f"{o['text'].split(' | ')[0]} ({T.fmt_amount(o['median'])}c)" for o in tab["best"][:2])
+        best = ", ".join(f"{o['text'].split(' | ')[0]} ({money_text(self.app, o['median'])})" for o in tab["best"][:2])
         head = _lbl(box, f"Corruptions ▸  {len(tab['outcomes'])} possible implicits"
                          + (f"  ·  best sellers: {best}" if best else ""), T.GOLD, 8, True, T.GLASS2,
                     anchor="w", cursor="hand2", justify="left", wraplength=520)
@@ -623,11 +624,13 @@ class PriceTab(tk.Frame):
             txt = o["text"] if len(o["text"]) <= 46 else o["text"][:45].rstrip() + "…"
             col = T.DIM if o["median"] is None else T.EMERALD if (o["vs"] or 0) >= 1 else T.CORAL
             cells = ((f"{o['chance'] * 100:.1f}%", T.MUTED, False), (txt, T.TEXT, False),
-                     (str(o["n"]) if o["n"] else "-", T.MUTED, False),
-                     (f"{T.fmt_amount(o['median'])}c" if o["median"] is not None else "not listed", col,
-                      o["median"] is not None))
+                     (str(o["n"]) if o["n"] else "-", T.MUTED, False))
             for c, (t, fg, bold) in enumerate(cells):
                 _lbl(grid, t, fg, 8, bold, T.GLASS2, anchor="w").grid(row=i, column=c, sticky="w", padx=(0, 10))
+            if o["median"] is not None:
+                money_label(grid, self.app, o["median"], col).grid(row=i, column=3, sticky="w")
+            else:
+                _lbl(grid, "not listed", col, 8, False, T.GLASS2, anchor="w").grid(row=i, column=3, sticky="w")
         notes = ["odds = the game's spawn weights, given the Vaal Orb adds an implicit",
                  "green = sells above your price", "dearest copies and double corruptions: Items › Corruptions"]
         if not tab["ilvl_known"]:

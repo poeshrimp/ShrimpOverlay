@@ -51,7 +51,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
-  `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` NavHeader (title row with the
+  `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` (prices: `money(app, chaos)` = (text, currency icon) for RowTable "money" cells / `money_label` / `Money`, divines from ~1 div up; `money_text` for running text) NavHeader (title row with the
   glass icon tab buttons, glyphs from `gfx.nav_icon`)/table/helpers, `tab_cards.py` Div card explorer (By map / By card), `tab_atlas.py` Atlas tab (strategies, maps,
   notes; pages kept per view/mechanic in `rebuild`, `invalidate()` when their data changes; cards after the first two drawn by `after`) + `atlas_panel.py` the tree beside it (`SidePanel.PREFER = "right"`), `quick.py` the quick-price bubble (Alt+D; `App._to_bubble` forwards a quick check's steps, `bubble_text` is pure),
   `sidepanel.py` the slide-out window beside the overlay
@@ -73,7 +73,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   sizes that must grow with text go through `T.px(n)` at run time (not in default arguments). Both apply at start
   (`App.restart`). `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
 * UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny
-  light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing.
+  light sweep. Keep it minimal. Animation must be optional (`cfg["animations"]`) and idle must cost nothing. Window drag: moves merged per idle turn (`App._drag_move`); on Windows 10 acrylic lags while a window moves, so `winutil.drag_glass` swaps to plain blur until release.
 * **Tab switching:** visited tabs stay placed under the current one while the window is open (`App.show_tab`, taken down on
   hide / resize, `App._prewarm` after start-up). A hidden tab is still "mapped" for Tk: use `widgets.shown(w)`, never
   `winfo_ismapped()`, to decide whether to refresh or animate. `gfx.card_img` is cached: never draw on its result.

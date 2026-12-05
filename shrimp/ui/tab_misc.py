@@ -12,7 +12,8 @@ from .. import clipboard, trade, updater as upd, winutil
 from ..config import GITHUB_REPO, RING, TMP, VERSION, save_config
 from . import theme as T
 from .fx import Button, Switch
-from .widgets import Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, section_label, shown
+from .widgets import (Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, money_text,
+                      section_label, shown)
 
 
 def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
@@ -142,7 +143,7 @@ class HistoryTab(tk.Frame):
             m.pack(anchor="e")
             sub = []
             if d.get("floor") is not None:
-                sub.append(f"floor {T.fmt_amount(d['floor'])}c")
+                sub.append(f"floor {money_text(self.app, d['floor'])}")
             if d.get("total") is not None:
                 sub.append(f"{d['total']} listed")
             if sub:

@@ -139,6 +139,7 @@ class App:
         self.header.pack(fill="x")
         self.header.bind("<ButtonPress-1>", self._drag_start, add="+")
         self.header.bind("<B1-Motion>", self._drag_move, add="+")
+        self.header.bind("<ButtonRelease-1>", self._drag_end, add="+")
         self.tabbar = self.header                      # the header holds the tab buttons
         tk.Frame(self.shell, bg=T.EDGE, height=1).pack(fill="x")
         self.content = tk.Frame(self.shell, bg=T.GLASS)
@@ -578,11 +579,44 @@ class App:
         self._drag = None if on_button else (e.x_root - self.root.winfo_x(), e.y_root - self.root.winfo_y())
         if self._drag:
             self.set_locked(True)                       # you moved it by hand: it should stay
+            self._drag_glass(True)
 
     def _drag_move(self, e):
+        """Mouse moves arrive faster than the window can repaint: keep the latest and move once per idle turn."""
         if getattr(self, "_drag", None):
-            self.root.geometry(f"+{e.x_root - self._drag[0]}+{e.y_root - self._drag[1]}")
+            self._drag_to = (e.x_root - self._drag[0], e.y_root - self._drag[1])
+            if not self.__dict__.get("_drag_job"):
+                self._drag_job = self.root.after_idle(self._drag_apply)
+
+    def _drag_apply(self):
+        self._drag_job = None
+        to = self.__dict__.get("_drag_to")
+        if to:
+            self.root.geometry(f"+{to[0]}+{to[1]}")
             self.sync_panels()
+
+    def _drag_end(self, _e=None):
+        if getattr(self, "_drag", None):
+            job = self.__dict__.get("_drag_job")
+            if job:
+                self.root.after_cancel(job)
+            self._drag_apply()                           # the last position, then the glass back
+            self._drag = None
+            self._drag_glass(False)
+
+    def _drag_glass(self, moving):
+        """Windows 10: acrylic glass lags while the window moves - plain blur on the overlay and the open side
+        panels while dragging (winutil.drag_glass)."""
+        if not T.GLASS_ON:
+            return
+        tint = glass_tint(self.cfg)
+        wins = [self.root] + [p.win for p in (self.flyout, self.market, self.__dict__.get("atlas_panel"))
+                              if p is not None and getattr(p, "win", None) is not None]
+        for w in wins:
+            try:
+                winutil.drag_glass(w, tint, moving)
+            except Exception:
+                pass
 
     def _rs_start(self, e):
         self._unstack_hidden()                            # only the tab you see follows the new size

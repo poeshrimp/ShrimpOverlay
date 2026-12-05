@@ -11,7 +11,7 @@ from .. import ninja as nj
 from .. import gameicons, radar, trends
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import RowTable, TrendGraph, card, shown
+from .widgets import RowTable, TrendGraph, card, money, money_text, shown
 
 ALL = "All categories"
 MINS = (("≥ 5c", 5.0), ("≥ 50c", 50.0), ("≥ 1 div", "div"))
@@ -22,11 +22,10 @@ def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
                     font=(T.FONT, size, "bold" if bold else "normal"), **kw)
 
 
-def _short(v):
-    return T.fmt_amount(v) + "c"
-
-
 class TrendsTab(tk.Frame):
+    def _short(self, chaos):
+        return money_text(self.app, chaos)
+
     def __init__(self, app, parent):
         super().__init__(parent, bg=T.GLASS)
         self.app = app
@@ -76,12 +75,12 @@ class TrendsTab(tk.Frame):
         self._group(self.radar_opts, "rmin", tuple((k, k) for k, _ in MINS), self.min_key, self._set_min)
         self.radar_cols = [dict(key="name", title="ITEM", w=210, kind="item"),
                            dict(key="sig", title="SIGNAL", w=104, kind="text", color_key="sig_col"),
-                           dict(key="price", title="PRICE", w=62, kind="num"),
+                           dict(key="price", title="PRICE", w=70, kind="money"),
                            dict(key="chg", title="24H", w=58, kind="pct"),
                            dict(key="series", title="7 DAYS", w=78, kind="spark")]
         self.mover_cols = [dict(key="name", title="ITEM", w=246, kind="item"),
                            dict(key="cat", title="CATEGORY", w=90, kind="text", muted=True),
-                           dict(key="price", title="PRICE", w=70, kind="num"),
+                           dict(key="price", title="PRICE", w=78, kind="money"),
                            dict(key="chg", title="24H", w=66, kind="pct"),
                            dict(key="series", title="7 DAYS", w=84, kind="spark")]
         self.mech_cols = [dict(key="name", title="MECHANIC", w=158, kind="item"),
@@ -203,9 +202,9 @@ class TrendsTab(tk.Frame):
             age = f"{days} d" if days else "today"
             rows.append({"_id": ("w", e["type"], e["label"]), "name": e["label"], "icon": it.get("icon"),
                          "sig": f"\u25c9 {ch:+.0f}% \u00b7 {age}" if ch is not None else "\u25c9 watching",
-                         "sig_col": T.trend_color(ch or 0), "price": _short(it["chaos"]),
+                         "sig_col": T.trend_color(ch or 0), "price": money(self.app, it["chaos"]),
                          "chg": trends.change_24h(it.get("series")), "series": it.get("series"), "_item": it,
-                         "_type": e["type"], "_reason": f"Monitoring since {since} at {_short(e.get('chaos') or 0)}"})
+                         "_type": e["type"], "_reason": f"Monitoring since {since} at {self._short(e.get('chaos') or 0)}"})
         kinds = None if self.radar_kind == "all" else {self.radar_kind}
         cols = {"shortage": T.GOLD, "spike": T.EMERALD, "dump": T.CORAL, "climb": T.CYAN}
         for s in radar.signals(lists, then, self._min_chaos(), kinds):
@@ -214,7 +213,7 @@ class TrendsTab(tk.Frame):
             rows.append({"_id": (s["type"], trends.label(it)), "name": trends.label(it), "icon": it.get("icon"),
                          "icon_fallback": fallback,
                          "sig": radar.KINDS[s["kind"]] + ("" if s["confidence"] == "high" else " ?"),
-                         "sig_col": cols[s["kind"]], "price": _short(it["chaos"]),
+                         "sig_col": cols[s["kind"]], "price": money(self.app, it["chaos"]),
                          "chg": trends.change_24h(it.get("series")), "series": it.get("series"), "_item": it,
                          "_type": s["type"], "_reason": f"{s['reason']} \u00b7 {s['confidence']} confidence"})
         return rows, ts
@@ -300,7 +299,7 @@ class TrendsTab(tk.Frame):
                 fallback = eng.card_icon() if r["type"] == "DivinationCard" and eng else None
                 rows.append({"_id": (r["type"], trends.label(it)), "name": trends.label(it), "icon": it.get("icon"),
                              "icon_fallback": fallback, "cat": nj.TYPE_LABELS.get(r["type"], r["type"]),
-                             "price": _short(it["chaos"]), "chg": r["change"], "series": it.get("series"),
+                             "price": money(self.app, it["chaos"]), "chg": r["change"], "series": it.get("series"),
                              "_item": it, "_type": r["type"]})
             self.table.set_rows(rows, keep_selection=True)
             empty = "No item moved that way with these settings." if lists else "Loading prices from poe.ninja..."
@@ -309,7 +308,7 @@ class TrendsTab(tk.Frame):
             static = getattr(eng, "static", None) if eng else None
             for m in trends.mechanics(lists, sort=self.mech_sort):
                 i0 = m["items"][0]
-                top = f"{i0['name'][:22]}{'…' if len(i0['name']) > 22 else ''}  {_short(i0['chaos'])}"
+                top = f"{i0['name'][:22]}{'…' if len(i0['name']) > 22 else ''}  {self._short(i0['chaos'])}"
                 rows.append({"_id": m["key"], "name": m["label"], "top": top, "chg24": m["change_24h"],
                              "icon": gameicons.mechanic(static, m["key"]) or i0.get("icon"),
                              "chg": m["change_7d"], "series": m["series"], "_mech": m})
@@ -342,8 +341,8 @@ class TrendsTab(tk.Frame):
             up = ", ".join(f"{x['name']} {trends.change_7d(x):+.0f}%" for x in best[:3])
             top_n = min(5, m["n"])
             self.info.configure(text=f"{m['label']}: {m['n']} priced drop{'s' if m['n'] != 1 else ''} · "
-                                     + (f"top {top_n} worth {_short(m['top_value'])} together" if top_n > 1
-                                        else f"worth {_short(m['top_value'])}") + (f" · rising most: {up}" if up else ""))
+                                     + (f"top {top_n} worth {self._short(m['top_value'])} together" if top_n > 1
+                                        else f"worth {self._short(m['top_value'])}") + (f" · rising most: {up}" if up else ""))
             if m["series"]:
                 self.graph.set_data(m["series"], ("7 days ago", "now"), title=f"{m['label']} loot index · today = 100",
                                     kind="trend", fmt=lambda v: f"{v:.0f}")
