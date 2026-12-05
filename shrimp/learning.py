@@ -1,7 +1,7 @@
 """Learns which filters you keep ticked, per kind of item, and starts ticking them for you (the "lightbulb").
 
-The idea follows Scalpel's adaptive defaults (src/main/learning): every price check that ends in a search is one
-observation - for each modifier row, was it ticked when you searched? Observations are kept at several levels, from
+Every price check that ends in a search is one observation - for each modifier row, was it ticked when you
+searched? Observations are kept at several levels, from
 general to specific:
 
     everything  >  rare Gloves  >  rare Gloves, armour/ES base  >  ... with Hunter influence

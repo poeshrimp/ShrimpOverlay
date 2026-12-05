@@ -1,6 +1,6 @@
 """When a transient price-check window closes by itself (pure logic, no Tk - unit-tested).
 
-Same idea as Awakened PoE Trade's WidgetAreaTracker:
+How it works:
   * Right after Ctrl+D the window sits next to the item. Moving the cursor away from BOTH the item and the window
     (more than `margin` px) closes it - you looked, you moved on.
   * Once the cursor has been inside the window it is yours to work in: it stays while the cursor is in or near it and

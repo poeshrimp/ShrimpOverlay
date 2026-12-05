@@ -1,18 +1,13 @@
 # Shrimp Overlay - roadmap
 
-What the three tools people compare against do, what Shrimp already does, and what to build next. The competitor lists
-below come from their public documentation / READMEs as read in December 2026 - treat them as a guide, not a spec.
+What players expect from a PoE price checker, what Shrimp already does, and what to build next.
 
-* **Awakened PoE Trade** (and its PoE2 sibling **Exiled Exchange 2**): hotkey price check with per-modifier filters and
-  rolls, bulk-exchange pricing for currency-like items, quick wiki / poedb lookups, stash-search helpers, small widgets
-  (timer, notes, image strips), and the game's own typeface (Fontin) for names.
-* **PoE Overlay** (Overwolf / community fork): price check + item info, map and item overlays, trade whispers and a
-  currency / economy view.
-* **Scalpel**: price check that remembers how you price, loot-filter editing and sync, regex generation for stash
-  search, an economy audit, a divination-card explorer with expected value, macros, themes / UI scale, plugins.
+* **Expected by now**: hotkey price check with per-modifier filters and rolls, bulk-exchange pricing for currency-like
+  items, wiki / poedb lookups, stash-search regex, trade whispers, an economy view, loot-filter editing, a
+  divination-card explorer with expected value, chat macros, themes / UI scale, and the game's own typeface for names.
 
 ## In Shrimp 1.0
-Price check (clipboard) - filters and sliders for every modifier - ~30 combined stats like Awakened (resistances, attributes,
+Price check (clipboard) - filters and sliders for every modifier - ~30 combined stats (resistances, attributes,
 life / mana incl. Str / Int, ES, speed, crit, damage types, regen, leech, rarity) with the single mods kept visible - a mod also
 matches its stronger forms (explicit|fractured, crafted|explicit|fractured; badge `EXP+`) - category search with every ticked
 modifier (no silent fall-back to a base price) - one listing per seller, "only listings newer than" - realistic price vs floor with

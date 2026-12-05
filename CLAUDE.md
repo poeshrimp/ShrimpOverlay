@@ -2,8 +2,8 @@
 
 Windows price-check overlay for Path of Exile 1: hotkey -> game copies the hovered item (clipboard) -> parse -> price from the
 trade site + poe.ninja -> tkinter overlay. Python 3.12, tkinter + Pillow + requests; Windows-only bits are guarded (`winutil.IS_WIN`)
-so everything else runs and tests on Linux/macOS. The owner (poeshrimp) wants it to be a **better price checker than Awakened PoE Trade,
-PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEASING.md` for shipping.
+so everything else runs and tests on Linux/macOS. The owner (poeshrimp) wants it to be a **better price checker than the other PoE tools**,
+with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEASING.md` for shipping.
 
 ## Commands
 * Run from source: `pip install -r requirements.txt` then `python shrimp_overlay.py` (Windows). Users install with the Inno Setup
@@ -16,7 +16,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 
 ## Layout
 * `shrimp/itemtext.py` parse clipboard item text; `items.py` item index + trade categories; `statmatch.py` mod text -> trade stat ids;
-  `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; rules after Awakened's `filters/pseudo`; folded mods stay
+  `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; folded mods stay
   listed, unticked); `filters.py` which filters exist / are ticked by default (`empty_affix_rows` = open prefix / suffix slots from `itemtext` `affix_count`; `item_rules` = per item type: uniques, weapons vs DPS,
   white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation (catalogues refresh every 3 days); `engine.py` the pipeline
   (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
@@ -47,7 +47,7 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
 ## Rules that matter
 * **Honest prices.** Never show a price for a different search than the one the user set up. No silent dropping of ticked modifiers
   (an earlier "base only" fallback was the root cause of wrong prices). Label relaxed searches; say what was searched (`_scope_text`).
-* Non-unique items are searched by **trade category + "nonunique" rarity** (like Awakened/Scalpel), exact base only via the "Exact base" chip.
+* Non-unique items are searched by **trade category + "nonunique" rarity** (the usual default), exact base only via the "Exact base" chip.
 * Do not invent data (icons, prices, drop sources). Real graphics come from the CDN; placeholders are neutral tiles.
 * Glass: `theme.configure(glass)` runs in `shrimp_overlay.main` BEFORE other UI imports (gfx copies colours at import).
   Glass palette = black base (`T.GLASS`), which DWM replaces with the blurred backdrop (`winutil.enable_glass`: acrylic
@@ -72,21 +72,18 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
 
-## Reading the competition (shallow clones, MIT/GPL - read, do not copy code)
-* Awakened PoE Trade `SnosMe/awakened-poe-trade`: `renderer/src/web/price-check/trade/pathofexile-trade.ts` (query building, `everyTradeIdToQuery`,
-  multi-id stats as `count` groups), `filters/create-stat-filters.ts` (what is ticked by default, flask rules, implicit handling),
-  `filters/create-item-filters.ts` (exact vs relaxed category search), `filters/pseudo/*` (pseudo stats).
-* Scalpel `scalpelpoe/scalpel`: `src/main/trade/trade.ts` (category search, price-check memory); PoE Overlay Community Fork:
-  `src/app/shared/module/poe/service/item/item-search*.ts` (ranges, price statistics).
+## Other tools
+* Other open-source PoE tools may be read for ideas; never copy their code. **Do not name other price checkers anywhere
+  in this repo** (code, comments, docs, commit messages) - the owner's wish.
 
 ## Next up (details in ROADMAP.md)
 1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
    Next in Phase 2: Corruption Lab, your trades from Client.txt.
-2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers", Awakened `showHasEmptyModifier`) and cluster-jewel passive-count rules.
+2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers") and cluster-jewel passive-count rules.
 3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
-* In 1.0.1: learned filter ticks (`learning.py`, after Scalpel's adaptive defaults: context levels, empirical-Bayes shrinkage,
+* In 1.0.1: learned filter ticks (`learning.py`: context levels, empirical-Bayes shrinkage,
   7-week half-life; `learned=True` rows get a bulb), listed-item details under a clicked seller (`trade.item_details`), close rules
-  in `ui/leave.py` (Awakened WidgetAreaTracker idea) + footer pin, links chip only for 6-socket classes. Tests import
+  in `ui/leave.py` + footer pin, links chip only for 6-socket classes. Tests import
   `tests/_isolate.py` first so they never write into the real `%LOCALAPPDATA%` folder.

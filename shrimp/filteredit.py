@@ -1,4 +1,4 @@
-"""Retier / hide items in your loot filter from the overlay (the idea Scalpel made popular; our own design).
+"""Retier / hide items in your loot filter from the overlay (our own design).
 
 How it works
   * Your filter is never edited in its online form. An online (FilterBlade) filter - the copy the game keeps in

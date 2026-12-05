@@ -86,8 +86,7 @@ def load_item_db(force: bool = False) -> list[dict]:
 
 # "Item Class:" line of the clipboard text -> the trade site's category id. Non-unique items are searched by this
 # category (plus the "non-unique" rarity), not by their exact base type - the base is already covered by the implicit,
-# and an exact base narrows the search so far that rare items return nothing. Same approach as Awakened PoE Trade
-# and Scalpel (their default searches).
+# and an exact base narrows the search so far that rare items return nothing.
 TRADE_CATEGORY = {
     "rings": "accessory.ring", "amulets": "accessory.amulet", "belts": "accessory.belt",
     "helmets": "armour.helmet", "body armours": "armour.chest", "gloves": "armour.gloves", "boots": "armour.boots",

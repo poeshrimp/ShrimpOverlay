@@ -2,8 +2,7 @@
 
 A rare with +30% Fire, +25% Cold and +12% to all Elemental Resistances is searched as
 "+# % total Elemental Resistance >= 103 (minus a margin)" so that any rare with the same total matches, however the
-total is spread over its mods. The rule set follows the same idea as Awakened PoE Trade's
-`filters/pseudo/index.ts`: totals for resistances, attributes, life / mana (Strength / Intelligence add to them),
+total is spread over its mods. The rule set: totals for resistances, attributes, life / mana (Strength / Intelligence add to them),
 energy shield, speed, crit, damage types, regeneration and leech.
 
 The single modifiers a total replaces are folded into it for non-unique items (they are not searched twice);
@@ -174,7 +173,7 @@ def compute(matched, index, unique=False, corrupted=False):
         if rule.get("group"):
             by_group.setdefault(rule["group"], []).append(row)
 
-    # per-element resistance totals only add noise next to the elemental total - drop them (Awakened hides them)
+    # per-element resistance totals only add noise next to the elemental total - drop them
     rows = [r for r in rows if r["_rule"].get("group") != "to_x_ele_res"]
     # attributes: "+# to all Attributes" alone when it explains all three totals, else the three totals
     attrs = [r for r in rows if r["_rule"].get("group") == "to_x_attr"]

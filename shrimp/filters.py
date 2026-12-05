@@ -244,7 +244,6 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
 
     if rarity == "magic":
         # a magic item has one or two mods and *they are* its value: search for all of them
-        # (Awakened PoE Trade does the same)
         for f in rows:
             if f["kind"] in ("stat", "pseudo") and not f.get("folded") and not f.get("open_affix"):
                 f["enabled"] = True
@@ -263,7 +262,7 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
                 f["enabled"] = True
     if not is_u:
         # a modifier without a number ("Immunity to Freeze", "Cannot be Stunned") is either there or not - there is
-        # nothing to loosen, so it is searched for by default (Awakened PoE Trade treats these the same way)
+        # nothing to loosen, so it is searched for by default
         for f in rows:
             if f["kind"] == "stat" and f["value"] is None and f.get("group") != "Implicit":
                 f["enabled"] = True

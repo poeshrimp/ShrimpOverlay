@@ -480,7 +480,7 @@ class GlassHeader(tk.Canvas):
             self.create_text(x, 22, text=glyph, fill=col, font=(T.FONT, 10))
 
 
-# -- title bar with the tab buttons (one row, like Scalpel; drawn as golden glass) ------------------------------------------
+# -- title bar with the tab buttons (one row, drawn as golden glass) ------------------------------------------
 class NavHeader(GlassHeader):
     """Brand on the left, one square glass icon button per tab on the right (the selected one is lit golden glass), then
     hide / close. The selected tab's name sits in small gold caps left of the buttons; hovering a button shows its name

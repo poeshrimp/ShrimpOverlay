@@ -239,7 +239,7 @@ def filter_name(path):
 
 
 def find_user_filter(folder=None, override="", redirect=True):
-    """Path of the filter the game uses, or None. Like Scalpel: the game's selected filter (production_Config.ini) as a
+    """Path of the filter the game uses, or None. The game's selected filter (production_Config.ini) as a
     local file or as the copy the game keeps of an online filter; else the online filter the game saved last.
     redirect: an online filter you edited in the overlay is read from its local copy (filteredit)."""
     if override and os.path.isfile(override):
