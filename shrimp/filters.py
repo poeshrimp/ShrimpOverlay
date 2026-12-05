@@ -433,6 +433,34 @@ def _round_up(x, step):
     return int(math.ceil(x / step) * step)
 
 
+PRESETS = (("exact", "Exact", 0.0), ("10", "−10%", 0.10), ("30", "−30%", 0.30))
+
+
+def _loosen(v, pct, down):
+    """v moved by pct in the 'looser' direction, rounded so the trade site gets a clean number."""
+    if pct == 0:
+        return v
+    x = v * (1 - pct) if down else v * (1 + pct)
+    if float(v).is_integer():
+        return float(math.floor(x) if down else math.ceil(x))
+    return round(x, 1)
+
+
+def apply_preset(rows, pct):
+    """Quick broadness for every row with a value: 'Exact' = the item's own roll, -10% / -30% = that much below it
+    (more listings). A row searched by its maximum (fewer cluster passives is better) moves its maximum the other
+    way; a negative roll ('-12% to ...') loosens toward more negative. Ticks are left as they are."""
+    for r in rows:
+        v = r.get("value")
+        if v is None or r["kind"] not in ("stat", "pseudo", "equip") or r.get("fixed"):
+            continue
+        if r.get("min") is None and r.get("max") is not None:          # searched as "at most"
+            r["max"] = _loosen(v, pct, down=v < 0)
+            continue
+        r["min"] = _loosen(v, pct, down=v >= 0)
+        r["max"] = None
+
+
 def slider_domain(text, value):
     if value is None:
         return None

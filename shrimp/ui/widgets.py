@@ -584,8 +584,10 @@ class NavHeader(GlassHeader):
                 self.create_image(cx, cy, image=ph, tags=("navbtn", "nb:" + z))
         text, col = self._label_text()
         first = min(cx for z, cx in self._centers().items() if z.startswith("tab:"))
-        self.create_text(first - self.BTN / 2 - 10, cy, text=text, fill=col, font=(T.DISPLAY, 10, "bold"),
-                         anchor="e", tags="navbtn")
+        right = first - self.BTN / 2 - 10
+        title_end = 36 + fx.text_width(self.title, 13, True, T.DISPLAY)
+        if right - fx.text_width(text, 10, True, T.DISPLAY) > title_end + 10:   # a narrow window: the lit button says it
+            self.create_text(right, cy, text=text, fill=col, font=(T.DISPLAY, 10, "bold"), anchor="e", tags="navbtn")
 
     def _layout(self):
         w = max(self.winfo_width(), 200)

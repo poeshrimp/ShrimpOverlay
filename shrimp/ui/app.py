@@ -71,6 +71,8 @@ class App:
         self.current_tab = None
         self._build_shell()
         self.flyout = Flyout(self)
+        from .market_panel import MarketPanel, wants_side
+        self.market = MarketPanel(self) if wants_side(cfg) else None     # the price check's listings, beside us
         self.root.bind_all("<MouseWheel>", self._on_wheel)
         self.root.bind("<Motion>", self._global_motion, add="+")
         self.root.after(20, self._drain)
@@ -205,6 +207,8 @@ class App:
             self.tabs[key].on_show()
         if key not in ("cards", "scry"):
             self.flyout.collapse_quietly()
+        if key != "price" and self.market is not None:
+            self.market.collapse_quietly()
         self.cfg["last_tab"] = key
         if self.tabbar.current != key:
             self.tabbar.select(key, notify=False)
@@ -370,7 +374,13 @@ class App:
         x = int(min(max(x, mon["left"] + 8), mon["left"] + mon["width"] - w - 8))
         y = int(min(max(y, mon["top"] + 8), mon["top"] + mon["height"] - h - 8))
         self.root.geometry(f"{w}x{h}+{x}+{y}")
+        self.sync_panels()
+
+    def sync_panels(self):
+        """Keep the side panels glued to the overlay after it moved or changed size."""
         self.flyout.sync()
+        if self.market is not None:
+            self.market.sync()
 
     def wake(self, cursor=None, mon=None, locked=False):
         self._wake_time = time.time()
@@ -383,6 +393,8 @@ class App:
         self.root.attributes("-topmost", True)
         self.root.lift()
         self.visible = True
+        if self.market is not None and self.current_tab == "price":
+            self.market.reopen()
         if self.cfg.get("no_focus_steal", True) and not self._text_mode:
             winutil.set_noactivate(self.root, True)
 
@@ -402,6 +414,8 @@ class App:
         self.root.withdraw()
         self._unstack_hidden()
         self.flyout.hide_now()
+        if self.market is not None:
+            self.market.hide_now(keep=True)
         self.visible = False
 
     def toggle(self):
@@ -489,7 +503,7 @@ class App:
     def _drag_move(self, e):
         if getattr(self, "_drag", None):
             self.root.geometry(f"+{e.x_root - self._drag[0]}+{e.y_root - self._drag[1]}")
-            self.flyout.sync()
+            self.sync_panels()
 
     def _rs_start(self, e):
         self._unstack_hidden()                            # only the tab you see follows the new size
@@ -501,7 +515,7 @@ class App:
         h = max(self.MIN_H, h0 + e.y_root - y0)
         self.root.geometry(f"{w}x{h}")
         self.cfg["win_w"], self.cfg["win_h"] = w, h
-        self.flyout.sync()
+        self.sync_panels()
 
     # -- keyboard focus only while typing ---------------------------------------------------------------------------
     def bind_entry(self, entry):
@@ -545,9 +559,10 @@ class App:
                     and time.time() - self._wake_time > 0.6 and not winutil.ctrl_held()):
                 r = self.root
                 rects = [(r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height())]
-                if self.flyout.progress > 0:
-                    f = self.flyout.win
-                    rects.append((f.winfo_x(), f.winfo_y(), f.winfo_width(), f.winfo_height()))
+                for panel in (self.flyout, self.market):
+                    rc = panel.rect() if panel is not None else None
+                    if rc:
+                        rects.append(rc)
                 close, self._entered = leave.decide(winutil.cursor_pos(), rects, self._anchor,
                                                     float(self.cfg.get("leave_margin", 70)), self._entered)
                 if close:

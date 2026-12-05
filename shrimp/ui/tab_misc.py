@@ -392,7 +392,10 @@ class SettingsTab(tk.Frame):
         # trade search ------------------------------------------------------------------------------------
         t = section("Trade search")
         toggle(t, "One listing per seller", "collapse_listings", hint="a price-fixer fills one row, not ten")
-        toggle(t, "Listings above the filters", "listings_first", hint="no scrolling to the prices - restart to apply")
+        toggle(t, "Listings beside the window", "listings_side", hint="slide out on the left - restart to apply")
+        toggle(t, "Listings above the filters", "listings_first", hint="when not beside it - restart to apply")
+        toggle(t, "One slider at a time", "compact_filters", cb=lambda on: self._refilter(),
+               hint="click a filter to adjust it - fits one screen")
         row = tk.Frame(t, bg=T.GLASS2)
         row.pack(fill="x", padx=12, pady=(4, 4))
         _lbl(row, "Only listings newer than", T.TEXT, 9, False, T.GLASS2).pack(side="left")
@@ -485,6 +488,11 @@ class SettingsTab(tk.Frame):
         self.scroll.to_top()
 
     # -- handlers -------------------------------------------------------------------------------------------------
+    def _refilter(self):
+        pt = self.app.tabs.get("price")
+        if pt is not None and pt.state is not None:
+            pt._build_filters(pt.state)
+
     def on_show(self):
         self.refresh_diag()
         self._filter_info()

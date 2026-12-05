@@ -59,6 +59,8 @@ DEFAULT_CONFIG = {
     "no_focus_steal": True,      # overlay never takes keyboard focus from the game
     "auto_search_on_change": False,
     "listings_first": True,      # Price tab: listings right under the item, graph and filters below
+    "listings_side": True,       # Price tab: listings, note and graph in a panel beside the overlay (ui/market_panel)
+    "compact_filters": True,     # Price tab: only the filter row you work on shows its slider
     "trends_view": "movers",     # Trends tab: "movers" / "mechanics"
     "trends_period": "24h",
     "trends_min": "≥ 5c",

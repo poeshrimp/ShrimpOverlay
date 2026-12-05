@@ -38,6 +38,9 @@ start - free, local, no accounts.
 ## In 1.6
 * **Open affixes**: free prefix / suffix slots counted from the copied text's modifier headers, searched with the
   trade site's empty-modifier stats (unticked by default; the learned ticks pick it up if you always use it).
+* **One screen price check**: listings, the searched-for line and the spread graph in a side panel (same machinery as
+  the card fly-out, `ui/sidepanel.py`); one slider open at a time; Exact / -10% / -30% presets that search at once.
+  Div card rows re-flow to the window width (they were cut off in a narrow window).
 * **Snappier tabs**: glass cards drawn narrow and stretched (same pixels, ~10x faster) and cached; visited tabs stay
   laid out while the window is open; every tab laid out once after start-up; list icons decoded off the UI thread.
 

@@ -144,13 +144,21 @@ def mock_ninja(eng):
     eng.load_lootfilter_async = lambda force=False: None
 
 
+PANELS = None          # the App, once made: its side panels are captured with the window
+
+
 def grab(path, root):
     root.update_idletasks()
     root.update()
     time.sleep(0.15)
     root.update()
     x, y, w, h = root.winfo_rootx(), root.winfo_rooty(), root.winfo_width(), root.winfo_height()
-    im = ImageGrab.grab(bbox=(x, y, x + w, y + h), xdisplay=os.environ.get("DISPLAY"))
+    x1, y1 = x + w, y + h
+    for panel in (getattr(PANELS, "market", None), getattr(PANELS, "flyout", None)):   # side panels that are out
+        if panel is not None and panel.progress > 0:
+            pw = panel.win
+            x, x1 = min(x, pw.winfo_rootx()), max(x1, pw.winfo_rootx() + pw.winfo_width())
+    im = ImageGrab.grab(bbox=(x, y, x1, y1), xdisplay=os.environ.get("DISPLAY"))
     im.save(path)
     return im
 
@@ -190,7 +198,9 @@ def main(out):
         app.add_tab(key, cls())
     app.start()
     app.wake_manual()                                  # locked: the leave-poll must not hide it
-    app.root.geometry("620x860+20+20")
+    app.root.geometry(f"620x860+{20 + 400}+20")              # room on the left for the listings panel
+    global PANELS
+    PANELS = app
     app.root.update()
     try:
         from preview_data import populate, price_rare       # richer fixtures kept next to this script

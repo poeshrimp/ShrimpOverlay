@@ -413,6 +413,101 @@ class UIFlow(unittest.TestCase):
         t.rebuild()
         self.assertEqual(len(draws), 2)
 
+    def _rare_state(self):
+        eng = self.eng
+        eng.stat_idx = StatIndex([{"id": "explicit.life", "text": "+# to maximum Life", "group": "Explicit"},
+                                  {"id": "explicit.dex", "text": "+# to Dexterity", "group": "Explicit"}])
+        eng.item_idx = items.ItemIndex([{"text": "Apothecary's Gloves", "type": "Apothecary's Gloves", "unique": False,
+                                         "category": "armour", "disc": None}])
+        p = itemtext.parse(S.RARE_GLOVES_ADV)
+        st = eng.build_state(p, *eng.item_idx.resolve(p))
+        eng.state = st
+        return st
+
+    def test_listings_slide_out_beside_the_window(self):
+        app, pt = self.app, self.tabs["price"]
+        self.assertIs(pt.side, app.market)
+        w = pt.results
+        while w is not None and w is not app.market.inner:
+            w = w.master
+        self.assertIs(w, app.market.inner)                   # the listings are built in the panel
+        app.show_tab("price")
+        pt.show_item(self._rare_state())
+        self.assertEqual(app.market.target, 1.0)
+        app.show_tab("economy")                              # other tabs: the panel goes away
+        self.assertEqual(app.market.target, 0.0)
+        app.show_tab("price")                                # and comes back with the price check
+        self.assertEqual(app.market.target, 1.0)
+        app.hide()                                           # hidden with the window, out again when it opens
+        self.assertEqual((app.market.progress, app.market.target), (0.0, 1.0))
+        app.wake_manual()
+        for _ in range(60):
+            app.market._step()
+        self.assertEqual(app.market.progress, 1.0)
+        self.assertEqual(len(app.market.rect()), 4)          # counts as part of the window for the close rule
+
+    def test_only_one_slider_open_at_a_time(self):
+        pt = self.tabs["price"]
+
+        class Row:
+            def __init__(self):
+                self.packed = False
+
+            def pack(self, **kw):
+                self.packed = True
+
+            def pack_forget(self):
+                self.packed = False
+
+            def winfo_ismapped(self):
+                return self.packed
+        a, b = Row(), Row()
+        pt._open_slider = None
+        pt._reveal_slider(a)
+        pt._reveal_slider(b)
+        self.assertEqual((a.packed, b.packed), (False, True))
+        pt._toggle_slider(b)                                 # click the open one again: closed
+        self.assertFalse(b.packed)
+        self.app.cfg["compact_filters"] = False              # Settings: every ticked row keeps its slider
+        try:
+            pt._reveal_slider(a)
+            pt._reveal_slider(b)
+            self.assertEqual((a.packed, b.packed), (True, True))
+        finally:
+            self.app.cfg["compact_filters"] = True
+
+    def test_preset_buttons_set_every_minimum_and_search(self):
+        pt = self.tabs["price"]
+        st = self._rare_state()
+        pt.show_item(st)
+        searched = []
+        pt.search = lambda: searched.append(1)
+        pt.apply_preset("exact", 0.0)
+        valued = [r for r in st["rows"] if r.get("value") is not None and r["kind"] in ("stat", "pseudo", "equip")]
+        self.assertTrue(valued)
+        self.assertTrue(all(r["min"] == r["value"] for r in valued if r["value"] >= 0))
+        self.assertEqual((pt.preset, pt.preset_chips["exact"].on, pt.preset_chips["30"].on), ("exact", True, False))
+        pt.apply_preset("30", 0.30)
+        self.assertTrue(all(r["min"] <= r["value"] * 0.7 + 1 for r in valued if r["value"] > 0))
+        self.assertEqual(searched, [1, 1])
+        pt.show_item(st)                                     # a new check starts from the smart defaults again
+        self.assertIsNone(pt.preset)
+
+    def test_div_card_chips_wrap_to_the_list_width(self):
+        t = self.tabs["cards"]
+        t.list.cv.winfo_width = lambda: 300
+        parent = __import__("tkinter").Frame(None)
+        lines = []
+        orig = t._card_chip
+        t._card_chip = lambda line, r, div: (lines.append(line), orig(line, r, div))[1]
+        try:
+            t._flow(parent, [{"name": "The Doctor", "chaos": 1}, {"name": "Rain of Chaos", "chaos": 1},
+                             {"name": "The Nurse", "chaos": 1}], 200)
+        finally:
+            t._card_chip = orig
+        self.assertEqual(t._laid_width, 300)
+        self.assertGreaterEqual(len(set(map(id, lines))), 2)     # no longer laid out for 560 px
+
     def test_tabs_stay_laid_out_and_a_hidden_one_does_not_refresh(self):
         app = self.app
         app.show_tab("economy")

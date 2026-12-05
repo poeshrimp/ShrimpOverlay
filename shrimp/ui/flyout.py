@@ -8,9 +8,10 @@ from __future__ import annotations
 import tkinter as tk
 import webbrowser
 
-from .. import scry, winutil
+from .. import scry
 from . import theme as T
 from .fx import Button
+from .sidepanel import SidePanel
 from .widgets import Money, section_label
 
 
@@ -19,37 +20,15 @@ def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, **kw):
                     **kw)
 
 
-class Flyout:
+class Flyout(SidePanel):
     W = 316
     ART = (268, 360)
 
     def __init__(self, app):
-        self.app = app
-        self.win = tk.Toplevel(app.root)
-        self.win.withdraw()
-        self.win.overrideredirect(True)
-        self.win.attributes("-topmost", True)
-        if not T.GLASS_ON:
-            try:
-                self.win.attributes("-alpha", float(app.cfg.get("window_alpha", 0.96)))
-            except tk.TclError:
-                pass
-        self.win.configure(bg=T.EDGE)
-        self.body = tk.Frame(self.win, bg=T.GLASS)
-        self.body.place(x=1, y=1, relwidth=1.0, relheight=1.0, width=-2, height=-2)
-        self.progress = 0.0
-        self.target = 0.0
-        self.side = "left"
         self.collapsed = False
         self.card = None
-        self._job = None
         self._refs = []
-        self._build()
-        self.win.update_idletasks()
-        winutil.set_noactivate(self.win, True)
-        if T.GLASS_ON:
-            from .app import glass_tint
-            winutil.enable_glass(self.win, glass_tint(app.cfg))
+        super().__init__(app)
 
     # -- content ----------------------------------------------------------------------------------
     def _build(self):
@@ -167,65 +146,5 @@ class Flyout:
         """Leaving the cards tabs: slide the panel away without marking it as user-collapsed."""
         self._slide(0.0)
 
-    def hide_now(self):
-        if self._job:
-            self.win.after_cancel(self._job)
-            self._job = None
-        self.progress = self.target = 0.0
-        self.win.withdraw()
-
-    # -- geometry / animation ---------------------------------------------------------------------------------
-    def _main(self):
-        r = self.app.root
-        return r.winfo_x(), r.winfo_y(), r.winfo_width(), r.winfo_height()
-
-    def sync(self):
-        if self.progress > 0:
-            self._place(self.progress)
-
-    def _place(self, p):
-        mx, my, mw, mh = self._main()
-        mon = winutil.monitor_rect(mx, my) or self.app.monitor_rect()
-        self.side = "left" if mx - self.W >= mon["left"] else "right"
-        x, vis, off = self.frame_for(p, mx, mw, self.side)
-        # the window only ever covers the strip beside the overlay: it grows out of the overlay's edge and shrinks back
-        # into it, so it looks the same whichever of the two windows is in front
-        self.win.geometry(f"{vis}x{mh}+{x}+{my}")
-        self.body.place_configure(x=off + 1, y=1, width=self.W - 2, height=mh - 2, relwidth=0, relheight=0)
-        if self.side == "left":
-            self.arrow.configure(text="\u203a")
-        else:
-            self.arrow.configure(text="\u2039")
-
-    def frame_for(self, p, mx, mw, side):
-        """-> (window x, visible width, body offset) for slide progress p (0 hidden .. 1 open)."""
-        e = 1 - (1 - p) ** 3                                   # ease-out
-        vis = max(1, int(round(self.W * e)))
-        if side == "left":
-            return mx - vis, vis, vis - self.W                 # the panel's right-hand part shows first
-        return mx + mw, vis, 0
-
-    def _slide(self, target):
-        self.target = target
-        if target > 0 and self.progress <= 0:
-            self._place(0.0)
-            self.win.deiconify()
-            self.win.attributes("-topmost", True)
-            self.app.root.lift()                               # the overlay stays in front; the panel slides from behind it
-        if not self._job:
-            self._step()
-
-    def _step(self):
-        self._job = None
-        d = self.target - self.progress
-        if abs(d) < 0.02 or not self.app.anim.enabled:
-            self.progress = self.target
-        else:
-            self.progress += d * 0.30 if abs(d) > 0.3 else d * 0.45
-        if self.progress > 0:
-            self._place(self.progress)
-        if self.progress <= 0.0 and self.target <= 0.0:
-            self.win.withdraw()
-            return
-        if self.progress != self.target:
-            self._job = self.win.after(16, self._step)
+    def _side_changed(self, side):
+        self.arrow.configure(text="›" if side == "left" else "‹")

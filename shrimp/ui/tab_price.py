@@ -7,7 +7,7 @@ import tkinter as tk
 
 from .. import pseudo, trade
 from ..config import log
-from ..filters import or_ids, slider_domain
+from ..filters import PRESETS, apply_preset as preset_rows, or_ids, slider_domain
 from ..statmatch import extract_numbers, norm_stat
 from . import theme as T
 from . import fx, gfx
@@ -124,6 +124,7 @@ class PriceTab(tk.Frame):
         self.state = None
         self._debounce = None
         self._row_widgets = []
+        self.side = app.__dict__.get("market")           # the market panel beside the overlay (None: one column)
         self.scroll = ScrollFrame(self)
         self.scroll.pack(fill="both", expand=True)
         self.on_wheel = self.scroll.on_wheel
@@ -174,57 +175,57 @@ class PriceTab(tk.Frame):
         self.msg = _lbl(inner, "", T.CORAL, 9, False, T.GLASS2, anchor="w", justify="left", wraplength=500)
         self._show_idle()
 
-        # graph -----------------------------------------------------------------------------------
-        gwrap = card(body)
-        gwrap.pack(fill="x", pady=4, **pad)
-        self.graph = TrendGraph(gwrap, app.anim, width=560, height=150)
+        # listings, what was searched and the price spread: beside the overlay in the market panel (so the item and
+        # its filters fit on one screen), or above the filters when the panel is switched off
+        side = self.side
+        mp = side.inner if side is not None else body
+        mpad = {"padx": 8} if side is not None else pad
+        self._wrap = side.wraplength() if side is not None else 520
+        lh = tk.Frame(mp, bg=T.GLASS)
+        self.list_title = _lbl(lh, "LISTINGS", T.DIM, 8, True)
+        self.list_title.pack(side="left")
+        self.open_btn = Button(lh, "Open on trade site ↗", self.open_web, kind="glass", height=24, size=8,
+                               color=T.CYAN)
+        self.open_btn.pack(side="right")
+        self.results = tk.Frame(mp, bg=T.GLASS)
+        self.note = _lbl(mp, "", T.DIM, 8, False, anchor="w", justify="left", wraplength=self._wrap + 20)
+        gwrap = card(mp)
+        self.graph = TrendGraph(gwrap, app.anim, width=(side.W - 24) if side is not None else 560,
+                                height=118 if (side is not None or app.cfg.get("listings_first", True)) else 150)
         self.graph.pack(fill="x", padx=2, pady=2)
-        self._lower.append((gwrap, dict(fill="x", pady=4, **pad)))
+        market = [(lh, dict(fill="x", pady=(4, 2), **mpad)), (self.results, dict(fill="x", **mpad)),
+                  (self.note, dict(fill="x", padx=mpad["padx"] + 2, pady=(2, 6))),
+                  (gwrap, dict(fill="x", pady=(4, 8), **mpad))]
 
         # options + chips --------------------------------------------------------------------------------
         self.opts = tk.Frame(body, bg=T.GLASS)
-        self.opts.pack(fill="x", pady=(6, 0), **pad)
-        self._lower.append((self.opts, dict(fill="x", pady=(6, 0), **pad)))
-
         # filters -------------------------------------------------------------------------------------------
         head = tk.Frame(body, bg=T.GLASS)
-        head.pack(fill="x", pady=(10, 2), **pad)
         _lbl(head, "FILTERS", T.DIM, 8, True).pack(side="left")
+        # quick broadness: every roll exact, or 10 / 30% below the item's own - then search at once
+        self.preset = None
+        self.preset_chips = {}
+        for key, label, pct in PRESETS:
+            c = Chip(head, label, False, command=lambda _on, k=key, p=pct: self.apply_preset(k, p), height=22)
+            c.pack(side="left", padx=(8 if not self.preset_chips else 3, 0))
+            self.preset_chips[key] = c
         self.search_btn = Button(head, "Search", self._search_clicked, kind="gold", width=100, height=30)
         self.search_btn.pack(side="right")
         self.reset_btn = Button(head, "Reset", self.reset, kind="glass", height=28, size=8)
         self.reset_btn.pack(side="right", padx=8)
-        self._lower.append((head, dict(fill="x", pady=(10, 2), **pad)))
         self.filters = tk.Frame(body, bg=T.GLASS)
-        self.filters.pack(fill="x", **pad)
-        self._lower.append((self.filters, dict(fill="x", **pad)))
-
-        # listings ---------------------------------------------------------------------------------------------
-        lh = tk.Frame(body, bg=T.GLASS)
-        lh.pack(fill="x", pady=(12, 2), **pad)
-        self.list_title = _lbl(lh, "LISTINGS", T.DIM, 8, True)
-        self.list_title.pack(side="left")
-        self.open_btn = Button(lh, "Open on trade site \u2197", self.open_web, kind="glass", height=24, size=8,
-                               color=T.CYAN)
-        self.open_btn.pack(side="right")
-        self._lower.append((lh, dict(fill="x", pady=(12, 2), **pad)))
-        self.results = tk.Frame(body, bg=T.GLASS)
-        self.results.pack(fill="x", **pad)
-        self._lower.append((self.results, dict(fill="x", **pad)))
-        self.note = _lbl(body, "", T.DIM, 8, False, anchor="w", justify="left", wraplength=540)
-        self.note.pack(fill="x", padx=12, pady=(4, 14))
-        self._lower.append((self.note, dict(fill="x", padx=12, pady=(4, 14))))
-        if app.cfg.get("listings_first", True):
-            # the price and who sells it first; graph and filters below (no scrolling to see listings)
-            order = (lh, self.results, self.note, gwrap, self.opts, head, self.filters)
-            spacing = {lh: dict(fill="x", pady=(2, 2), **pad), self.note: dict(fill="x", padx=12, pady=(2, 6)),
-                       gwrap: dict(fill="x", pady=(4, 4), **pad)}
-            self._lower = [(w, spacing.get(w, dict(kw))) for w in order for (x, kw) in self._lower if x is w]
-            self.graph.configure(height=118)
-            for w, _ in self._lower:
-                w.pack_forget()
-            for w, kw in self._lower:
+        main = [(self.opts, dict(fill="x", pady=(6, 0), **pad)), (head, dict(fill="x", pady=(10, 2), **pad)),
+                (self.filters, dict(fill="x", pady=(0, 12), **pad))]
+        if side is not None:
+            for w, kw in market:                          # the panel shows and hides as a whole
                 w.pack(**kw)
+            self._lower = main
+        elif app.cfg.get("listings_first", True):         # the price and who sells it first, filters below
+            self._lower = market + main
+        else:
+            self._lower = main + market
+        for w, kw in self._lower:
+            w.pack(**kw)
         self._lower_on = True
         self._set_lower(self.state is not None)
 
@@ -279,6 +280,11 @@ class PriceTab(tk.Frame):
 
     def _set_lower(self, on):
         """Graph / filters / listings only make sense once an item is loaded; the idle and error states show just the card."""
+        if self.side is not None:
+            if on and self.app.current_tab == "price":
+                self.side.open()
+            elif not on:
+                self.side.collapse_quietly()
         if on == self._lower_on:
             return
         self._lower_on = on
@@ -378,11 +384,14 @@ class PriceTab(tk.Frame):
         self._vaal_start(state)
         self.graph.clear("Loading price history...")
         self._build_options(state)
+        self._mark_preset(None)                           # a new item starts from the smart defaults
         self._build_filters(state)
         self._clear(self.results)
         _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
         self.note.configure(text="")
         self.scroll.to_top()
+        if self.side is not None:
+            self.side.to_top()
 
     # -- unidentified uniques ------------------------------------------------------------------------------------
     UNID_COLS = 4
@@ -561,7 +570,7 @@ class PriceTab(tk.Frame):
             self._jump_to_results = False
             self.scroll.to_top()
         self._clear(self.results)
-        _lbl(self.results, msg, T.CORAL, 9, wraplength=520, justify="left").pack(anchor="w", pady=6)
+        _lbl(self.results, msg, T.CORAL, 9, wraplength=self._wrap, justify="left").pack(anchor="w", pady=6)
         self.price_big.set([("-", None, T.DIM)])
 
     def show_results(self, state, res):
@@ -790,7 +799,7 @@ class PriceTab(tk.Frame):
             if mod.get("ranges"):
                 _lbl(row, f"({mod['ranges']})", T.DIM, 8).pack(side="right")
             _lbl(row, mod["text"], T.MOD_COLORS.get(mod["kind"], T.TEXT), 8, False, anchor="w", justify="left",
-                 wraplength=400).pack(side="left", fill="x")
+                 wraplength=min(400, self._wrap - 90)).pack(side="left", fill="x")
         if info.get("note"):
             _lbl(d, info["note"], T.DIM, 8).pack(anchor="w", padx=10, pady=(2, 0))
         tk.Frame(d, bg=T.GLASS, height=4).pack()
@@ -839,6 +848,7 @@ class PriceTab(tk.Frame):
 
     def _build_filters(self, state):
         self._clear(self.filters)
+        self._open_slider = None
         last = None
         if not state["rows"]:
             unid = state.get("unid") or {}
@@ -930,9 +940,9 @@ class PriceTab(tk.Frame):
             row["enabled"] = var.get()
             if slider_row is not None:
                 if row["enabled"]:
-                    slider_row.pack(fill="x")
+                    self._reveal_slider(slider_row)
                 else:
-                    slider_row.pack_forget()
+                    self._hide_slider(slider_row)
             self._changed()
         Check(line, var, toggled).pack(side="left", padx=(0, 4))
         if row.get("learned"):
@@ -952,7 +962,8 @@ class PriceTab(tk.Frame):
         if row.get("suspect"):
             color = T.AMBER
             txt += "  \u26a0"
-        _lbl(line, txt, color, 9, False, anchor="w").pack(side="left", fill="x", expand=True)
+        text_lbl = _lbl(line, txt, color, 9, False, anchor="w")
+        text_lbl.pack(side="left", fill="x", expand=True)
         if row.get("roll_pct") is not None and (row["roll_pct"] or row.get("roll_src") == "tier"):
             rc = T.EMERALD if row["roll_pct"] >= 80 else (T.GOLD if row["roll_pct"] >= 50 else T.MUTED)
             _lbl(line, roll_label(row), rc, 8, True).pack(side="left", padx=4)
@@ -990,6 +1001,7 @@ class PriceTab(tk.Frame):
             e.pack(side="left", padx=(6, 0) if var_ is mn_var else (2, 6), ipady=2)
             self.app.bind_entry(e)
             var_.trace_add("write", entry_changed)
+            e.bind("<Button-1>", lambda _e: slider_row is not None and self._reveal_slider(slider_row), add="+")
         if dom:
             slider_row = tk.Frame(wrap, bg=T.GLASS)
 
@@ -1001,8 +1013,39 @@ class PriceTab(tk.Frame):
             slider = RangeSlider(slider_row, dom[0], dom[1], row.get("min"), row.get("max"), moved, width=520,
                                  color=T.CYAN if row["kind"] == "pseudo" else T.GOLD)
             slider.pack(fill="x", padx=(26, 6))
-            if row["enabled"]:
+            if row["enabled"] and not self._compact():
                 slider_row.pack(fill="x")
+            text_lbl.configure(cursor="hand2")
+            text_lbl.bind("<Button-1>", lambda _e: self._toggle_slider(slider_row))
+
+    # -- one slider at a time ------------------------------------------------------------------------------------------
+    # Every ticked row used to show its slider, which doubled its height and pushed the filters off screen. In compact
+    # mode (the default) only the row you work on shows one: ticking it, clicking its text or its min box opens that
+    # row's slider and closes the last one. The min / max boxes stay on every row.
+    def _compact(self):
+        return bool(self.app.cfg.get("compact_filters", True))
+
+    def _reveal_slider(self, slider_row):
+        if self._compact():
+            old = self.__dict__.get("_open_slider")
+            if old is not None and old is not slider_row:
+                try:
+                    old.pack_forget()
+                except tk.TclError:
+                    pass
+            self._open_slider = slider_row
+        slider_row.pack(fill="x")
+
+    def _hide_slider(self, slider_row):
+        slider_row.pack_forget()
+        if self.__dict__.get("_open_slider") is slider_row:
+            self._open_slider = None
+
+    def _toggle_slider(self, slider_row):
+        if self.__dict__.get("_open_slider") is slider_row or (not self._compact() and slider_row.winfo_ismapped()):
+            self._hide_slider(slider_row)
+        else:
+            self._reveal_slider(slider_row)
 
     def _cycle_variant(self, row, badge):
         next_variant(row)
@@ -1019,8 +1062,13 @@ class PriceTab(tk.Frame):
 
     def _search_clicked(self):
         """The Search button sits under the filters; with the listings on top, bring them into view for the answer."""
-        self._jump_to_results = bool(self.app.cfg.get("listings_first", True))
+        # (beside the overlay the listings are always in view: nothing to jump to)
+        self._jump_to_results = self.side is None and bool(self.app.cfg.get("listings_first", True))
         self.search()
+
+    def on_show(self):
+        if self.side is not None and self.state is not None and self._lower_on:
+            self.side.open()
 
     def search(self):
         st = self.state
@@ -1029,8 +1077,24 @@ class PriceTab(tk.Frame):
         self.search_btn.configure(text="Searching...", state="disabled")
         threading.Thread(target=self._engine().search, args=(st,), daemon=True).start()
 
+    def apply_preset(self, key, pct):
+        st = self.state
+        self._mark_preset(key if st else None)
+        if not st:
+            return
+        preset_rows(st["rows"], pct)
+        self._build_filters(st)
+        self.search()
+
+    def _mark_preset(self, key):
+        self.preset = key
+        for k, c in self.preset_chips.items():
+            c.on = k == key
+            c._style()
+
     def reset(self):
         st = self.state
+        self._mark_preset(None)
         if not st:
             return
         for r in st["rows"]:

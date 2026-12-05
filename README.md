@@ -67,7 +67,11 @@ Each kind of item starts with the filters that decide its price:
 * Stacks are priced as the stack (total and price each). Repeating a search within a minute costs no trade-site requests.
 
 ## Tabs
-* **Price** - the item with its real icon, price with floor / spread, trend graph, filters with range sliders, listings with whisper copy.
+* **Price** - the item with its real icon, price with floor / spread, filters with range sliders; the listings (with
+  whisper copy), what was searched and the price spread slide out in a panel beside the window, so the item and its
+  filters fit on one screen. One slider is open at a time (click a filter to adjust it). **Exact / -10% / -30%**
+  set every minimum to the item's own rolls or that much below them and search at once (Settings switches the panel
+  and the one-slider mode off if you prefer one long column).
   An unidentified unique shows only its base, so the tab lists every unique on that base with its poe.ninja value
   (dearest first); click the one you think it is (or switch later) and it is searched among other *unidentified*
   copies (untick *Unidentified* to compare with identified ones). A base with one unique is named straight away.

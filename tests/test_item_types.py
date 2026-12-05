@@ -271,5 +271,35 @@ class OpenAffixes(unittest.TestCase):
         self.assertFalse(any(r["enabled"] for r in rows if r.get("open_affix")))
 
 
+class Presets(unittest.TestCase):
+    def rows(self):
+        return [{"kind": "stat", "value": 95.0, "min": 85, "max": None},
+                {"kind": "pseudo", "value": 37, "min": 33, "max": None},
+                {"kind": "stat", "value": -12.0, "min": -12, "max": None},
+                {"kind": "stat", "value": 8.0, "min": None, "max": 8.0},          # cluster: fewer passives is better
+                {"kind": "equip", "value": 641.3, "min": 577, "max": 700},
+                {"kind": "stat", "value": None, "min": None, "max": None},        # "Cannot be Frozen"
+                {"kind": "stat", "value": 50.0, "min": None, "max": None, "fixed": True}]
+
+    def test_exact_is_the_items_own_rolls(self):
+        from shrimp.filters import apply_preset
+        rows = self.rows()
+        apply_preset(rows, 0.0)
+        self.assertEqual([(r["min"], r["max"]) for r in rows],
+                         [(95.0, None), (37, None), (-12.0, None), (None, 8.0), (641.3, None), (None, None),
+                          (None, None)])
+
+    def test_broader_lowers_minimums_and_raises_maximums(self):
+        from shrimp.filters import apply_preset
+        rows = self.rows()
+        apply_preset(rows, 0.10)
+        self.assertEqual([(r["min"], r["max"]) for r in rows[:5]],
+                         [(85.0, None), (33.0, None), (-13.0, None), (None, 9.0), (577.2, None)])
+        rows = self.rows()
+        apply_preset(rows, 0.30)
+        self.assertEqual([r["min"] for r in rows[:3]], [66.0, 25.0, -15.0])
+        self.assertEqual(rows[3]["max"], 11.0)
+
+
 if __name__ == "__main__":
     unittest.main()

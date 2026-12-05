@@ -104,8 +104,12 @@ class DivCardTab(tk.Frame):
         self.map_note.pack(fill="x")
         self.look_note = _lbl(head, "", T.DIM, 8, anchor="w", justify="left")
         self.look_note.pack(fill="x")
+        head.bind("<Configure>", lambda e: [n.configure(wraplength=max(e.width - 4, 100))
+                                            for n in (self.map_note, self.look_note)], add="+")
         self.list = ScrollFrame(self.map_view)
         self.list.pack(fill="both", expand=True, padx=(10, 4), pady=(2, 6))
+        self._laid_width, self._reflow_job = 0, None
+        self.list.cv.bind("<Configure>", self._list_resized, add="+")
 
         # -- By card: the price list with trend graph and card panel, plus where each card drops ------------------
         self.card_view = MarketTab(app, self, "cards", info_extra=self._card_drop_info, search_var=self.search)
@@ -262,12 +266,26 @@ class DivCardTab(tk.Frame):
         if not maps_n:
             _lbl(self.rows, "No map drops a card matching that search.", T.MUTED, 9).pack(pady=20)
 
+    def _list_resized(self, e):
+        """The window got narrower or wider: lay the card chips out again for the new width (once it settles)."""
+        if self.view != "map" or abs(e.width - self._laid_width) < 24 or not shown(self):
+            return
+        if self._reflow_job:
+            self.after_cancel(self._reflow_job)
+        self._reflow_job = self.after(180, self._reflow)
+
+    def _reflow(self):
+        self._reflow_job = None
+        if shown(self):
+            self._drawn = None                  # same data, new width: draw again
+            self.rebuild()
+
     def _more(self):
         self.shown += PAGE
         self.rebuild()
 
     def _map_row(self, m, div, top):
-        """Like Scalpel's explorer: a map block tinted by how good the map is, then the map's cards as they look in
+        """A map block tinted by how good the map is, then the map's cards as they look in
         your loot filter (card art + the filter's label), wrapping onto as many lines as they need."""
         outer = tk.Frame(self.rows, bg=T.GLASS)
         outer.pack(fill="x", pady=1)
@@ -314,7 +332,10 @@ class DivCardTab(tk.Frame):
 
     def _flow(self, parent, cards, div, extra=0):
         """Lay chips out left to right, starting a new line when the next one would not fit."""
-        avail = max(self.list.cv.winfo_width(), 560) - MAP_COL - 34
+        width = self.list.cv.winfo_width()
+        width = width if width > 50 else 560                        # not laid out yet: the default window
+        self._laid_width = width
+        avail = max(width - MAP_COL - 34, 120)                      # a chip wider than that gets a line of its own
         line, used, lines = None, avail + 1, 0
         for r in cards:
             w = self._chip_width(r["name"])
@@ -426,7 +447,8 @@ class DivCardTab(tk.Frame):
                 fill="x", side="bottom")
         if m["n_excluded"]:
             _lbl(body, f"{m['n_excluded']} card(s) not counted: hidden by your loot filter, or a price that looks off "
-                       "for how common the card is - click ✖ to count one", T.blend(T.CORAL, T.GOLD, 0.4), 8, anchor="w").pack(fill="x", pady=(2, 0))
+                       "for how common the card is - click ✖ to count one", T.blend(T.CORAL, T.GOLD, 0.4), 8, anchor="w",
+                 justify="left", wraplength=max(self._laid_width - 70, 200)).pack(fill="x", pady=(2, 0))
         for r in m["card_rows"]:
             self._detail_row(body, r, div)
         return d
