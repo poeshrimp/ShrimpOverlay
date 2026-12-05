@@ -20,7 +20,7 @@ show as **"Update x.y.z"** in the footer. Both can be turned off in Settings > U
 | **Alt+W** / **Alt+G** | Open the hovered item on the **wiki** / **poedb**. |
 | **F5** | Go to your **hideout** (types `/hideout` into the game chat; only while the game window is in front). |
 | F6 / F4 / F8 / Esc / Ctrl+Shift+Q | trade search / show-hide / refresh data / hide / quit |
-| *your own* | **Chat macros**: any chat command on a hotkey (`/dnd`, `/kingsmarch`, `/invite {last}` ...). `{last}` is whoever whispered you last; `a | b` sends both. Settings > Chat macros. |
+| *your own* | **Chat macros**: any chat command on a hotkey (`/dnd`, `/kingsmarch`, `/invite {last}` ...). `{last}` is whoever whispered you last. One command per key, as the game's rules require. Settings > Chat macros. |
 
 All keys can be changed in Settings. The game has to share the clipboard with Windows (a normal PC client); cloud-gaming
 clients that do not forward the clipboard cannot be read.
@@ -77,9 +77,11 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 
 ## Trade companion
 When someone whispers you from the trade site, a small pop-up shows the buyer, the item, the price and where it sits in
-your stash, with **Invite / Trade / Thanks / Busy / Sold** buttons (your own whispers get **Hideout / Still? / Again /
+your stash, with **Invite / Trade / Thanks / Kick / Busy / Sold** buttons (your own whispers get **Hideout / Still? / Again /
 Thanks**). The card turns green when the buyer enters your area. It reads the game's own chat log (`logs\Client.txt`,
 found next to the running game), never takes focus from the game, and the reply texts are yours to change in Settings.
+Nothing is ever sent by itself: each click sends exactly one command, following GGG's third-party rules (one action per
+manual key press or click, the user knows what is read).
 Unique price checks also show the **dust** Faustus gives for that exact item (its item level, quality and influence).
 
 ## Look

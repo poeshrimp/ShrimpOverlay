@@ -181,10 +181,10 @@ class ClipboardTests(unittest.TestCase):
         self.assertEqual(clipboard.grab_item_text(0.05, b), S.RARE_GLOVES)
         self.assertEqual(b.sent, 1)
 
-    def test_retries_when_the_first_copy_is_swallowed(self):
-        b = self.Fake([S.UNIQUE], answer_on=2)
-        self.assertEqual(clipboard.grab_item_text(0.03, b), S.UNIQUE)
-        self.assertEqual(b.sent, 2)
+    def test_one_copy_per_key_press_never_a_retry(self):
+        b = self.Fake([S.UNIQUE], answer_on=2)              # the game swallowed the copy
+        self.assertIsNone(clipboard.grab_item_text(0.03, b))
+        self.assertEqual(b.sent, 1)                          # GGG policy: one action per manual key press
 
     def test_gives_up_cleanly(self):
         self.assertIsNone(clipboard.grab_item_text(0.03, self.Fake([], answer_on=99)))

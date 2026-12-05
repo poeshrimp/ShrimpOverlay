@@ -582,7 +582,7 @@ class UIFlow(unittest.TestCase):
         pop.send = sent.append
         trade = tc.companion.snapshot()[0]
         labels = [a[0] for a in actions_for(trade, self.app.cfg["trade_replies"])]
-        self.assertEqual(labels[:2], ["Invite", "Trade"])
+        self.assertEqual(labels, ["Invite", "Trade", "Thanks", "Kick", "Busy", "Sold"])
         import threading
         real = threading.Thread
 
@@ -600,7 +600,7 @@ class UIFlow(unittest.TestCase):
         finally:
             threading.Thread = real
         self.assertEqual(sent[0], ["/invite Buyer"])
-        self.assertEqual(sent[1], ["@Buyer thanks, good luck!", "/kick Buyer"])
+        self.assertEqual(sent[1], ["@Buyer thanks, good luck!"])          # one action per click: no chained kick
         self.assertEqual(sent[2], ["/invite Buyer"])
         tc.companion.dismiss(trade["id"])
         self.assertEqual(tc.companion.snapshot(), [])
@@ -623,10 +623,10 @@ class UIFlow(unittest.TestCase):
                 self.t(*self.a)
         threading.Thread = Now
         try:
-            self.assertTrue(tc.run_macro("/invite {last} | /tradewith {last}", send=sent.append))
+            self.assertTrue(tc.run_macro("/invite {last}", send=sent.append))
         finally:
             threading.Thread = real
-        self.assertEqual(sent, [["/invite Friend", "/tradewith Friend"]])
+        self.assertEqual(sent, [["/invite Friend"]])
         st = self.tabs["settings"]
         st.macro_vars[0][0].set("F9")
         st.macro_vars[0][1].set("/dnd")

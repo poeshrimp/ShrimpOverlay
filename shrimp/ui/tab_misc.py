@@ -329,8 +329,9 @@ class SettingsTab(tk.Frame):
 
         # chat macros -----------------------------------------------------------------------------------
         mc = section("Chat macros")
-        _lbl(mc, "A hotkey types the command in the game chat (only while the game is in front). {last} is whoever "
-                 "whispered you last; ' | ' sends several, e.g.  @{last} ty | /kick {last}", T.DIM, 8, bg=T.GLASS2,
+        _lbl(mc, "A hotkey types one command in the game chat (only while the game is in front). {last} is whoever "
+                 "whispered you last. One command per key: the game's rules allow one action per key press.",
+             T.DIM, 8, bg=T.GLASS2,
              wraplength=520, justify="left").pack(anchor="w", padx=12, pady=(8, 4))
         self.macro_vars = []
         hdr = tk.Frame(mc, bg=T.GLASS2)

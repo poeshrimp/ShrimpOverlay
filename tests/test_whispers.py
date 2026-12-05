@@ -135,7 +135,7 @@ class Macros(unittest.TestCase):
         self.assertEqual(W.expand("@{name} ty", c, "Buyer"), "@Buyer ty")
         self.assertIsNone(W.expand("@{name} ty", c, None))
         self.assertEqual(W.expand("/dnd"), "/dnd")
-        self.assertEqual(W.commands("@{name} ty | /kick {name}"), ["@{name} ty", "/kick {name}"])
+        self.assertEqual(W.commands("@{name} ty | /kick {name}"), ["@{name} ty | /kick {name}"])   # never chained
         self.assertEqual(W.commands(""), [])
 
 

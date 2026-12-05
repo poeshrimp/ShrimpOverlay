@@ -5,7 +5,8 @@ The game appends every chat line to Client.txt, e.g.
       Headhunter Leather Belt listed for 20 divine in Covens (stash tab "Sale"; position: left 5, top 3)
   ... [INFO Client 12345] : Name has joined the area.
 The trade site writes those whispers itself, so their shape is fixed (English client). Nothing here sends anything:
-the pop-up's buttons and the chat macros type commands with clipboard.chat_command.
+the pop-up's buttons and the chat macros type commands with clipboard.chat_command - one command per click / key
+press, and only when the user clicks or presses (reacting to the log by itself would break GGG's macro rules).
 """
 from __future__ import annotations
 
@@ -225,5 +226,7 @@ def expand(template, companion=None, name=None):
 
 
 def commands(text):
-    """A macro may hold several commands separated by ' | ' ('@{name} ty | /kick {name}')."""
-    return [c.strip() for c in (text or "").split(" | ") if c.strip()]
+    """The command(s) one key press or button click sends: always at most ONE. GGG's third-party policy allows a macro
+    invocation to perform only one action that interacts with the game, so there is no way to chain commands."""
+    text = (text or "").strip()
+    return [text] if text else []

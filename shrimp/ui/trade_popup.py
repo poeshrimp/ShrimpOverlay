@@ -50,12 +50,13 @@ def actions_for(trade, replies):
     """[(label, command template, kind)] for a card; templates use {name}."""
     if trade["way"] == "in":
         return [("Invite", "/invite {name}", "gold"), ("Trade", "/tradewith {name}", "glass"),
-                ("Thanks", replies.get("thanks", ""), "glass"), ("Busy", replies.get("busy", ""), "glass"),
-                ("Sold", replies.get("sold", ""), "glass")]
+                ("Thanks", replies.get("thanks", ""), "glass"), ("Kick", "/kick {name}", "glass"),
+                ("Busy", replies.get("busy", ""), "glass"), ("Sold", replies.get("sold", ""), "glass")]
     return [("Hideout", "/hideout {name}", "gold"), ("Still?", replies.get("still", ""), "glass"),
             ("Again", "@{name} " + trade["text"], "glass"), ("Thanks", replies.get("thanks", ""), "glass")]
 
 
+# Every button sends exactly one command, only when clicked (GGG third-party policy: one action per manual input).
 class TradePopup:
     def __init__(self, app, companion, send=None):
         self.app, self.companion = app, companion

@@ -131,22 +131,20 @@ def looks_like_item(text) -> bool:
     return bool(text) and ("Rarity:" in text or "Item Class:" in text)
 
 
-def grab_item_text(timeout: float = 0.6, backend=None):
+def grab_item_text(timeout: float = 1.2, backend=None):
     """Copy the hovered item and return its text, or None if the game did not answer.
-    Tries twice: the very first Ctrl+C after the overlay appears is occasionally swallowed."""
+    Exactly ONE Ctrl+C and one clipboard read per hotkey press: GGG's third-party policy allows one game action and one
+    clipboard read per manual key press, so a swallowed copy is reported (press again), never retried by itself."""
     b = backend or Backend
-    for attempt in range(2):
-        before = b.sequence()
-        b.send_copy()
-        deadline = time.time() + timeout * (1 if attempt == 0 else 1.2)
-        while time.time() < deadline:
-            b.sleep(0.015)
-            if b.sequence() != before:
-                text = b.get_text()
-                if looks_like_item(text):
-                    return text
-                if text:                       # changed, but not an item (user copied something else)
-                    log.info("clipboard changed but is not item text")
-                    return text
-        log.info("no clipboard change after Ctrl+C (attempt %d)", attempt + 1)
+    before = b.sequence()
+    b.send_copy()
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        b.sleep(0.015)
+        if b.sequence() != before:              # the sequence number says the clipboard changed; read it once
+            text = b.get_text()
+            if text and not looks_like_item(text):
+                log.info("clipboard changed but is not item text")
+            return text or None
+    log.info("no clipboard change after Ctrl+C")
     return None
