@@ -62,6 +62,7 @@ DEFAULT_CONFIG = {
     "trends_view": "movers",     # Trends tab: "movers" / "mechanics"
     "trends_period": "24h",
     "trends_min": "≥ 5c",
+    "radar_watch": [],           # Market Radar: monitored items [{"type", "label", "chaos", "ts"}]
     "trends_mech_sort": "7d",
     "items_view": "corrupted",   # Items tab: uniques / corrupted / foulborn / vestigial / bases / dust
     "dust_sort": "per_chaos",    # Dust view: per_chaos / per_slot / dust

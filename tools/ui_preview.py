@@ -173,6 +173,7 @@ def main(out):
     from shrimp.ui.tab_price import PriceTab
     from shrimp.ui.tab_cards import DivCardTab
     from shrimp.ui.tab_regex import RegexTab
+    from shrimp.ui.tab_trends import TrendsTab
     cfg = load_config()
     cfg["animations"] = False
     cfg["window_alpha"] = 1.0                      # no compositor under Xvfb: alpha would render black
@@ -184,7 +185,7 @@ def main(out):
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
     for key, cls in (("price", lambda: PriceTab(app, host)), ("economy", lambda: MarketTab(app, host, "economy")),
-                     ("cards", lambda: DivCardTab(app, host)), ("regex", lambda: RegexTab(app, host)),
+                     ("trends", lambda: TrendsTab(app, host)), ("cards", lambda: DivCardTab(app, host)), ("regex", lambda: RegexTab(app, host)),
                      ("history", lambda: HistoryTab(app, host)), ("settings", lambda: SettingsTab(app, host))):
         app.add_tab(key, cls())
     app.start()
@@ -230,6 +231,19 @@ def main(out):
                     w.toggle_detail()
                     break
         grab(os.path.join(out, f"{key}.png"), app.root)
+        if key == "trends":
+            uniq = [("Kaom's Heart", [70, 70, 71, 70, 72, 71, 73], 120), ("Headhunter", [9000, 9100, 9050, 9200, 9300, 9200, 12100], 260),
+                    ("Mageblood", [33000, 33000, 32800, 33100, 33000, 33200, 25400], 410), ("Ashes of the Stars", [180, 190, 205, 220, 236, 250, 262], 330),
+                    ("Aegis Aurora", [44, 45, 44, 45, 44, 45, 44], 520), ("Shavronne's Wrappings", [61, 60, 62, 61, 63, 62, 64], 48)]
+            eng.ninja.lists["UniqueArmour"] = [{"name": n, "chaos": float(s[-1]), "series": [float(v) for v in s], "listings": l,
+                                                "change": (s[-1] / s[0] - 1) * 100, "icon": ""} for n, s, l in uniq]
+            eng.market_then = lambda hours=24.0: ({("UniqueArmour", "Kaom's Heart"): (70.0, 230.0),
+                                                   ("UniqueArmour", "Aegis Aurora"): (44.0, 300.0)}, time.time() - 86400)
+            app.cfg["radar_watch"] = [{"type": "Currency", "label": "Orb of Annulment", "chaos": 36.0, "ts": time.time() - 3 * 86400}]
+            app.tabs["trends"]._set_view("radar")
+            app.root.update()
+            grab(os.path.join(out, "trends_radar.png"), app.root)
+            app.tabs["trends"]._set_view("movers")
         if key == "cards":
             app.tabs["cards"].set_view("card")
             grab(os.path.join(out, "cards_by_card.png"), app.root)

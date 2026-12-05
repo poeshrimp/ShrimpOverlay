@@ -67,7 +67,10 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 * **Loot filter retier** - the price check shows how your filter draws the item; click it to move the item to another
   tier or hide it (right-click a card in the Div card explorer). An online FilterBlade filter is copied to
   "<name> (Shrimp)" and your changes are re-applied whenever FilterBlade updates it.
-* **Trends** - the biggest risers and fallers over 24 hours or 7 days across every category (thin markets left
+* **Trends** - *Radar*: items whose market does something unusual now, each with its reason and confidence:
+  *shortage* (fewer listed than a day ago while the price holds - from an hourly copy of poe.ninja's listing counts
+  the app keeps), *spike* / *dump* (20%+ in 24 hours, or a flood of new listings), *steady climb* (up four days
+  running). Thin markets are left out; select one and *Monitor* it to keep it on top with its change since. Also the biggest risers and fallers over 24 hours or 7 days across every category (thin markets left
   out), and *Mechanics*: how the market for each league mechanic's loot (Harvest, Expedition, Delirium ...) is moving.
   It shows what the drops are worth, not how many you get per hour.
 * **Div cards** - an explorer with two views. *By map* ranks maps by what their divination cards are worth

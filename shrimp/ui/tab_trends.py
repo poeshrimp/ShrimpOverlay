@@ -8,9 +8,9 @@ import tkinter as tk
 from tkinter import ttk
 
 from .. import ninja as nj
-from .. import trends
+from .. import radar, trends
 from . import theme as T
-from .fx import Chip
+from .fx import Button, Chip
 from .widgets import RowTable, TrendGraph, card
 
 ALL = "All categories"
@@ -42,7 +42,8 @@ class TrendsTab(tk.Frame):
 
         bar = tk.Frame(self, bg=T.GLASS)
         bar.pack(fill="x", padx=10, pady=(8, 2))
-        self._group(bar, "view", (("movers", "Biggest movers"), ("mechanics", "Mechanics")), self.view, self._set_view)
+        self._group(bar, "view", (("movers", "Biggest movers"), ("mechanics", "Mechanics"), ("radar", "Radar")),
+                    self.view, self._set_view)
         refresh = tk.Label(bar, text="↻", fg=T.MUTED, bg=T.GLASS, font=(T.FONT, 12), cursor="hand2")
         refresh.bind("<Enter>", lambda e: refresh.configure(fg=T.GOLD_HI))
         refresh.bind("<Leave>", lambda e: refresh.configure(fg=T.MUTED))
@@ -67,6 +68,17 @@ class TrendsTab(tk.Frame):
         self._group(self.mech_opts, "msort", (("7d", "Rising 7 days"), ("24h", "Rising 24h"), ("value", "Top drops")),
                     self.mech_sort, self._set_mech_sort)
 
+        self.radar_kind = "all"
+        self.radar_opts = tk.Frame(self.opts, bg=T.GLASS)
+        self._group(self.radar_opts, "rkind", (("all", "All"),) + tuple(radar.KINDS.items()), self.radar_kind,
+                    self._set_radar_kind)
+        tk.Frame(self.radar_opts, bg=T.GLASS, width=8).pack(side="left")
+        self._group(self.radar_opts, "rmin", tuple((k, k) for k, _ in MINS), self.min_key, self._set_min)
+        self.radar_cols = [dict(key="name", title="ITEM", w=210, kind="item"),
+                           dict(key="sig", title="SIGNAL", w=104, kind="text", color_key="sig_col"),
+                           dict(key="price", title="PRICE", w=62, kind="num"),
+                           dict(key="chg", title="24H", w=58, kind="pct"),
+                           dict(key="series", title="7 DAYS", w=78, kind="spark")]
         self.mover_cols = [dict(key="name", title="ITEM", w=246, kind="item"),
                            dict(key="cat", title="CATEGORY", w=90, kind="text", muted=True),
                            dict(key="price", title="PRICE", w=70, kind="num"),
@@ -86,6 +98,10 @@ class TrendsTab(tk.Frame):
         self.graph = TrendGraph(gw, app.anim, width=560, height=118)
         self.graph.pack(fill="x", padx=2, pady=2)
         self.graph.clear("Select a row to see its 7-day trend")
+        self.actions = tk.Frame(self, bg=T.GLASS)               # Radar: monitor the selected item
+        self.watch_btn = Button(self.actions, "Monitor", self._toggle_watch, kind="glass", height=24, size=8)
+        self.watch_btn.pack(side="left")
+        self.sel = None
         self.note = _lbl(self, "", T.DIM, 8, anchor="w", justify="left", wraplength=560)
         self.note.pack(fill="x", padx=12, pady=(0, 6))
         self._show_opts()
@@ -115,9 +131,15 @@ class TrendsTab(tk.Frame):
         self.rebuild()
 
     def _show_opts(self):
-        (self.mech_opts if self.view == "movers" else self.mover_opts).pack_forget()
-        (self.mover_opts if self.view == "movers" else self.mech_opts).pack(fill="x")
-        self.table.cols = self.mover_cols if self.view == "movers" else self.mech_cols
+        frames = {"movers": self.mover_opts, "mechanics": self.mech_opts, "radar": self.radar_opts}
+        for k, f in frames.items():
+            if k != self.view:
+                f.pack_forget()
+        frames.get(self.view, self.mover_opts).pack(fill="x")
+        self.table.cols = {"movers": self.mover_cols, "mechanics": self.mech_cols, "radar": self.radar_cols}.get(
+            self.view, self.mover_cols)
+        self.actions.pack_forget()
+        self.sel = None
 
     def _set_period(self, v):
         self.period = self.app.cfg["trends_period"] = v
@@ -132,7 +154,70 @@ class TrendsTab(tk.Frame):
     def _set_min(self, v):
         self.min_key = self.app.cfg["trends_min"] = v
         self._mark("min", v)
+        self._mark("rmin", v)
         self.rebuild()
+
+    def _set_radar_kind(self, v):
+        self.radar_kind = v
+        self._mark("rkind", v)
+        self.rebuild()
+
+    # -- radar -----------------------------------------------------------------------------------------------------
+    def watchlist(self):
+        w = self.app.cfg.get("radar_watch")
+        if not isinstance(w, list):
+            w = self.app.cfg["radar_watch"] = []
+        return w
+
+    def _watched(self, typ, label):
+        return next((e for e in self.watchlist() if e.get("type") == typ and e.get("label") == label), None)
+
+    def _toggle_watch(self):
+        if not self.sel:
+            return
+        typ, it = self.sel
+        lbl = trends.label(it)
+        e = self._watched(typ, lbl)
+        if e:
+            self.watchlist().remove(e)
+        else:
+            self.watchlist().append({"type": typ, "label": lbl, "chaos": it.get("chaos"), "ts": time.time()})
+        self.rebuild()
+        self._sync_watch_btn()
+
+    def _sync_watch_btn(self):
+        if self.sel:
+            on = self._watched(self.sel[0], trends.label(self.sel[1])) is not None
+            self.watch_btn.configure(text="Stop monitoring" if on else "Monitor")
+
+    def radar_rows(self, lists):
+        eng = self.app.engine
+        then, ts = eng.market_then() if eng else ({}, None)
+        rows = []
+        for e in self.watchlist():
+            it, ch = radar.watch_change(e, lists)
+            if it is None:
+                continue
+            since = time.strftime("%d %b", time.localtime(e.get("ts") or 0))
+            days = max(0, int((time.time() - (e.get("ts") or time.time())) // 86400))
+            age = f"{days} d" if days else "today"
+            rows.append({"_id": ("w", e["type"], e["label"]), "name": e["label"], "icon": it.get("icon"),
+                         "sig": f"\u25c9 {ch:+.0f}% \u00b7 {age}" if ch is not None else "\u25c9 watching",
+                         "sig_col": T.trend_color(ch or 0), "price": _short(it["chaos"]),
+                         "chg": trends.change_24h(it.get("series")), "series": it.get("series"), "_item": it,
+                         "_type": e["type"], "_reason": f"Monitoring since {since} at {_short(e.get('chaos') or 0)}"})
+        kinds = None if self.radar_kind == "all" else {self.radar_kind}
+        cols = {"shortage": T.GOLD, "spike": T.EMERALD, "dump": T.CORAL, "climb": T.CYAN}
+        for s in radar.signals(lists, then, self._min_chaos(), kinds):
+            it = s["item"]
+            fallback = eng.card_icon() if s["type"] == "DivinationCard" and eng else None
+            rows.append({"_id": (s["type"], trends.label(it)), "name": trends.label(it), "icon": it.get("icon"),
+                         "icon_fallback": fallback,
+                         "sig": radar.KINDS[s["kind"]] + ("" if s["confidence"] == "high" else " ?"),
+                         "sig_col": cols[s["kind"]], "price": _short(it["chaos"]),
+                         "chg": trends.change_24h(it.get("series")), "series": it.get("series"), "_item": it,
+                         "_type": s["type"], "_reason": f"{s['reason']} \u00b7 {s['confidence']} confidence"})
+        return rows, ts
 
     def _set_mech_sort(self, v):
         self.mech_sort = self.app.cfg["trends_mech_sort"] = v
@@ -201,7 +286,12 @@ class TrendsTab(tk.Frame):
         if list(self.combo.cget("values")) != labels:
             self.combo.configure(values=labels)
         eng = self.app.engine
-        if self.view == "movers":
+        radar_ts = None
+        if self.view == "radar":
+            rows, radar_ts = self.radar_rows(lists)
+            self.table.set_rows(rows, keep_selection=True)
+            empty = "Nothing unusual in the market right now." if lists else "Loading prices from poe.ninja..."
+        elif self.view == "movers":
             self.mover_cols[3]["title"] = "24H" if self.period == "24h" else "7D"
             rows = []
             for r in trends.movers(lists, self.period, self.direction, self._min_chaos(),
@@ -225,7 +315,12 @@ class TrendsTab(tk.Frame):
             empty = "Loading prices from poe.ninja..."
         loading = len(self._missing())
         stamp = time.strftime("%H:%M", time.localtime(st.updated_at)) if st.updated_at else "-"
-        if self.view == "movers":
+        if self.view == "radar":
+            what = ("Shortage = fewer listed than ~24 h ago while the price holds; spike / dump = 20%+ in 24 h; "
+                    "steady climb = up 4 days running. '?' = medium confidence"
+                    + (f" · supply compared with {time.strftime('%H:%M', time.localtime(radar_ts))}" if radar_ts
+                       else " · supply history builds up as the app runs (an hourly copy of poe.ninja's counts)"))
+        elif self.view == "movers":
             what = ("Price change of single items" + (f" over the last {'24 hours' if self.period == '24h' else '7 days'}"
                     " · thin markets left out (under "
                     f"{trends.MIN_TRADED} traded or {trends.MIN_LISTINGS} listed)"))
@@ -254,7 +349,13 @@ class TrendsTab(tk.Frame):
                 self.graph.clear("No 7-day history for this mechanic's drops")
             return
         it = row["_item"]
+        if self.view == "radar":
+            self.sel = (row["_type"], it)
+            self.actions.pack(fill="x", padx=12, pady=(2, 0), before=self.note)
+            self._sync_watch_btn()
         bits = [trends.label(it), nj.TYPE_LABELS.get(row["_type"], row["_type"])]
+        if row.get("_reason"):
+            bits = [trends.label(it), row["_reason"]]
         if it.get("listings"):
             bits.append(f"{it['listings']:,.0f} listed")
         c24, c7 = trends.change_24h(it.get("series")), trends.change_7d(it)

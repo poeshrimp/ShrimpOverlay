@@ -16,6 +16,8 @@ import threading
 import time
 
 KEEP_DAYS = 60
+MARKET_KEEP_DAYS = 8
+MARKET_GAP = 3600.0           # at most one poe.ninja snapshot an hour
 WINDOW_DAYS = 14
 DAY = 86400.0
 
@@ -43,10 +45,13 @@ class HistoryDB:
                 CREATE INDEX IF NOT EXISTS searches_q ON searches (league, qkey, ts);
                 CREATE TABLE IF NOT EXISTS listings (search_id INTEGER, ident TEXT, chaos REAL);
                 CREATE INDEX IF NOT EXISTS listings_s ON listings (search_id);
+                CREATE TABLE IF NOT EXISTS market (ts REAL, league TEXT, type TEXT, item TEXT, chaos REAL, listings REAL);
+                CREATE INDEX IF NOT EXISTS market_l ON market (league, ts);
             """)
             cut = self.now() - KEEP_DAYS * DAY
             self.db.execute("DELETE FROM listings WHERE search_id IN (SELECT id FROM searches WHERE ts < ?)", (cut,))
             self.db.execute("DELETE FROM searches WHERE ts < ?", (cut,))
+            self.db.execute("DELETE FROM market WHERE ts < ?", (self.now() - MARKET_KEEP_DAYS * DAY,))
 
     def close(self):
         with self.lock:
@@ -70,6 +75,34 @@ class HistoryDB:
                     rows.append((sid, listing_ident(l), float(c)))
             self.db.executemany("INSERT INTO listings (search_id, ident, chaos) VALUES (?,?,?)", rows)
         return sid
+
+    # -- poe.ninja snapshots (listing counts are only "now" on poe.ninja: keeping them shows them shrink or swell) --
+    def record_market(self, league, rows):
+        """rows: [(type, item label, chaos, listings)]. Skipped if the last snapshot is under MARKET_GAP old."""
+        if not rows:
+            return False
+        with self.lock, self.db:
+            last = self.db.execute("SELECT MAX(ts) FROM market WHERE league=?", (league or "",)).fetchone()[0]
+            if last and self.now() - last < MARKET_GAP:
+                return False
+            ts = self.now()
+            self.db.executemany("INSERT INTO market (ts, league, type, item, chaos, listings) VALUES (?,?,?,?,?,?)",
+                                [(ts, league or "", t, n, c, l) for t, n, c, l in rows])
+        return True
+
+    def market_then(self, league, hours=24.0):
+        """The snapshot nearest to `hours` ago (between half and twice that): ({(type, item): (chaos, listings)}, ts)
+        or ({}, None)."""
+        target = self.now() - hours * 3600
+        with self.lock:
+            row = self.db.execute("SELECT ts FROM market WHERE league=? AND ts BETWEEN ? AND ? "
+                                  "GROUP BY ts ORDER BY ABS(ts - ?) LIMIT 1",
+                                  (league or "", self.now() - hours * 7200, self.now() - hours * 1800, target)).fetchone()
+            if not row:
+                return {}, None
+            got = self.db.execute("SELECT type, item, chaos, listings FROM market WHERE league=? AND ts=?",
+                                  (league or "", row[0])).fetchall()
+        return {(t, n): (c, l) for t, n, c, l in got}, row[0]
 
     def recap(self, league, qkey, days=WINDOW_DAYS):
         """What earlier runs of this exact search saw: {"n", "first_ts", "first_price", "last_ts", "last_price",

@@ -80,6 +80,7 @@ class Engine:
                 self.ui.status(f"Ready - {hk['check'].upper()} over an item", "ok")
                 self._load_game_data_async()
                 self.ninja.listeners.append(lambda: self.ui.post(self.ui.economy_updated))
+                self.ninja.listeners.append(self.record_market)
                 self.ninja.start(self.league)
             except Exception as exc:
                 log.exception("init failed")
@@ -342,6 +343,27 @@ class Engine:
                           lambda l: trade.to_chaos(l, self.ninja.rates))
             except Exception:
                 log.exception("search history write failed")
+
+    def record_market(self):
+        """Keep an hourly copy of poe.ninja's listing counts (Market Radar sees supply shrink or swell from it)."""
+        db = self.search_db()
+        if not db:
+            return
+        try:
+            from . import radar
+            with self.ninja.lock:
+                lists = dict(self.ninja.lists)
+            db.record_market(self.ninja.league, radar.snapshot_rows(lists))
+        except Exception:
+            log.exception("market snapshot failed")
+
+    def market_then(self, hours=24.0):
+        db = self.search_db()
+        try:
+            return db.market_then(self.ninja.league, hours) if db else ({}, None)
+        except Exception:
+            log.exception("market snapshot read failed")
+            return {}, None
 
     def search_db(self):
         """The search history database (opened on first use); None if it cannot be opened."""

@@ -26,6 +26,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   disenchant values in `assets/data/dust_values.json`, bundled by the spec; formula in the module doc); `filteredit.py` retier/hide: local "(Shrimp)" copy + override section, replayed on
   upstream updates; `lootfilter.py` parse a
   .filter and style an item by Class/BaseType (game's selected filter, else NeverSink's from GitHub, else price tiers);
+  `radar.py` Market Radar (shortage / spike / dump / steady climb from poe.ninja series + our hourly listing-count
+  snapshots `historydb.market`, recorded by `engine.record_market` on each poe.ninja refresh; thin markets left out);
   `historydb.py` SQLite search history (`query_key` = hash of the exact query, so only the same search is
   compared; `engine.search` reads the recap then records; 60-day retention); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by

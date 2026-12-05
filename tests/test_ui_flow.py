@@ -689,6 +689,28 @@ class UIFlow(unittest.TestCase):
         self.assertTrue(any(t.startswith("Vaal EV") and "worth less" in t for t in texts))
         self.assertTrue(any("even-split odds" in t for t in texts))
 
+    def test_market_radar_view_signals_and_monitor(self):
+        t = self.tabs["trends"]
+        self.app.cfg["radar_watch"] = []
+        t._set_view("radar")
+        t._set_min("≥ 5c")
+        self.eng.ninja.lists["UniqueArmour"] = [{"name": "Kaom's Heart", "chaos": 130.0, "listings": 400, "change": 30,
+                                                 "series": [100, 100, 100, 100, 100, 100, 130], "icon": ""}]
+        rows = t.radar_rows(dict(self.eng.ninja.lists))[0]
+        div = next(r for r in rows if r["name"] == "Kaom's Heart")
+        self.assertTrue(div["sig"].startswith("Spike"))
+        self.assertIn("price +30% in 24 h", div["_reason"])
+        self.assertIn("high confidence", div["_reason"])
+        t._selected(0, div)
+        self.assertEqual(t.watch_btn.cget("text"), "Monitor")
+        t._toggle_watch()
+        self.assertEqual(self.app.cfg["radar_watch"][0]["label"], "Kaom's Heart")
+        rows = t.radar_rows(dict(self.eng.ninja.lists))[0]
+        self.assertTrue(rows[0]["sig"].startswith("◉"))                # monitored items sit on top
+        t._toggle_watch()
+        self.assertEqual(self.app.cfg["radar_watch"], [])
+        t._set_view("movers")
+
     def test_explorer_waits_politely_without_data(self):
         t = self.tabs["cards"]
         self.eng.divcards, self.eng.divcards_error = None, "no network"
