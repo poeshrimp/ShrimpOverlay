@@ -21,7 +21,7 @@ start - free, local, no accounts.
 3. ~~**Quick price**~~: in 1.7 (Alt+D, `ui/quick.py`).
 4. ~~**Remember how you price**~~: filter ticks (1.0.1) and minimums (1.8), `learning.py`, bulb.
 5. ~~**UI scale and theme**~~: in 1.9.
-6. **Currency exchange depth**: show how many are listed at the top prices, not only the cheapest.
+6. ~~**Currency exchange depth**~~: in 1.13 (`trade.exchange_depth` / `cost_to_buy` / `depth_text`, under bulk-exchange prices).
 
 ## In 1.4 (from reading the other tools again)
 * **Trade companion**: trade whispers from Client.txt as a pop-up with invite / trade / thanks / busy / sold, "in your area".
@@ -139,7 +139,9 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
   liquidity, each signal with its reason and a confidence, marked Investigate / Monitor.
 
 **Phase 2**
-* **Corruption Lab**: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
+* ~~**Corruption Lab**~~ in 1.13 as *Corruptions* (`corruptions.py`, `assets/data/corruptions.json` from
+  `tools/build_corruptions.py`; game spawn weights per base x the corruption scan; feeds the Vaal EV). Still open:
+  double corruption (Temple), abyss-jewel corruptions. Was: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
   implicits, rolls that matter, floor per outcome; built from scans (yours, cached) + poe.watch.
 * **Tiers and roll percentiles** (in: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`): the item
   text carries each mod's tier and its tier's range, so no mod database is needed - T1-T2 ticked on rares, roll position

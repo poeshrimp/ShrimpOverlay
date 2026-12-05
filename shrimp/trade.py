@@ -533,7 +533,67 @@ def exchange_prices(league, want_id, have=("chaos", "divine")):
                         "indexed": lst.get("indexed", ""), "stock": it.get("stock")})
     sid = data.get("id")
     url = f"https://www.pathofexile.com/trade/exchange/{urllib.parse.quote(league)}/{sid}" if sid else None
-    return {"id": sid, "total": data.get("total", len(out)), "listings": out[:20], "url": url}
+    return {"id": sid, "total": data.get("total", len(out)), "listings": out[:20], "offers": out, "url": url}
+
+
+DEPTH_BANDS = (0.0, 0.05, 0.10, 0.25)
+
+
+def exchange_depth(offers, rates: dict, bands=DEPTH_BANDS):
+    """How much is for sale near the best price, from the exchange offers that state their stock.
+    -> {"best", "levels": [{"pct", "max", "stock", "sellers"}], "book": [(chaos each, stock)], "offers", "stocked"}
+    or None. Only the offers the exchange returned are counted (the cheapest ones), so deeper levels are lower bounds."""
+    pts = []
+    for o in offers or ():
+        c = to_chaos(o, rates)
+        if c is None or c <= 0:
+            continue
+        pts.append((c, o.get("stock"), o.get("account") or ""))
+    stocked = [p for p in pts if isinstance(p[1], (int, float)) and p[1] > 0]
+    if not stocked:
+        return None
+    stocked.sort(key=lambda p: p[0])
+    best = stocked[0][0]
+    levels = []
+    for b in bands:
+        lim = best * (1 + b) * (1 + 1e-9)
+        inside = [p for p in stocked if p[0] <= lim]
+        levels.append({"pct": b, "max": max(p[0] for p in inside), "stock": int(sum(p[1] for p in inside)),
+                       "sellers": len({p[2] for p in inside})})
+    return {"best": best, "levels": levels, "book": [(p[0], int(p[1])) for p in stocked], "offers": len(pts),
+            "stocked": len(stocked)}
+
+
+def cost_to_buy(depth, qty):
+    """Buying `qty` from the cheapest offers up -> (average chaos each, how many the offers cover)."""
+    left, spent = qty, 0.0
+    for c, n in (depth or {}).get("book", ()):
+        take = min(left, n)
+        spent += take * c
+        left -= take
+        if left <= 0:
+            break
+    got = qty - left
+    return (spent / got if got else None), got
+
+
+def depth_text(depth, fmt=lambda c: f"{c:g}c", qty=None):
+    """'Depth: 1,240 at the best price (3 sellers) · 4,800 within 5% · 9,100 within 10% · 100 cost ≈ 1.02c each'."""
+    if not depth:
+        return ""
+    lv = depth["levels"]
+    parts = [f"{lv[0]['stock']:,} at the best price ({lv[0]['sellers']} seller{'s' if lv[0]['sellers'] != 1 else ''})"]
+    last = lv[0]["stock"]
+    for l in lv[1:]:
+        if l["stock"] > last:
+            parts.append(f"{l['stock']:,} within {l['pct'] * 100:.0f}%")
+            last = l["stock"]
+    for q in [q for q in (qty, 10, 100) if q][:2]:
+        avg, got = cost_to_buy(depth, q)
+        if avg is not None and got >= q and q > lv[0]["stock"]:
+            parts.append(f"{q:,} cost ≈ {fmt(avg)} each")
+            break
+    return "Depth: " + "  ·  ".join(parts) + f"  (in the {depth['offers']} cheapest offers)"
 
 
 # -- valuation ---------------------------------------------------------------------------

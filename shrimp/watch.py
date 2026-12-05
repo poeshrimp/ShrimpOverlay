@@ -191,7 +191,7 @@ def _display(template_text, rolls):
 def corruption_summary(listings, normal_implicits, to_chaos):
     """Group corrupted listings of one unique by each implicit the corruption gave them (numbers ignored, so every
     roll of '#% increased Attack Speed' is one group; a double-corrupted item counts in both of its groups).
-    -> [{"implicit", "n", "floor", "median", "listings"}], groups by their cheapest listing, dearest first;
+    -> [{"implicit", "key" (text without numbers), "n", "floor", "median", "listings"}], groups by their cheapest listing, dearest first;
     'no new implicit' = corrupted with the normal implicit (e.g. only sockets or nothing changed)."""
     normal = {_template(t) for t in normal_implicits or ()}
     groups = {}
@@ -203,7 +203,7 @@ def corruption_summary(listings, normal_implicits, to_chaos):
         new = [t for t in imps if _template(t) not in normal] or [None]
         for t in new:
             key = _template(t) if t else "no new implicit"
-            g = groups.setdefault(key, {"implicit": key, "n": 0, "floor": None, "listings": [], "_rolls": [],
+            g = groups.setdefault(key, {"implicit": key, "key": key, "n": 0, "floor": None, "listings": [], "_rolls": [],
                                         "_text": t})
             g["n"] += 1
             g["floor"] = c if g["floor"] is None else min(g["floor"], c)

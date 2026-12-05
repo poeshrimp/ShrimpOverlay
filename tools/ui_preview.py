@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import tkinter as tk
 import random
 import sys
 import time
@@ -258,6 +259,22 @@ def main(out):
         from preview_data import price_unique
         price_unique(app, eng)
         grab(os.path.join(out, "price_unique.png"), app.root)
+        pt = app.tabs["price"]
+        for f in pt.vaal_box.winfo_children():                   # open the Corruptions table
+            for w in f.winfo_children():
+                if isinstance(w, tk.Label) and str(w.cget("text")).startswith("Corruptions"):
+                    w.event_generate("<Button-1>")
+        app.root.update()
+        pt.update_idletasks()
+        y = pt.vaal_box.winfo_rooty() - pt.winfo_rooty()
+        sf = getattr(pt, "scroll", None)
+        if sf is not None and y > 0:
+            sf.cv.yview_moveto(max(0.0, (y - 120) / max(1, pt.vaal_box.master.winfo_height())))
+        app.root.update()
+        grab(os.path.join(out, "price_corruptions.png"), app.root)
+        from preview_data import price_currency
+        price_currency(app, eng)
+        grab(os.path.join(out, "price_currency.png"), app.root)
         from preview_data import price_unid
         price_unid(app, eng)
         grab(os.path.join(out, "price_unid.png"), app.root)

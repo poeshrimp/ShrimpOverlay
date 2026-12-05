@@ -553,6 +553,9 @@ class Engine:
         res["confidence"] = "none" if total == 0 else ("low" if total < 3 else ("medium" if total < 10 else "high"))
         res["valuation"] = trade.valuation(res["listings"], rates)
         res["div_rate"] = rates.get("divine")
+        if stage == "bulk exchange":
+            res["depth"] = trade.exchange_depth(res.get("offers") or res["listings"], rates)
+            res.pop("offers", None)                       # only the depth summary is kept (history, cache)
         return res
 
     def make_row(self, state, stat, value):

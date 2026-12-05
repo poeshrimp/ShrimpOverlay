@@ -7,7 +7,8 @@ change, 1/4 it turns into a rare item (a "brick", worth ~0 here). Uniques that t
 
 Values are asking prices from one trade search of corrupted copies (engine.scan_corruptions ->
 watch.corruption_summary): "no change" = the median corrupted copy that kept its normal implicit, "new implicit" =
-the median of all copies with a corruption implicit. A socket change is valued like no change (it usually is; a
+the median of all copies with a corruption implicit - or, when the scan prices at least half of the odds, each
+implicit's median weighted by the game's spawn weights (corruptions.py). A socket change is valued like no change (it usually is; a
 6-link rare is not counted). Nothing is invented: if a group has no listings it is said, and the price you have now
 stands in for "no change".
 """
@@ -33,8 +34,10 @@ def normal_implicits(parsed):
     return [m["text"] for m in parsed.get("mods") or () if m.get("kind") == "implicit"]
 
 
-def expected(price_now, rows):
-    """price_now: what the uncorrupted item is worth (chaos); rows: watch.corruption_summary output.
+def expected(price_now, rows, implicit_value=None):
+    """price_now: what the uncorrupted item is worth (chaos); rows: watch.corruption_summary output;
+    implicit_value: (value, note) for "new implicit" from corruptions.table (the game's weights x prices) - used
+    instead of the plain median of every copy with an implicit when given.
     -> {"ev", "gain", "worse", "outcomes": [(label, chance, value, note)], "n", "notes"} or None without a price."""
     if not price_now or price_now <= 0:
         return None
@@ -58,7 +61,10 @@ def expected(price_now, rows):
             if key not in seen:                           # a double-corrupted copy sits in two groups: count it once
                 seen.add(key)
                 imp_prices.append(p)
-    if len(imp_prices) >= MIN_LISTINGS:
+    if implicit_value and implicit_value[0] is not None:
+        imp, imp_note = implicit_value
+        imp_worse = (sum(1 for p in imp_prices if p < price_now) / len(imp_prices)) if imp_prices else             (1.0 if imp < price_now else 0.0)
+    elif len(imp_prices) >= MIN_LISTINGS:
         imp = _median(imp_prices)
         imp_note = f"median of {len(imp_prices)} copies with a corruption implicit"
         imp_worse = sum(1 for p in imp_prices if p < price_now) / len(imp_prices)

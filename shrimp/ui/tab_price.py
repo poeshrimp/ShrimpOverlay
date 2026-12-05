@@ -27,6 +27,11 @@ def _lbl(parent, text="", fg=T.TEXT, size=9, bold=False, bg=None, **kw):
                     font=(T.FONT, size, "bold" if bold else "normal"), **kw)
 
 
+def corruptions_default():
+    from ..corruptions import DEFAULT_ILVL
+    return DEFAULT_ILVL
+
+
 def variant_badge(row):
     """'EXP+' = this explicit mod, fractured copies accepted too; 'EXP' = explicit only."""
     return VARIANT_SHORT.get(row.get("group"), (row.get("group") or "EXP")[:3].upper()) + ("+" if row.get("any_of") else "")
@@ -566,7 +571,11 @@ class PriceTab(tk.Frame):
         from .. import vaal
         if state is not self.state or not vaal.can_vaal(state.get("parsed") or {}):
             return
-        res = vaal.expected(self._vaal_price, rows)
+        from .. import corruptions
+        parsed = state.get("parsed") or {}
+        tab = corruptions.table(parsed.get("base"), parsed.get("item_level"), rows, self._vaal_price)
+        iv = (tab["value"], f"game odds x prices, {tab['coverage'] * 100:.0f}% of the odds priced")             if tab["value"] is not None else None
+        res = vaal.expected(self._vaal_price, rows, iv)
         self._clear(self.vaal_box)
         if not res:
             return
@@ -579,6 +588,54 @@ class PriceTab(tk.Frame):
         _lbl(self.vaal_box, f"1/4 each: {vaal.ODDS_NOTE}; asking prices of {res['n']} corrupted copies"
              + ("; " + "; ".join(res["notes"]) if res["notes"] else ""), T.DIM, 7, False, T.GLASS2, anchor="w",
              justify="left", wraplength=520).pack(anchor="w")
+        if tab["outcomes"]:
+            self._corruptions(tab)
+
+    def _corruptions(self, tab):
+        """'Corruptions ▸': every implicit a Vaal Orb can add to this base - the game's odds and what copies with it
+        sell for (corruptions.py)."""
+        box = tk.Frame(self.vaal_box, bg=T.GLASS2)
+        box.pack(fill="x", pady=(4, 0))
+        best = ", ".join(f"{o['text'].split(' | ')[0]} ({T.fmt_amount(o['median'])}c)" for o in tab["best"][:2])
+        head = _lbl(box, f"Corruptions ▸  {len(tab['outcomes'])} possible implicits"
+                         + (f"  ·  best sellers: {best}" if best else ""), T.GOLD, 8, True, T.GLASS2,
+                    anchor="w", cursor="hand2", justify="left", wraplength=520)
+        head.pack(anchor="w")
+        body = tk.Frame(box, bg=T.GLASS2)
+
+        def toggle(_e=None):
+            if body.winfo_manager():
+                body.pack_forget()
+                head.configure(text=head.cget("text").replace("▾", "▸", 1))
+                return
+            if not body.winfo_children():
+                self._corruption_rows(body, tab)
+            body.pack(fill="x")
+            head.configure(text=head.cget("text").replace("▸", "▾", 1))
+        head.bind("<Button-1>", toggle)
+
+    def _corruption_rows(self, body, tab):
+        grid = tk.Frame(body, bg=T.GLASS2)
+        grid.pack(fill="x", pady=(2, 0))
+        for c, text in enumerate(("ODDS", "IMPLICIT", "LISTED", "MEDIAN")):
+            _lbl(grid, text, T.DIM, 7, True, T.GLASS2, anchor="w").grid(row=0, column=c, sticky="w", padx=(0, 10))
+        for i, o in enumerate(tab["outcomes"], 1):
+            txt = o["text"] if len(o["text"]) <= 46 else o["text"][:45].rstrip() + "…"
+            col = T.DIM if o["median"] is None else T.EMERALD if (o["vs"] or 0) >= 1 else T.CORAL
+            cells = ((f"{o['chance'] * 100:.1f}%", T.MUTED, False), (txt, T.TEXT, False),
+                     (str(o["n"]) if o["n"] else "-", T.MUTED, False),
+                     (f"{T.fmt_amount(o['median'])}c" if o["median"] is not None else "not listed", col,
+                      o["median"] is not None))
+            for c, (t, fg, bold) in enumerate(cells):
+                _lbl(grid, t, fg, 8, bold, T.GLASS2, anchor="w").grid(row=i, column=c, sticky="w", padx=(0, 10))
+        notes = ["odds = the game's spawn weights, given the Vaal Orb adds an implicit",
+                 "green = sells above your price"]
+        if not tab["ilvl_known"]:
+            notes.append(f"item level unknown - item level {corruptions_default()} assumed")
+        if tab["unmatched"]:
+            notes.append(f"{len(tab['unmatched'])} listed implicit(s) not in the game data for this base")
+        _lbl(body, ";  ".join(notes), T.DIM, 7, False, T.GLASS2, anchor="w", justify="left",
+             wraplength=520).pack(anchor="w", pady=(2, 0))
 
     def _show_filter_chip(self, state):
         from .filtermenu import ctx_from_state
@@ -710,7 +767,11 @@ class PriceTab(tk.Frame):
         """What was actually searched - so a price can never be mistaken for another search's price."""
         stage = res.get("stage")
         if stage == "bulk exchange":
-            return ""
+            from .. import trade
+            div = res.get("div_rate")
+            stack = (state.get("parsed") or {}).get("stack") or None
+            return trade.depth_text(res.get("depth"), lambda c: self._money_text(c, div),
+                                    stack if stack and stack > 1 else None)
         n = res.get("n_filters", 0)
         mods = f"{n} filter{'s' if n != 1 else ''}" if n else "no modifier filters"
         p = state.get("parsed") or {}

@@ -163,3 +163,28 @@ def price_unid(app, eng):
     pt.show_unid(st)
     app.root.update()
 
+
+
+def price_currency(app, eng):
+    """A stack of currency priced on the bulk exchange, with the depth line."""
+    import os
+    import sys
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests"))
+    import samples as S
+    from shrimp import items, trade
+    eng.item_idx = items.ItemIndex([{"text": "Divine Orb", "name": "", "type": "Divine Orb", "category": "currency",
+                                     "disc": None}])
+    p = itemtext.parse(S.CURRENCY)
+    st = eng.build_state(p, *eng.item_idx.resolve(p))
+    st["raw"] = S.CURRENCY
+    eng.state = st
+    pt = app.tabs["price"]
+    pt.show_item(st)
+    offers = [{"amount": a, "currency": "chaos", "account": f"Seller{i}#1{i}", "whisper": "@x hi", "status": "online",
+               "indexed": "", "stock": n} for i, (a, n) in enumerate(((120, 40), (120, 25), (121, 90),
+                                                                      (122, 300), (126, 800)))]
+    rates = {"chaos": 1, "divine": 122.0}
+    res = {"listings": offers, "total": 140, "url": "http://x", "stage": "bulk exchange", "div_rate": 122.0,
+           "icon": None, "valuation": trade.valuation(offers, rates), "depth": trade.exchange_depth(offers, rates)}
+    pt.show_results(st, res)
+    app.root.update()

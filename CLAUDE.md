@@ -18,7 +18,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * `shrimp/itemtext.py` parse clipboard item text; `items.py` item index + trade categories; `statmatch.py` mod text -> trade stat ids;
   `pseudo.py` combined totals (resistances, attributes, life incl. Str/2 ...; folded mods stay
   listed, unticked); `filters.py` which filters exist / are ticked by default (`empty_affix_rows` = open prefix / suffix slots from `itemtext` `affix_count`; `item_rules` = per item type: uniques, weapons vs DPS,
-  white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation (catalogues refresh every 3 days); `engine.py` the pipeline
+  white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation + bulk-exchange depth (`exchange_depth`) (catalogues refresh every 3 days); `engine.py` the pipeline
   (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
   `icons.py`, `gameicons.py` (mechanic / map tier / special map -> static item art, none when no fitting item), `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
   (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `trends.py` biggest movers (24h/7d from poe.ninja's daily series, thin markets left out) + per-mechanic
@@ -31,7 +31,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   snapshots `historydb.market`, recorded by `engine.record_market` on each poe.ninja refresh; thin markets left out);
   `pace.py` sell speed (listing ages -> pace, last run's listing ids -> "gone", bait marks; `engine._pace`);
   `historydb.py` SQLite search history (`query_key` = hash of the exact query, so only the same search is
-  compared; `engine.search` reads the recap then records; 60-day retention); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
+  compared; `engine.search` reads the recap then records; 60-day retention); `corruptions.py` the Corruptions panel (implicits a Vaal Orb can add per base with the game's spawn weights, `assets/data/corruptions.json` by `tools/build_corruptions.py` from RePoE; joined with the scan by text without numbers; never named "Lab" in the UI); `vaal.py` Vaal Orb expected value for a unique (even-split odds, labelled: the real odds are not published;
   values from `engine.scan_corruptions`, cached scans reused via `engine.cached_corruptions`); `mapregex.py` map rolling regex (tokens per map modifier line from `assets/data/map_mods.json`, built by
   `tools/build_map_mods.py` from RePoE; `Selection` = the Regex tab's picks / presets incl. the Delirious range, `ui/tab_regex.py`; 3.30 lines the RePoE export lacks are
   supplied by the builder's `RARE_ONLY` / `RENAMED` / `DELIRIUM_TYPES`); `atlastree.py` the atlas passive tree (`assets/data/atlas_tree.json` from GGG's atlastree-export via

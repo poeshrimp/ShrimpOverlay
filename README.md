@@ -83,7 +83,11 @@ Each kind of item starts with the filters that decide its price:
   copies (untick *Unidentified* to compare with identified ones). A base with one unique is named straight away.
   On an uncorrupted unique, *Vaal it?* runs one search of corrupted copies and shows the expected value of a Vaal Orb
   against today's price and the chance it ends worth less. The game does not publish the outcome odds, so it assumes an
-  even split (1/4 each: no change, new implicit, sockets, turns rare) and says so on screen.
+  even split (1/4 each: no change, new implicit, sockets, turns rare) and says so on screen. *Corruptions* under it
+  lists every implicit a Vaal Orb can add to that base with the game's own odds (spawn weights from the game data) and
+  what corrupted copies with it sell for; the "new implicit" value then weighs each implicit's price by its odds.
+  Bulk-exchange prices (currency, cards, Threads ...) show the depth: how many are for sale at the best price and
+  within 5 / 10 / 25% of it, and what buying your stack (or 10 / 100) costs on average.
   Every search is remembered (for 60 days, `searches.sqlite` in the data folder): when you run the *same* search again,
   a small line under the price says how often you ran it, how the asking price moved since the first time and how
   many more or fewer are listed.
