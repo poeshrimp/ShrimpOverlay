@@ -73,7 +73,8 @@ PoE Overlay and Scalpel**, with a clean glass / liquid-gold look. See `ROADMAP.m
   `src/app/shared/module/poe/service/item/item-search*.ts` (ranges, price statistics).
 
 ## Next up (details in ROADMAP.md)
-1. **Tiers / roll ranges** from a mod database (RePoE / poe.ninja data) so default ticking and min rolls follow tier + percentile like Awakened.
+1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
+   Next in Phase 2: Corruption Lab, your trades from Client.txt.
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers", Awakened `showHasEmptyModifier`) and cluster-jewel passive-count rules.
 3. Quick-price bubble. 4. Remember preferred roll positions (filter ticks are learned already). 5. UI scale + themes. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),

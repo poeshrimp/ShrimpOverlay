@@ -80,6 +80,25 @@ def render_text(row):
     return "".join(out)
 
 
+def roll_label(row):
+    """'perfect' / '78%': where the roll sits in its tier's range (from the item text), else the RePoE estimate."""
+    pct = row.get("roll_pct")
+    if row.get("roll_src") == "tier" and pct == 100:
+        return "perfect"
+    return f"{pct}%"
+
+
+def tier_label(row):
+    """'T4 "Hale" 70-79': the tier and the range that tier rolls in (from the item text)."""
+    text = row.get("tier_text") or ""
+    rng = row.get("range")
+    if rng:
+        def f(x):
+            return f"{x:g}" if float(x).is_integer() else f"{x:.2f}".rstrip("0")
+        text = (text + "  " if text else "") + f"{f(rng[1])}–{f(rng[2])}"
+    return text
+
+
 def age_text(iso):
     try:
         t = dt.datetime.fromisoformat(iso.replace("Z", "+00:00"))
@@ -934,11 +953,13 @@ class PriceTab(tk.Frame):
             color = T.AMBER
             txt += "  \u26a0"
         _lbl(line, txt, color, 9, False, anchor="w").pack(side="left", fill="x", expand=True)
-        if row.get("roll_pct"):
+        if row.get("roll_pct") is not None and (row["roll_pct"] or row.get("roll_src") == "tier"):
             rc = T.EMERALD if row["roll_pct"] >= 80 else (T.GOLD if row["roll_pct"] >= 50 else T.MUTED)
-            _lbl(line, f"{row['roll_pct']}%", rc, 8, True).pack(side="left", padx=4)
-        if row.get("tier_text"):
-            _lbl(line, row["tier_text"], T.DIM, 8).pack(side="left", padx=4)
+            _lbl(line, roll_label(row), rc, 8, True).pack(side="left", padx=4)
+        tier = tier_label(row)
+        if tier:
+            tc = T.GOLD_LO if (row.get("tier") or 99) <= 2 else T.DIM
+            _lbl(line, tier, tc, 8).pack(side="left", padx=4)
         if row.get("folded"):
             _lbl(line, "in total", T.DIM, 8).pack(side="left", padx=4)
         mn_var = tk.StringVar(value="" if row.get("min") is None else f"{row['min']:g}")

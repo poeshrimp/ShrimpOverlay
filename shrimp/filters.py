@@ -106,6 +106,42 @@ _WEAPON_LOCAL_RX = re.compile(
     r"|# increased attack speed|# increased critical strike chance", re.I)
 
 
+UNIQUE_SLACK = 0.10      # unique minimum: the roll minus 10% of its range (a perfect roll stays exact)
+TOP_TIERS = 2            # rares: explicit modifiers of tier 1-2 are searched for by default
+
+
+def roll_range(rolls):
+    """Clipboard ranges [(value, lo, hi)] -> (value, lo, hi) averaged over the rolled numbers (how the stat matcher
+    reads 'Adds # to #'), or None."""
+    rs = [r for r in rolls or () if r[2] > r[1]]
+    if not rs:
+        return None
+    n = len(rs)
+    return sum(r[0] for r in rs) / n, sum(r[1] for r in rs) / n, sum(r[2] for r in rs) / n
+
+
+def roll_position(rolls):
+    """Where the roll sits in the range its tier can roll: 0 = worst, 100 = perfect (None without ranges).
+    For negative ranges ('-15 to -5') the larger number counts as the better roll, like the game's own ordering."""
+    rr = roll_range(rolls)
+    if not rr:
+        return None
+    v, lo, hi = rr
+    return round(max(0.0, min(1.0, (v - lo) / (hi - lo))) * 100)
+
+
+def unique_min(v, rolls):
+    """Minimum for a unique's roll: within its own range, so a narrow range is not loosened past what can roll."""
+    rr = roll_range(rolls)
+    if not rr or v is None or v <= 0:
+        return (math.floor(v * 0.9) if v > 0 else v) if v is not None else None
+    _, lo, hi = rr
+    if v >= hi:
+        return v                                          # a perfect roll is worth more: search for perfect ones
+    m = max(lo, v - UNIQUE_SLACK * (hi - lo))
+    return math.floor(m) if float(v).is_integer() else round(m, 2)
+
+
 def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=None, corrupted=False):
     """Editable filter rows grouped like in game; see module docstring.
 
@@ -132,17 +168,22 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
             section, rank = {"prefix": ("Prefixes", 2), "suffix": ("Suffixes", 3)}.get(
                 info["affix"], ("Modifiers", 4))
         v = m["value"]
-        # Uniques: keep the roll as a floor (a perfect roll is worth more). 90% keeps
-        # comparable listings while still excluding clearly worse rolls.
+        rolls = m.get("rolls") or []
+        tier_pct = roll_position(rolls)
+        if tier_pct is not None:
+            info["roll_pct"] = tier_pct                   # the item's own range beats the estimate from RePoE
+        # rares: 90% of the roll keeps comparable listings; uniques: within the roll's own range (see unique_min)
         mn = None
         if v is not None:
-            mn = math.floor(v * 0.9) if v > 0 else v
+            mn = unique_min(v, rolls) if is_u else (math.floor(v * 0.9) if v > 0 else v)
         rows.append({
             "kind": "stat", "id": m["id"], "text": m["text"], "value": v, "pseudo": False,
             "nums": m.get("nums"), "approx": m.get("approx"), "variants": m.get("variants", {}),
             "group": grp, "roll_pct": info["roll_pct"], "local": m.get("local"),
             "note": m.get("note"), "suspect": bool(m.get("suspect")), "raw": m.get("raw"),
-            "tier_text": m.get("tier_shown") or info.get("tier_text"),
+            "tier_text": m.get("tier_shown") or info.get("tier_text"), "tier": m.get("tier"),
+            "roll_src": "tier" if tier_pct is not None else ("estimate" if info["roll_pct"] is not None else None),
+            "range": roll_range(rolls),
             "enabled": bool(is_u and v is not None),
             "min_default": mn, "section": section, "sort": (rank, i), "folded": id(m) in folded,
             "any_of": or_ids(grp, m.get("variants", {}))})
@@ -154,6 +195,8 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
         for f in rows:
             if f["kind"] in ("stat", "pseudo") and not f.get("folded"):
                 f["enabled"] = True
+    elif not is_u and _tick_top_tiers(rows, matched, folded):
+        pass                                              # the item's tiers are known: T1-T2 modifiers are ticked
     elif not is_u and not any(f["enabled"] for f in rows):
         # strongest-looking mods first: by roll percentile when known, else tooltip order
         mods = [f for f in rows if f["kind"] == "stat" and f["value"] is not None and not f.get("folded")]
@@ -171,7 +214,26 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
         for f in rows:
             if f["kind"] == "stat" and f["value"] is None and f.get("group") != "Implicit":
                 f["enabled"] = True
+    for f in rows:
+        f.pop("_src", None)
     return rows
+
+
+def _is_top(m):
+    return bool(m.get("tier")) and m["tier"] <= TOP_TIERS and m.get("group", "Explicit") in ("Explicit", "Fractured")
+
+
+def _tick_top_tiers(rows, matched, folded):
+    """Rares with tiers in the item text: tick the tier 1-2 explicit / fractured modifiers; one that is folded into a
+    combined total ticks that total instead. False when none is tier 1-2 (or no tier is known): the older rules apply."""
+    top = [f for f in rows if f["kind"] == "stat" and _is_top(f) and not f.get("folded")]
+    for f in top:
+        f["enabled"] = True
+    top_folded = {id(m) for m in matched if _is_top(m) and id(m) in folded}
+    totals = [f for f in rows if f["kind"] == "pseudo" and f.get("_src", set()) & top_folded]
+    for f in totals:
+        f["enabled"] = True
+    return bool(top or totals)
 
 
 # only these can roll 5 or 6 sockets; on anything else a "5L/6L" reading is bad item text, and a links filter would

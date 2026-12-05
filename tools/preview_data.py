@@ -63,10 +63,10 @@ def price_rare(app, eng):
     eng.pseudo = trade.pseudo_lookup(stats)
     eng.item_idx = items.ItemIndex([{"text": "Apothecary's Gloves", "type": "Apothecary's Gloves", "unique": False,
                                      "category": "armour", "disc": None}])
-    p = itemtext.parse(S.RARE_GLOVES)
+    p = itemtext.parse(S.RARE_GLOVES_ADV)
     item, how = eng.item_idx.resolve(p)
     st = eng.build_state(p, item, how)
-    st["raw"] = S.RARE_GLOVES
+    st["raw"] = S.RARE_GLOVES_ADV
     eng.state = st
     pt = app.tabs["price"]
     pt.show_item(st)

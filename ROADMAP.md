@@ -21,7 +21,7 @@ history with full item detail and re-check - wiki / poedb hotkeys - rarity-colou
 start - free, local, no accounts.
 
 ## Next (small, high value)
-1. **Tiers and roll ranges** from a built-in modifier database (the main accuracy gap on rares) - see "Quality" below.
+1. ~~**Tiers and roll ranges**~~: in (from the item text itself: the game copies tiers and ranges since 3.29), see Phase 2.
 2. **Empty affix filter** ("# Empty Prefix / Suffix Modifiers", like Awakened) and cluster-jewel passive-count rules.
 3. **Quick price**: a tiny result bubble (no window) for fast checks while mapping; the full window stays for deeper work.
 4. **Remember how you price** - filters: done (`learning.py`, bulb). Still open: the roll position you prefer per item class.
@@ -74,7 +74,10 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
 **Phase 2**
 * **Corruption Lab**: per unique, every implicit outcome with its frequency (game corruption weights) x observed price, best
   implicits, rolls that matter, floor per outcome; built from scans (yours, cached) + poe.watch.
-* **Tiers and roll percentiles** for every mod (RePoE) -> default ticking and minimum rolls by tier, "this roll is top 5%".
+* **Tiers and roll percentiles** (in: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`): the item
+  text carries each mod's tier and its tier's range, so no mod database is needed - T1-T2 ticked on rares, roll position
+  in the tier range on every row, unique minimums inside the roll's own range. Still open: a population percentile
+  ("top 5% of all rolls") needs the tier weights from RePoE, and the minimum for rares could follow the tier floor.
 * **Your trades**: sales log and profit from Client.txt (real prices), time-to-sell from listing ages.
 
 **Phase 3** (very high effort)

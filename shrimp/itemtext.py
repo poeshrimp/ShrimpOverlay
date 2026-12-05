@@ -70,6 +70,19 @@ def _adv_header(inner: str):
     return kind, (nm.group(1) if nm else None), (int(tr.group(1)) if tr else None), affix
 
 
+_ROLL = re.compile(r"([+-]?\d+(?:\.\d+)?)\(([+-]?\d+(?:\.\d+)?)\s*[-–]\s*([+-]?\d+(?:\.\d+)?)\)")
+
+
+def rolls(line):
+    """'+77(70-79) to maximum Life' -> [(77.0, 70.0, 79.0)]: each number with the range its tier can roll (the game
+    copies those ranges since 3.29). [] when the line shows none (fixed values, older clients)."""
+    out = []
+    for m in _ROLL.finditer(line or ""):
+        v, a, b = (float(x) for x in m.groups())
+        out.append((v, min(a, b), max(a, b)))
+    return out
+
+
 def parse(text: str) -> dict:
     out = {"ok": False, "error": "", "item_class": "", "rarity": "", "name": None, "base": None,
            "unidentified": False, "advanced": False, "props": {}, "prop_lines": [], "requirements": {},
@@ -192,7 +205,8 @@ def parse(text: str) -> dict:
             elif pending and tm:
                 _, mname, tier, affix = pending
             ln = _AUG.sub("", ln).strip()
-            out["mods"].append({"text": ln, "kind": kind, "tier": tier, "mod_name": mname, "affix": affix})
+            out["mods"].append({"text": ln, "kind": kind, "tier": tier, "mod_name": mname, "affix": affix,
+                                "rolls": rolls(ln)})
 
     p = {k.lower(): v for k, v in out["props"].items()}
     out["is_weapon"] = "attacks per second" in p

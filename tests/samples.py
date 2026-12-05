@@ -31,6 +31,46 @@ Item Level: 86
 Corrupted
 """
 
+# the same gloves as the game copies them since 3.29 (tiers and roll ranges always included)
+RARE_GLOVES_ADV = """Item Class: Gloves
+Rarity: Rare
+Havoc Nails
+Apothecary's Gloves
+--------
+Quality: +20% (augmented)
+Armour: 214 (augmented)
+Energy Shield: 83 (augmented)
+--------
+Requirements:
+Level: 70
+Str: 98 (gem)
+Int: 155 (gem)
+--------
+Sockets: R-G-B-B 
+--------
+Item Level: 86
+--------
+{ Implicit Modifier }
++6(5-7)% to Chaos Damage over Time Multiplier (implicit)
+{ Implicit Modifier }
+5(4-6)% chance to Poison on Hit (implicit)
+--------
+{ Suffix Modifier "of the Panther" (Tier: 2) — Attribute }
++41(38-42) to Dexterity
+{ Prefix Modifier "Glowing" (Tier: 6) — Defences, Energy Shield }
++15(12-15) to maximum Energy Shield
+{ Prefix Modifier "Stalwart" (Tier: 5) — Life }
++28(25-39) to maximum Life
+{ Suffix Modifier "of the Thunderhead" (Tier: 3) — Elemental, Lightning, Resistance }
++37(36-41)% to Lightning Resistance
+{ Suffix Modifier "of Expulsion" (Tier: 1) — Chaos, Resistance }
++28(26-30)% to Chaos Resistance
+{ Prefix Modifier "Thickened" (Tier: 3) — Defences, Armour, Energy Shield }
+44(39-50)% increased Armour and Energy Shield
+--------
+Corrupted
+"""
+
 UNIQUE = """Item Class: Body Armours
 Rarity: Unique
 Kaom's Heart

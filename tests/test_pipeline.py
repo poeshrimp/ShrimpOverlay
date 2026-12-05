@@ -293,7 +293,7 @@ class SearchPipeline(unittest.TestCase):
         row = next(r for r in st["rows"] if r["kind"] == "stat")
         self.assertEqual(row["id"], "implicit.stat_rarity")
         self.assertTrue(row["enabled"])
-        self.assertEqual(row["min"], 27)
+        self.assertEqual(row["min"], 30)                                # 30(25-30): a perfect roll is searched as perfect
         self.totals = [1]                                              # one listing: still the answer
         res = self.eng._search(st)
         self.assertEqual(len(self.bodies), 1)                           # no further "fallback" queries
@@ -309,7 +309,7 @@ class SearchPipeline(unittest.TestCase):
         self.assertEqual(len(self.bodies), 2)
         for b in self.bodies:
             self.assertIn("implicit.stat_rarity", self.stat_ids(b))     # the modifier is in every query
-        self.assertEqual(self.bodies[1]["query"]["stats"][0]["filters"][0]["value"]["min"], 21)
+        self.assertEqual(self.bodies[1]["query"]["stats"][0]["filters"][0]["value"]["min"], 24)          # 30 x 0.8
         self.assertEqual(res["total"], 0)
         self.assertEqual(res["confidence"], "none")
         self.assertIsNone(res["valuation"])                              # nothing to price: not a base price

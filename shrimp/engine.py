@@ -243,6 +243,7 @@ class Engine:
                     nm = f' "{mod["mod_name"]}"' if mod.get("mod_name") else ""
                     m["tier_shown"] = (f"T{mod['tier']}" if mod.get("tier") else "") + nm
                 m["affix_shown"] = mod.get("affix")
+                m["tier"], m["rolls"] = mod.get("tier"), mod.get("rolls") or []
                 matched.append(m)
             elif _looks_like_mod(mod["text"]):
                 unmatched.append(mod["text"])

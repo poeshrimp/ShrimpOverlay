@@ -164,7 +164,8 @@ def compute(matched, index, unique=False, corrupted=False):
         row = {"kind": "pseudo", "id": hit[0], "text": hit[1], "value": value, "pseudo": True, "variants": {},
                "enabled": enabled, "section": "Combined", "min_default": int(value * 0.9) if value >= 10
                else round(value * 0.9, 1), "sort": (-1, len(rows)),
-               "sources": [m.get("raw") or m.get("text") for m, _ in sources], "_rule": rule}
+               "sources": [m.get("raw") or m.get("text") for m, _ in sources], "_rule": rule,
+               "_src": {id(m) for m, _ in sources}}
         rows.append(row)
         applied.append((rule, sources))
         if rule.get("replaces") and rule["replaces"] in by_group:

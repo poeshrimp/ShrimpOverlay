@@ -37,6 +37,10 @@ influences, fractured / synthesised, implicit / crafted / enchant modifiers, ite
 * **Combined stats**: resistances, attributes, life and mana (Strength / Intelligence included), energy shield, speed, crit, damage
   types, regeneration and leech are added up into the trade site's totals, so any item with the same total matches. The single
   modifiers stay listed ("in total") with their tier.
+* **Tiers and rolls**: the game copies each modifier's tier and the range that tier rolls in. Every row shows them
+  (`T2 "of the Panther" 38-42`) with where the roll sits in that range (`75%`, `perfect`). On rares the tier 1-2
+  modifiers are ticked by default (a combined total that holds one is ticked instead); a unique's minimum stays inside
+  its own range (the roll minus 10% of the range; a perfect roll searches for perfect ones).
 * A modifier also matches its stronger forms: an explicit mod accepts a fractured copy, a crafted mod an explicit one (badge `EXP+`;
   click it to search one form only).
 * **One listing per seller** (on by default) so a single price-fixer cannot fill the cheapest rows; optional "only listings newer than".
