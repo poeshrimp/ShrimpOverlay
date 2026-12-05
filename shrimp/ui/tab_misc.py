@@ -471,7 +471,8 @@ class SettingsTab(tk.Frame):
         for text, cmd in (("Show last clipboard text", self.show_clipboard), ("Copy report", self.copy_report),
                           ("Open folder", lambda: os.startfile(TMP) if hasattr(os, "startfile") else None)):
             Button(bar, text, cmd, kind="glass", height=26, size=8).pack(side="left", padx=(0, 6))
-        _lbl(b, f"Shrimp Overlay {VERSION}  \u00b7  not affiliated with Grinding Gear Games", T.DIM, 8).pack(pady=16)
+        _lbl(b, f"Shrimp Overlay {VERSION}  \u00b7  not affiliated with or endorsed by Grinding Gear Games in any way",
+             T.DIM, 8, wraplength=520).pack(pady=16)
 
     # -- updates ----------------------------------------------------------------------------------------------
     def update_changed(self):
