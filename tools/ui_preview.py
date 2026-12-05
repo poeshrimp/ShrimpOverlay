@@ -225,6 +225,10 @@ def main(out):
     eng = Engine(cfg, app)
     app.engine = eng
     mock_ninja(eng)
+    from shrimp import gameicons as GI                 # the trade site's static items the icon rows look up
+    eng.static = {nm: {"id": nm, "image": f"/gen/image/preview/{nm.replace(' ', '_')}.png"}
+                  for nm in list(GI.MECHANIC_ITEMS.values()) + [f"map (tier {t})" for t in range(1, 17)]
+                  + [n for _k, _l, n in GI.SPECIAL_MAPS]}
     eng.drops = {"The Doctor": {"areas": ["Strand", "Tower"], "stack": 8, "monsters": ["Atziri"], "text": "Drops from bosses", "min_level": 68, "max_level": None},
                  "Humility": {"areas": ["Jungle Valley"], "stack": 9, "monsters": [], "text": "", "min_level": 1, "max_level": None}}
     host = app.content
@@ -272,6 +276,10 @@ def main(out):
                     rt._clicked(row, None)
                     rt._clicked(row, None)
             rt.min_vars["quantity"].set("80")
+            for t in (14, 15, 16):
+                rt._tier_clicked(rt.tier_btns[t])
+            rt.special_chips["blighted"].on = True
+            rt._special("blighted", True)
             app.root.update()
         if key == "cards":
             app.tabs["cards"].set_view("map")

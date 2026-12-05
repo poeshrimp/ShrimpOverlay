@@ -692,6 +692,30 @@ MECHANICS = [
 
 BY_ID = {m["id"]: m for m in MECHANICS}
 STRATEGIES = {s["id"]: dict(s, mechanic=m["id"]) for m in MECHANICS for s in m["strategies"]}
+
+# Which maps a strategy runs, where its own text says so: (lowest tier, highest tier, special map key or "").
+# Everything else is a T16 strategy. Special keys are gameicons.SPECIAL_MAPS'.
+MAP_TIERS = {
+    "essence_yellow": (6, 7, ""),           # "Scoured tier 6-7 Strand"
+    "ultimatum_survive": (11, 16, ""),      # "Red maps"
+    "ore_gold": (6, 16, ""),                # "Alch-and-go T6-16"
+    "merc_fast": (1, 16, ""),               # "cheap simple maps", any tier
+    "sustain_shaping": (1, 16, ""),         # the climb from white maps
+    "sustain_maven": (14, 16, "guardian"),  # "T14-16 maps, Guardian maps"
+    "boss_nightmare": (16, 16, "nightmare"),
+    "blight_essence": (16, 16, "blighted"),  # "Run Blighted Maps"
+}
+
+
+def map_tiers(strategy):
+    """-> {"lo", "hi", "special", "label"} for a strategy (dict or id)."""
+    sid = strategy if isinstance(strategy, str) else (strategy or {}).get("id")
+    lo, hi, special = MAP_TIERS.get(sid, (16, 16, ""))
+    label = f"T{lo}" if lo == hi else "any tier" if (lo, hi) == (1, 16) else f"T{lo}-{hi}"
+    if special:
+        label = {"nightmare": "Nightmare maps", "guardian": f"{label} + Guardian maps",
+                 "blighted": "Blighted maps"}.get(special, label)
+    return {"lo": lo, "hi": hi, "special": special, "label": label}
 _TREES = {}
 
 

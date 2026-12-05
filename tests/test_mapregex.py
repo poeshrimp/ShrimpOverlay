@@ -146,7 +146,8 @@ class Saved(unittest.TestCase):
         s.set_min("quantity", "90%")
         s.set_min("rarity", "abc")
         d = s.to_cfg()
-        self.assertEqual(d, {"avoid": ["b"], "want": ["c"], "want_all": False, "mins": {"quantity": 90}})
+        self.assertEqual(d, {"avoid": ["b"], "want": ["c"], "want_all": False, "mins": {"quantity": 90},
+                             "tiers": [], "specials": []})
         t = M.Selection(Build.F).from_cfg(dict(d, avoid=["b", "gone"], mins={"quantity": 90, "bogus": 5}))
         self.assertEqual((t.to_cfg(), t.regex()), (d, s.regex()))
 
@@ -154,6 +155,45 @@ class Saved(unittest.TestCase):
         self.assertTrue(all("cursed" in f["text"].lower() and "vulner" in f["text"].lower()
                             for f in M.search(FAMS, "vulner cursed")))
         self.assertEqual(len(M.search(FAMS, "")), len(FAMS))
+
+
+
+class TierIcons(unittest.TestCase):
+    def test_tier_terms(self):
+        cases = {(16,): '"tier: 16"', (14, 15, 16): '"tier: 1[4-6]"', (6, 7): '"tier: [67]"',
+                 (2, 3, 4, 6, 10, 12): '"tier: ([2-46]|1[02])"', (5, 9, 16): '"tier: ([59]|16)"'}
+        for ts, want in cases.items():
+            self.assertEqual(M.tier_term(ts), (want, []), ts)
+        self.assertEqual(M.tier_term(range(1, 17)), ("", []))          # all = no filter
+        self.assertEqual(M.tier_term(()), ("", []))
+
+    def test_tier_one_is_ambiguous(self):
+        term, probs = M.tier_term([1])
+        self.assertEqual(term, '"tier: 1"')
+        self.assertTrue(probs and "T10" in probs[0])
+        self.assertEqual(M.tier_term([1] + list(range(10, 17))), ('"tier: 1"', []))
+
+    def test_terms_match_only_their_tiers(self):
+        import re
+        for ts in [(16,), (6, 7), (2, 3, 4, 6, 10, 12), (5, 9, 16), (11, 12, 13, 14, 15, 16)]:
+            rx = re.compile(M.tier_term(ts)[0].strip('"'), re.I)
+            got = {t for t in range(1, 18) if rx.search(f"Map Tier: {t}")}
+            self.assertEqual(got, set(ts), ts)
+
+    def test_build_and_save(self):
+        s = M.Selection(Build.F)
+        s.toggle_tier(16); s.toggle_tier(15); s.toggle_special("blighted"); s.toggle_special("nightmare")
+        rx, probs = s.regex()
+        self.assertEqual(rx, '"tier: 1[56]" "nightmare|blighted"')
+        t = M.Selection(Build.F).from_cfg(dict(s.to_cfg(), tiers=[15, 16, 99, "x"], specials=["blighted",
+                                                                                              "nightmare", "bogus"]))
+        self.assertEqual(t.regex(), (rx, probs))
+        s.clear()
+        self.assertEqual((s.tiers, s.specials, s.regex()[0]), (set(), set(), ""))
+
+    def test_special_words_hit_no_modifier(self):
+        for w in M.SPECIAL_TOKENS.values():
+            self.assertFalse([f for f in FAMS.values() if w in f["text"].lower()], w)
 
 
 if __name__ == "__main__":

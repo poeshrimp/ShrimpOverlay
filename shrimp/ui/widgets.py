@@ -249,6 +249,62 @@ def shown(w):
     return True
 
 
+class IconLabel(tk.Label):
+    """A game icon (CDN url) in a label: a neutral tile until the picture is on disk / decoded, then the picture."""
+
+    def __init__(self, parent, icons, url, size=20, bg=None, **kw):
+        super().__init__(parent, bg=bg or parent.cget("bg"), bd=0, highlightthickness=0, **kw)
+        self.icons, self.url, self.size = icons, url, T.px(size)
+        self._ph = None
+        self._set(None)
+        self.refresh()
+
+    def _set(self, ph):
+        if ph is None:
+            ph = fx.cached_photo(("ph", self.size, T.MUTED), lambda: gfx.placeholder_icon(self.size, T.MUTED))
+        self._ph = ph
+        if ph is not None:
+            self.configure(image=ph)
+        else:
+            self.configure(width=self.size, height=self.size)
+
+    def refresh(self):
+        ph = self.icons.photo(self.url, self.size, on_ready=self._ready, lazy=True) if self.icons else None
+        if ph is not None:
+            self._set(ph)
+
+    def _ready(self):
+        try:
+            if self.winfo_exists():
+                self.refresh()
+        except tk.TclError:
+            pass
+
+
+def game_icon(parent, app, url, size=20, **kw):
+    """IconLabel for `url`, or None when there is no url (no made-up picture: the caller shows nothing)."""
+    if not url:
+        return None
+    return IconLabel(parent, getattr(app, "icons", None), url, size, **kw)
+
+
+def icon_chip(parent, app, text, url, on=False, command=None, color=T.GOLD, size=16, height=24):
+    """A Chip with a game icon left of the text when there is a url (a plain Chip otherwise)."""
+    c = Chip(parent, text, on, command, color, height, icon=size if url else 0)
+    icons = getattr(app, "icons", None)
+    if url and icons:
+        px = T.px(size)
+
+        def ready():
+            try:
+                if c.winfo_exists():
+                    c.set_icon(icons.photo(url, px, lazy=False))
+            except tk.TclError:
+                pass
+        c.set_icon(icons.photo(url, px, on_ready=ready, lazy=True))
+    return c
+
+
 def draw_sparkline(cv, x, y, w, h, series, color=None):
     """Tiny line chart inside a canvas rectangle."""
     if not series or len(series) < 2:

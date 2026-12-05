@@ -232,13 +232,15 @@ class Button(_Animated):
 class Chip(_Animated):
     """Pill toggle. Off = outlined, on = tinted with the chip's colour."""
 
-    def __init__(self, master, text, on=False, command=None, color=T.GOLD, height=24):
+    def __init__(self, master, text, on=False, command=None, color=T.GOLD, height=24, icon=0):
         self._text = text
         self.on, self.command = on, command
         self.color = gfx.rgb(color)
         self._color_hex = color
         self.h = T.px(height)
-        self.w = text_width(text, 8, True) + T.px(26)
+        self._isz = T.px(icon) if icon else 0           # room for a game icon left of the text (set_icon)
+        self._icon_ph = None
+        self.w = self._width()
         super().__init__(master, width=self.w, height=self.h, bg=master.cget("bg"), highlightthickness=0, bd=0,
                          cursor="hand2")
         self.fl = Fluid()
@@ -249,6 +251,7 @@ class Chip(_Animated):
         self._photo = None
         self._img = self.create_image(0, 0, anchor="nw")
         self._txt = self.create_text(self.w / 2, self.h / 2, text=text, font=(T.FONT, 8, "bold"))
+        self._ico = self.create_image(T.px(9), self.h / 2, anchor="w") if self._isz else None
         self.bind("<Button-1>", self._toggle)
         self.bind("<Enter>", self._enter)
         self.bind("<Leave>", self._leave)
@@ -257,7 +260,7 @@ class Chip(_Animated):
     def configure(self, cnf=None, **kw):
         if "text" in kw:
             self._text = kw.pop("text")
-            self.w = text_width(self._text, 8, True) + T.px(26)
+            self.w = self._width()
             super().configure(width=self.w)
         for k in ("fg", "bg", "highlightbackground", "highlightthickness"):
             kw.pop(k, None)
@@ -268,6 +271,15 @@ class Chip(_Animated):
 
     def cget(self, key):
         return self._text if key == "text" else super().cget(key)
+
+    def _width(self):
+        return text_width(self._text, 8, True) + T.px(26) + (self._isz + T.px(4) if self._isz else 0)
+
+    def set_icon(self, ph):
+        """Show a picture (PhotoImage of about the `icon` size) left of the text."""
+        if self._ico is not None and ph is not None:
+            self._icon_ph = ph
+            self.itemconfigure(self._ico, image=ph)
 
     def _toggle(self, _e):
         self.on = not self.on
@@ -316,7 +328,7 @@ class Chip(_Animated):
             self.itemconfigure(self._img, image=ph)
         off = T.blend(T.MUTED, T.TEXT, 0.4 * hv)
         self.itemconfigure(self._txt, text=self._text, fill=T.blend(off, self._color_hex, f))
-        self.coords(self._txt, self.w / 2, self.h / 2)
+        self.coords(self._txt, self.w / 2 + ((self._isz + T.px(4)) / 2 if self._isz else 0), self.h / 2)
 
 
 # -- check box ------------------------------------------------------------------------------------------------------------------

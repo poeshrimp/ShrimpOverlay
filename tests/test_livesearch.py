@@ -127,6 +127,25 @@ class FromRegex(unittest.TestCase):
                                                                  "disabled": False})
 
 
+class MapsFromRegex(unittest.TestCase):
+    def sel(self, tiers=(), specials=()):
+        s = mapregex.Selection({})
+        s.tiers, s.specials = set(tiers), set(specials)
+        return s
+
+    def test_tiers_and_specials(self):
+        self.assertEqual(LS.maps_from_regex(self.sel()), {"tier": None, "blighted": "", "special": "", "notes": []})
+        m = LS.maps_from_regex(self.sel([14, 15, 16], ["blighted"]))
+        self.assertEqual((m["tier"], m["blighted"], m["notes"]), ((14, 16), "blighted", []))
+        self.assertEqual(LS.maps_from_regex(self.sel(specials=["ravaged"]))["blighted"], "uber")
+        self.assertEqual(LS.maps_from_regex(self.sel(specials=["nightmare"]))["special"], "nightmare")
+
+    def test_what_the_trade_site_cannot_take_is_said(self):
+        m = LS.maps_from_regex(self.sel([6, 8], ["blighted", "ravaged", "guardian"]))
+        self.assertEqual((m["tier"], m["blighted"]), ((6, 8), ""))
+        self.assertEqual(len(m["notes"]), 3)                  # gap, both blight kinds, guardian
+
+
 class Store(unittest.TestCase):
     def test_add_open_remove_persist(self):
         path = os.path.join(tempfile.mkdtemp(), "live.json")
@@ -331,6 +350,22 @@ class Tab(unittest.TestCase):
             LS.open_live = orig
         self.assertEqual(got, [{"live": False}])
         self.assertEqual(self.store.items, [])               # a plain search is not kept
+
+    def test_regex_tab_tiers_reach_the_map_search(self):
+        class RT:
+            sel = mapregex.Selection({})
+        RT.sel.tiers, RT.sel.specials = {6, 7}, {"blighted"}
+        self.app.tabs["regex"] = RT()
+        self.tab._vars["use_regex"] = __import__("tkinter").BooleanVar(value=True)
+        self.tab._vars["use_regex"].get = lambda: True
+        b = self.tab._map_body()
+        mf = b["query"]["filters"]["map_filters"]["filters"]
+        self.assertEqual(mf["map_tier"], {"min": 6, "max": 7})
+        self.assertIn("map_blighted", mf)
+        self.assertTrue(self.tab._map_what().startswith("T6-7"))
+        self.tab._vars["use_regex"].get = lambda: False         # off: the tier boxes again
+        mf = self.tab._map_body()["query"]["filters"]["map_filters"]["filters"]
+        self.assertEqual(mf["map_tier"], {"min": 16, "max": 17})
 
     def test_warrant_mod_picking_and_scan(self):
         self.tab._scan_cache = LS.ScanCache(os.path.join(tempfile.mkdtemp(), "s.json"))

@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from .. import ninja as nj
-from .. import radar, trends
+from .. import gameicons, radar, trends
 from . import theme as T
 from .fx import Button, Chip
 from .widgets import RowTable, TrendGraph, card, shown
@@ -84,8 +84,8 @@ class TrendsTab(tk.Frame):
                            dict(key="price", title="PRICE", w=70, kind="num"),
                            dict(key="chg", title="24H", w=66, kind="pct"),
                            dict(key="series", title="7 DAYS", w=84, kind="spark")]
-        self.mech_cols = [dict(key="name", title="MECHANIC", w=128, kind="text"),
-                          dict(key="top", title="MOST VALUABLE DROP", w=214, kind="text", muted=True),
+        self.mech_cols = [dict(key="name", title="MECHANIC", w=158, kind="item"),
+                          dict(key="top", title="MOST VALUABLE DROP", w=184, kind="text", muted=True),
                           dict(key="chg24", title="24H", w=56, kind="pct"),
                           dict(key="chg", title="7D", w=60, kind="pct"),
                           dict(key="series", title="7 DAYS", w=78, kind="spark")]
@@ -306,10 +306,12 @@ class TrendsTab(tk.Frame):
             empty = "No item moved that way with these settings." if lists else "Loading prices from poe.ninja..."
         else:
             rows = []
+            static = getattr(eng, "static", None) if eng else None
             for m in trends.mechanics(lists, sort=self.mech_sort):
                 i0 = m["items"][0]
-                top = f"{i0['name'][:26]}{'…' if len(i0['name']) > 26 else ''}  {_short(i0['chaos'])}"
+                top = f"{i0['name'][:22]}{'…' if len(i0['name']) > 22 else ''}  {_short(i0['chaos'])}"
                 rows.append({"_id": m["key"], "name": m["label"], "top": top, "chg24": m["change_24h"],
+                             "icon": gameicons.mechanic(static, m["key"]) or i0.get("icon"),
                              "chg": m["change_7d"], "series": m["series"], "_mech": m})
             self.table.set_rows(rows, keep_selection=True)
             empty = "Loading prices from poe.ninja..."

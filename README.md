@@ -118,15 +118,18 @@ Each kind of item starts with the filters that decide its price:
   options to pick on notables that have them (Blended Realities, Path of Worship ...). Zoom with the wheel, drag to
   move, click a node to take it (with its path) or drop it; your picks are kept per strategy. *Maps* lists the atlas
   maps sorted by layout, density, boss or card value (L / D / B); click one for its boss, neighbours and the strategies it suits.
-  Strategies are summarised from public guides (linked on each); the ratings are of the map itself.
-* **Map regex** - click map modifiers red (never run it) or green (want it), set minimum quantity / rarity / pack
-  size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
+  Strategies are summarised from public guides (linked on each); the ratings are of the map itself. Mechanics carry
+  their game icon, and each strategy shows the map tier it runs (white / yellow / red map art; Nightmare, Blighted and
+  Guardian maps where the strategy uses them).
+* **Map regex** - pick map tiers from a row of map icons laid out like the map stash tab (T1-T16, shift-click for a
+  range) and special maps (Nightmare, Shaper Guardian, Blighted, Blight-ravaged), click map modifiers red (never run
+  it) or green (want it), set minimum quantity / rarity / pack size, and copy the string into the stash or map device search box (Ctrl+F). The length is shown against the game's
   250-character limit, and picks can be saved as presets. Each modifier gets the shortest piece of its text that no
   other map modifier or map implicit contains, so a short string still hits only the lines you picked. Map implicits
   (Originator's Memories for the "T16.5" maps, Delirious, influence, area contents), the 3.30 rare-only suffixes
   (buried Sentinels, Mirage, Viridian Wildwood, Evocators, Mirror of Delirium) and Delirium reward types are in the
   list, and a **Delirious** range (min and max) handles the random share a Delirium Orb rolls.
-* **Live search** - build a trade search here and open it live on the trade site in your browser, where new listings
+* **Search** (live search inside it) - build a trade search here and open it live on the trade site in your browser, where new listings
   that match show up (and chime) as they are listed. Maps: tier, quantity / rarity / pack size, atlas drops, a
   Delirious range and reward type, Originator / Nightmare maps, blighted, corrupted, and the Map regex tab's picks.
   Also **mercenary warrants** - pick the mercenary, then click the skills and supports it must have; *Scan market*

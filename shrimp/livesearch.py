@@ -304,6 +304,29 @@ def from_regex(selection, entries):
     return want, avoid, selection.want_all, props, m1 + m2
 
 
+def maps_from_regex(selection):
+    """The Regex tab's tier / special-map icons as map-search settings:
+    -> {"tier": (lo, hi) or None, "blighted": "" | "blighted" | "uber", "special": "" | "nightmare", "notes": [...]}.
+    The trade site takes one tier range, so picked tiers with gaps are searched as lowest..highest (said in notes)."""
+    tiers = sorted(getattr(selection, "tiers", ()) or ())
+    sp = set(getattr(selection, "specials", ()) or ())
+    notes = []
+    tier = (tiers[0], tiers[-1]) if tiers else None
+    if tiers and tiers[-1] - tiers[0] + 1 != len(tiers):
+        notes.append(f"tiers {', '.join(map(str, tiers))} searched as T{tiers[0]}-{tiers[-1]}")
+    blighted = ""
+    if "blighted" in sp and "ravaged" in sp:
+        notes.append("Blighted and Blight-ravaged together: searched as any map (one blight filter only)")
+    elif "blighted" in sp:
+        blighted = "blighted"
+    elif "ravaged" in sp:
+        blighted = "uber"
+    special = "nightmare" if "nightmare" in sp else ""
+    if "guardian" in sp:
+        notes.append("Shaper Guardian maps have no map filter here, left out")
+    return {"tier": tier, "blighted": blighted, "special": special, "notes": notes}
+
+
 def reward_types(entries):
     """[(stat id, "Currency"), ...] - the Delirium reward types the trade site's stat list has, by name."""
     out = []

@@ -8,11 +8,12 @@ import webbrowser
 
 from .. import atlas_guide as G
 from .. import divcards
+from .. import gameicons as GI
 from ..config import save_config
 from ..ninja import key
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import ScrollFrame, card, section_label, shown
+from .widgets import ScrollFrame, card, game_icon, icon_chip, section_label, shown
 
 VIEWS = (("strategies", "Strategies"), ("maps", "Maps"))
 NICHE = "niche"                     # the pseudo-mechanic chip that lists every niche strategy
@@ -72,6 +73,10 @@ class AtlasTab(tk.Frame):
     def eng(self):
         return self.app.engine
 
+    @property
+    def static(self):
+        return getattr(self.eng, "static", None) if self.eng else None
+
     def maps(self):
         return G.atlas_maps(getattr(self.eng, "divcards", None) if self.eng else None)
 
@@ -109,7 +114,8 @@ class AtlasTab(tk.Frame):
 
     def rebuild(self, force=False):
         maps = self.maps()
-        sig = (self.view, self.mech, self.sort, tuple(sorted(self.filters)), self.open_map, len(maps))
+        sig = (self.view, self.mech, self.sort, tuple(sorted(self.filters)), self.open_map, len(maps),
+               bool(self.static))
         if sig == self._drawn and not force:
             return
         self._drawn = sig
@@ -138,13 +144,15 @@ class AtlasTab(tk.Frame):
         chips = tk.Frame(self.body, bg=T.GLASS)
         chips.pack(fill="x", padx=12, pady=(4, 0))
         line, used = None, 99
+        st = self.static
         for m in G.MECHANICS:
-            if used + len(m["name"]) > 62:
+            url = GI.mechanic(st, m["id"])
+            if used + len(m["name"]) + (3 if url else 0) > 62:
                 line, used = tk.Frame(chips, bg=T.GLASS), 0
                 line.pack(fill="x", anchor="w", pady=1)
-            used += len(m["name"]) + 5
-            Chip(line, m["name"], m["id"] == self.mech, lambda on, k=m["id"]: self.set_mech(k), T.GOLD).pack(
-                side="left", padx=(0, 4))
+            used += len(m["name"]) + 5 + (3 if url else 0)
+            icon_chip(line, self.app, m["name"], url, m["id"] == self.mech, lambda on, k=m["id"]: self.set_mech(k),
+                      T.GOLD).pack(side="left", padx=(0, 4))
         Chip(line, "★ Niche", self.mech == NICHE, lambda on: self.set_mech(NICHE), T.CYAN).pack(side="left", padx=(0, 4))
         cv = self.card_values()
         if self.mech == NICHE:
@@ -161,6 +169,9 @@ class AtlasTab(tk.Frame):
             r = tk.Frame(syn, bg=T.GLASS2)
             r.pack(fill="x", pady=1)
             other = G.BY_ID.get(s["with"])
+            ic = game_icon(r, self.app, GI.mechanic(self.static, s["with"]), 18)
+            if ic is not None:
+                ic.pack(side="left", anchor="n", padx=(0, 4))
             nm = _lbl(r, other["name"] if other else s["with"], T.GOLD, 9, True, cursor="hand2")
             nm.pack(side="left", anchor="n")
             nm.bind("<Button-1>", lambda e, k=s["with"]: self.set_mech(k) if k in G.BY_ID else None)
@@ -169,16 +180,39 @@ class AtlasTab(tk.Frame):
         for st in mech["strategies"]:
             self._strategy_card(mech, st, maps, cv)
 
+    def _map_icons(self, plan):
+        """Icon urls for a strategy's maps: the special map, else its lowest and (other colour) highest tier."""
+        st = self.static
+        if plan["special"] and plan["special"] != "guardian":
+            return [GI.special(st, plan["special"])]
+        tiers = [plan["lo"]] + ([plan["hi"]] if GI.tier_band(plan["hi"]) != GI.tier_band(plan["lo"]) else [])
+        out = [GI.map_tier(st, t) for t in tiers]
+        if plan["special"] == "guardian":
+            out.append(GI.special(st, "guardian"))
+        return out
+
     def _strategy_card(self, mech, st, maps, cv, title=None):
         c = self._card(title or st["name"])
         badges = tk.Frame(c, bg=T.GLASS2)
         badges.pack(fill="x", pady=(0, 4))
+        if title:                                          # the niche list: say which mechanic it is
+            ic = game_icon(badges, self.app, GI.mechanic(self.static, mech["id"]), 18)
+            if ic is not None:
+                ic.pack(side="left", padx=(0, 6))
         _lbl(badges, G.TIERS.get(st.get("tier"), ""), getattr(T, TIER_COLOR.get(st.get("tier"), "GOLD")), 8,
              True).pack(side="left")
         if st.get("niche"):
             _lbl(badges, "★ niche", T.CYAN, 8, True).pack(side="left", padx=(8, 0))
         if st.get("threads"):
             _lbl(badges, "Threads: " + st["threads"], T.MUTED, 8).pack(side="left", padx=(10, 0))
+        plan = G.map_tiers(st)
+        _lbl(badges, plan["label"], T.TEXT, 8, True).pack(side="right")
+        icons = [u for u in self._map_icons(plan) if u]
+        for u in reversed(icons):
+            ic = game_icon(badges, self.app, u, 20)
+            if ic is not None:
+                ic.pack(side="right", padx=(0, 3))
+        row_icon = icons[-1] if icons else None
         _lbl(c, st["summary"], T.TEXT, 9, anchor="w", justify="left", wraplength=540).pack(fill="x")
         for step in st["how"]:
             _lbl(c, "•  " + step, T.MUTED, 8, anchor="w", justify="left", wraplength=530).pack(fill="x", padx=(6, 0))
@@ -190,6 +224,9 @@ class AtlasTab(tk.Frame):
             for m, score, why in G.best_maps(maps, st, cv, n=5):
                 r = tk.Frame(c, bg=T.GLASS2, cursor="hand2")
                 r.pack(fill="x")
+                ic = game_icon(r, self.app, row_icon, 16)
+                if ic is not None:
+                    ic.pack(side="left", padx=(0, 4))
                 nm = _lbl(r, m["name"], T.TEXT, 9, True)
                 nm.pack(side="left")
                 rt = m.get("rating") or {}
@@ -305,10 +342,17 @@ class AtlasTab(tk.Frame):
     def _map_row(self, parent, m, cv):
         r = tk.Frame(parent, bg=T.GLASS2, cursor="hand2")
         r.pack(fill="x", pady=1)
+        parts = []
+        lv = [x for x in (m.get("levels") or ()) if x]
+        # the lowest tier the map comes in (nearly all reach T16): white / yellow / red art
+        ic = game_icon(r, self.app, GI.map_tier(self.static, GI.tier_from_level(min(lv))) if lv else None, 16)
+        if ic is not None:
+            ic.pack(side="left", padx=(0, 4))
+            parts.append(ic)
         nm = _lbl(r, m["name"], T.GOLD if m["name"] == self.open_map else T.TEXT, 9, True, width=18, anchor="w")
         nm.pack(side="left")
         rt = m.get("rating") or {}
-        parts = [nm]
+        parts.append(nm)
         for k in ("layout", "density", "boss"):
             v = rt.get(k)
             w = _lbl(r, f"{k[0].upper()} {v if v is not None else '-'}", rating_color(v) if v is not None else T.DIM, 8,
@@ -335,10 +379,13 @@ class AtlasTab(tk.Frame):
     def _map_detail(self, parent, m, cv):
         d = tk.Frame(parent, bg=T.GLASS3)
         d.pack(fill="x", padx=(12, 2), pady=(0, 4))
-        lv = m.get("levels") or []
+        lv = [x for x in (m.get("levels") or ()) if x]
         if lv:
-            _lbl(d, "Area level " + "-".join(str(x) for x in (lv[0], lv[-1]) if x) if len(lv) > 1 else f"Area level {lv[0]}",
-                 T.DIM, 8, anchor="w").pack(fill="x", padx=8, pady=(4, 0))
+            lo, hi = min(lv), max(lv)
+            t1, t2 = GI.tier_from_level(lo), GI.tier_from_level(hi)
+            _lbl(d, (f"Area level {lo}-{hi}" if hi != lo else f"Area level {lo}")
+                 + (f"  (T{t1}-{t2})" if t2 != t1 else f"  (T{t1})"), T.DIM, 8, anchor="w").pack(fill="x", padx=8,
+                                                                                               pady=(4, 0))
         if m.get("boss_note"):
             _lbl(d, "Boss: " + m["boss_note"], T.TEXT, 8, anchor="w", justify="left", wraplength=500).pack(
                 fill="x", padx=8, pady=(4, 0))

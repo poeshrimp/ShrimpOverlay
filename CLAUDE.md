@@ -20,7 +20,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   listed, unticked); `filters.py` which filters exist / are ticked by default (`empty_affix_rows` = open prefix / suffix slots from `itemtext` `affix_count`; `item_rules` = per item type: uniques, weapons vs DPS,
   white bases, cluster / timeless / Watcher's Eye, maps / logbooks) + `or_ids` (explicit|fractured, crafted|explicit|fractured); `trade.py` query building (`stat_filter`: "id|option" stats such as anoints / cluster enchants go as options) + search/fetch + valuation (catalogues refresh every 3 days); `engine.py` the pipeline
   (state building, `_search`, history snapshots; unidentified uniques: `unid_candidates` / `pick_unid`, never "any unique on the base"); `ninja.py` poe.ninja economy (+ negative cache for categories that do not exist);
-  `icons.py`, `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
+  `icons.py`, `gameicons.py` (mechanic / map tier / special map -> static item art, none when no fitting item), `gamedata.py`, `scry.py` (poewiki card sources for the card panel); `divcards.py` Div card explorer model
   (Maps of Exile cards/maps + wraeclast.cards league weights, value per map, outlier rule); `trends.py` biggest movers (24h/7d from poe.ninja's daily series, thin markets left out) + per-mechanic
   loot index (price-weighted, never drops per hour); `watch.py` poe.watch (get2 uniques, bases, vestigial-mods; corrupted implicits come from our own trade search,
   `engine.scan_corruptions`); `dust.py` Thaumaturgic Dust per unique (our own table of the game's
@@ -83,7 +83,9 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * poe.ninja's API type name for **Threads** (3.30 replaced Scarabs): `ninja.THREAD_API_NAMES` tries several; confirm which works and pin it.
 * The divination-card inventory icon URL: learned from the trade static data at start-up; `icons.DEFAULT_CARD_ICON` is only a fallback.
 * Map regex: the game's search-box limit is taken as 250 characters (`mapregex.MAX_LEN`) and the tokens have only been
-  checked against RePoE text, not in the game.
+  checked against RePoE text, not in the game. The tier term (`"tier: 1[4-6]"` on the "Map Tier: N" line) and the
+  special-map words (`mapregex.SPECIAL_TOKENS`: nightmare / guardian / blighted / ravaged in the item name) are unchecked
+  too; "tier: 1" also hits T10-16 (said in the tab).
 * The Windows release workflow and the silent update hand-over have not run end to end yet (the hand-over command itself was checked
   on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
 * Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself.

@@ -39,6 +39,11 @@ start - free, local, no accounts.
   (core, map clusters, strategy fill, mechanic notables, general juice, then useful small passives);
   `choices_for` names the option per notable; click to take / drop, picks per strategy (`cfg["atlas_alloc"]`).
 * Next there: strategies for Torment / Sentinel / Harbinger once there are guides.
+* In 1.12.1 - icons (`gameicons.py`, art from the trade site's static items): mechanics in the Atlas chips / Trends
+  mechanics table, map tier per strategy (`atlas_guide.MAP_TIERS`, T16 by default), tier icons on the Maps view; the
+  Regex tab's map-stash style tier / special-map row (`mapregex.tier_term` / `special_term`, also taken by the Search
+  tab's map search via `livesearch.maps_from_regex`). "Live search" tab renamed "Search". No Thaumaturgic Dust icon:
+  it is not in the static data and no CDN path for it is known.
 * Map / stash tracker: dropped in 1.12.1. Without GGG's OAuth (new applications closed, December 2026) loot could only
   come from price checks or typed values - too tedious; players use Wealthy Exile for stash tracking. Revisit if GGG
   opens OAuth registration again (public client, account:stashes).

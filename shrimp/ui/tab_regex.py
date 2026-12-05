@@ -5,11 +5,12 @@ from __future__ import annotations
 
 import tkinter as tk
 
-from .. import clipboard, mapregex
+from .. import clipboard, gameicons, mapregex
 from ..config import save_config
+from . import fx, gfx
 from . import theme as T
 from .fx import Button, Chip
-from .widgets import ScrollFrame, card, make_entry, section_label
+from .widgets import ScrollFrame, card, icon_chip, make_entry, section_label
 
 MARK = {"": ("·", T.DIM), "avoid": ("✕", T.CORAL), "want": ("✓", T.EMERALD)}
 TINT = {"": None, "avoid": T.CORAL, "want": T.EMERALD}
@@ -56,6 +57,46 @@ class _Row(tk.Frame):
         self.tag.configure(bg=bg)
 
 
+class _TierToggle(tk.Frame):
+    """One map tier in the map-stash style row: the tier's map icon (its number is in the art; the number as text
+    until the icon is in), a golden glass frame when picked. Shift-click picks the range from the last click."""
+
+    SIZE = 26
+
+    def __init__(self, master, tier, url, icons, on_click):
+        super().__init__(master, bg=T.GLASS, cursor="hand2", padx=2, pady=2)
+        self.tier, self.on, self.icons, self.url = tier, False, icons, url
+        self.size = T.px(self.SIZE)
+        # a neutral tile with the number on it until the map icon is in (image mode keeps the size in pixels)
+        self._ph = fx.cached_photo(("ph", self.size, T.MUTED), lambda: gfx.placeholder_icon(self.size, T.MUTED))
+        self.lbl = tk.Label(self, text=str(tier), fg=T.MUTED, font=(T.FONT, 8, "bold"), bd=0, cursor="hand2",
+                            compound="center", **({"image": self._ph} if self._ph is not None else {}))
+        self.lbl.pack()
+        for w in (self, self.lbl):
+            w.bind("<Button-1>", lambda e: on_click(self, bool(e.state & 0x0001)))
+        self.load()
+        self.paint()
+
+    def load(self):
+        ph = self.icons.photo(self.url, self.size, on_ready=self._ready, lazy=True) if (self.icons and self.url)             else None
+        if ph is not None:
+            self._ph = ph
+            self.lbl.configure(image=ph, text="")
+
+    def _ready(self):
+        try:
+            if self.winfo_exists():
+                self.load()
+        except tk.TclError:
+            pass
+
+    def paint(self):
+        bg = T.blend(T.GLASS2, T.GOLD, 0.55) if self.on else T.GLASS
+        self.configure(bg=bg)
+        self.lbl.configure(bg=T.blend(T.GLASS2, T.GOLD, 0.25) if self.on else T.GLASS2,
+                           fg=T.GOLD if self.on else T.MUTED)
+
+
 class RegexTab(tk.Frame):
     def __init__(self, app, parent, fams=None):
         super().__init__(parent, bg=T.GLASS)
@@ -81,6 +122,8 @@ class RegexTab(tk.Frame):
         Button(bar, "Clear", self.clear, kind="glass", height=26, size=8, width=64).pack(side="right")
         self.copy_btn = Button(bar, "Copy", self.copy, kind="gold", height=26, size=8, width=80)
         self.copy_btn.pack(side="right", padx=(0, 6))
+
+        self._maps_row()
 
         opts = tk.Frame(self, bg=T.GLASS)
         opts.pack(fill="x", padx=12, pady=(4, 2))
@@ -143,11 +186,76 @@ class RegexTab(tk.Frame):
             r.paint()
             self.rows[fam["id"]] = r
         _lbl(self, "Left-click: red = never run it, green = want it. Right-click clears. Tokens are checked against every "
-                   "other map modifier and map implicit, so they only hit their own line.",
+                   "other map modifier and map implicit, so they only hit their own line. Tier icons: shift-click "
+                   "picks a range; none picked = every map.",
              T.DIM, 7, anchor="w", justify="left", wraplength=580).pack(fill="x", padx=12, pady=(2, 6))
         self._presets()
         self._filter()
         self._update()
+
+    # -- map stash style tier / special-map icons ---------------------------------------------------------------
+    def _maps_row(self):
+        eng = getattr(self.app, "engine", None)
+        static = getattr(eng, "static", None) if eng else None
+        icons = getattr(self.app, "icons", None)
+        row = tk.Frame(self, bg=T.GLASS)
+        row.pack(fill="x", padx=12, pady=(6, 0))
+        _lbl(row, "Tier", T.MUTED, 8, width=6, anchor="w").pack(side="left")
+        self.tier_btns = {}
+        self._last_tier = None
+        for t in mapregex.TIERS:
+            b = _TierToggle(row, t, gameicons.map_tier(static, t), icons, self._tier_clicked)
+            b.on = t in self.sel.tiers
+            b.paint()
+            b.pack(side="left", padx=(0, 1))
+            self.tier_btns[t] = b
+        row = tk.Frame(self, bg=T.GLASS)
+        row.pack(fill="x", padx=12, pady=(3, 0))
+        _lbl(row, "Special", T.MUTED, 8, width=6, anchor="w").pack(side="left")
+        self.special_chips = {}
+        for k, label, _name in gameicons.SPECIAL_MAPS:
+            c = icon_chip(row, self.app, label, gameicons.special(static, k), k in self.sel.specials,
+                          lambda on, k=k: self._special(k, on), T.GOLD, size=18, height=26)
+            c.pack(side="left", padx=(0, 4))
+            self.special_chips[k] = c
+
+    def on_show(self):
+        """Icons the trade site's static data was not loaded for yet when the tab was built."""
+        eng = getattr(self.app, "engine", None)
+        static = getattr(eng, "static", None) if eng else None
+        if not static:
+            return
+        for t, b in self.__dict__.get("tier_btns", {}).items():
+            if not b.url:
+                b.url = gameicons.map_tier(static, t)
+                b.load()
+
+    def _tier_clicked(self, btn, shift=False):
+        t = btn.tier
+        if shift and self._last_tier is not None:
+            lo, hi = sorted((self._last_tier, t))
+            want = self._last_tier in self.sel.tiers
+            for x in range(lo, hi + 1):
+                (self.sel.tiers.add if want else self.sel.tiers.discard)(x)
+        else:
+            self.sel.toggle_tier(t)
+        self._last_tier = t
+        self._sync_maps()
+        self._update()
+
+    def _special(self, k, on):
+        (self.sel.specials.add if on else self.sel.specials.discard)(k)
+        self._update()
+
+    def _sync_maps(self):
+        for t, b in self.__dict__.get("tier_btns", {}).items():
+            if b.on != (t in self.sel.tiers):
+                b.on = t in self.sel.tiers
+                b.paint()
+        for k, c in self.__dict__.get("special_chips", {}).items():
+            if c.on != (k in self.sel.specials):
+                c.on = k in self.sel.specials
+                c._style()
 
     # -- selection -------------------------------------------------------------------------------------------------
     def _clicked(self, row, force):
@@ -174,6 +282,7 @@ class RegexTab(tk.Frame):
         self.sel.clear()
         for v in self.min_vars.values():
             v.set("")
+        self._sync_maps()
         self._sync_rows()
 
     def _sync_rows(self):
@@ -267,6 +376,7 @@ class RegexTab(tk.Frame):
             v.set(str(self.sel.mins.get(key, "")))
         self.all_chip.on = self.sel.want_all
         self.all_chip._style()
+        self._sync_maps()
         self._sync_rows()
         self.app.status(f"Preset “{name}” loaded", "ok")
 

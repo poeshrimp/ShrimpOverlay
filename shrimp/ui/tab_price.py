@@ -1218,7 +1218,7 @@ class PriceTab(tk.Frame):
         mx = livesearch.suggest_max(val.get("realistic"), 0.85)
         live.add_from_price_check(st.get("display_name") or "Price check", res["body"],
                                   self._scope_text(st, res)[:120], mx)
-        self.app.status("Live search opened in the browser - kept in Live search > Saved", "info")
+        self.app.status("Live search opened in the browser - kept in Search > Saved", "info")
 
     def open_web(self):
         import webbrowser

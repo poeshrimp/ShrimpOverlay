@@ -148,15 +148,22 @@ class LiveTab(tk.Frame):
         if self._rewards:
             _lbl(row, "Reward type", T.MUTED, 8).pack(side="left")
             self._combo(row, "reward", ["any"] + [lbl for _, lbl in self._rewards], "any", 16)
-        rx = self._card("Modifiers from the Map regex tab")
+        rx = self._card("From the Map regex tab")
         want, avoid, want_all, props, missing = self._regex_parts()
-        self._vars.setdefault("use_regex", tk.BooleanVar(value=bool(want or avoid)))
+        mp = self._regex_maps()
+        has_maps = bool(mp and (mp["tier"] or mp["blighted"] or mp["special"] or mp["notes"]))
+        self._vars.setdefault("use_regex", tk.BooleanVar(value=bool(want or avoid or has_maps)))
         line = tk.Frame(rx, bg=T.GLASS2)
         line.pack(fill="x")
         Chip(line, "Use them", self._vars["use_regex"].get(), lambda on: self._vars["use_regex"].set(on),
              T.EMERALD).pack(side="left")
         txt = (f"{len(want)} wanted ({'all' if want_all else 'any'}), {len(avoid)} avoided"
-               if (want or avoid) else "nothing marked in the Map regex tab yet")
+               if (want or avoid) else "no modifiers marked" if has_maps else "nothing marked in the Map regex tab yet")
+        if mp and mp["tier"]:
+            lo, hi = mp["tier"]
+            txt += f"  ·  T{lo}" + (f"-{hi}" if hi != lo else "") + " (instead of the tier boxes)"
+        if mp and (mp["blighted"] or mp["special"]):
+            txt += "  ·  " + {"blighted": "Blighted", "uber": "Blight-ravaged"}.get(mp["blighted"], "")                 + ("Nightmare" if mp["special"] else "")
         if props:
             txt += "  ·  " + ", ".join(f"{k.replace('map_', '').replace('packsize', 'pack')} ≥ {v}%"
                                        for k, v in props.items())
@@ -164,6 +171,9 @@ class LiveTab(tk.Frame):
         if missing:
             _lbl(rx, f"{len(missing)} not on the trade site, left out: " + "; ".join(missing[:3]), T.AMBER, 8,
                  anchor="w", justify="left", wraplength=520).pack(fill="x", pady=(4, 0))
+        if mp and mp["notes"]:
+            _lbl(rx, "; ".join(mp["notes"]), T.AMBER, 8, anchor="w", justify="left", wraplength=520).pack(
+                fill="x", pady=(4, 0))
         p = self._card("Price")
         self._price_row(p, "tip: a max under the usual price catches bulk sellers' cheap ones")
         self._actions(p, self._map_body, "maps", self._map_what)
@@ -189,6 +199,14 @@ class LiveTab(tk.Frame):
             return [], [], True, {}, []
         return LS.from_regex(sel, idx.entries)
 
+    def _regex_maps(self):
+        rt = self.app.tabs.get("regex") if hasattr(self.app, "tabs") else None
+        sel = getattr(rt, "sel", None) if rt is not None else None
+        return LS.maps_from_regex(sel) if sel is not None else None
+
+    def _use_regex(self):
+        return self._vars.get("use_regex") is not None and self._vars["use_regex"].get()
+
     def _map_body(self):
         blight = {"blighted": "blighted", "uber blighted": "uber", "not blighted": "no"}.get(self._get("blighted"), "")
         corr = {"corrupted": True, "not corrupted": False}.get(self._get("corrupted"))
@@ -196,20 +214,28 @@ class LiveTab(tk.Frame):
         drops = {sid: self._get(sid) for sid, _ in LS.MAP_DROPS}
         want = avoid = ()
         want_all = True
-        if self._vars.get("use_regex") is not None and self._vars["use_regex"].get():
+        tier = (self._get("tier_min"), self._get("tier_max"))
+        special = next((k for k, lbl in LS.SPECIALS if lbl == self._get("special")), "")
+        if self._use_regex():
             want, avoid, want_all, rprops, _ = self._regex_parts()
             for k, v in rprops.items():
                 if not props.get(k):                      # a minimum typed here wins over the Regex tab's
                     props[k] = v
+            mp = self._regex_maps() or {}
+            tier = mp.get("tier") or tier                 # the tier icons picked there, when any
+            blight = mp.get("blighted") or blight
+            special = mp.get("special") or special
         reward = next((sid for sid, lbl in self.__dict__.get("_rewards", ()) if lbl == self._get("reward")), None)
-        special = next((k for k, lbl in LS.SPECIALS if lbl == self._get("special")), "")
-        b = LS.map_query((self._get("tier_min"), self._get("tier_max")), props, drops, want, avoid, want_all,
+        b = LS.map_query(tier, props, drops, want, avoid, want_all,
                          blight, corr, self._status(), (self._get("deli_min"), self._get("deli_max")), reward,
                          special)
         return LS.with_price(b, self._get("price"), self._currency())
 
     def _map_what(self):
         t = (self._get("tier_min"), self._get("tier_max"))
+        mp = self._regex_maps() if self._use_regex() else None
+        if mp and mp["tier"]:
+            t = mp["tier"]
         tier = f"T{t[0]}" + (f"-{t[1]}" if t[1] and t[1] != t[0] else "") if t[0] else "maps"
         bits = [tier] + [f"{lbl.split()[-1].lower()} {self._get(k)}%+" for k, lbl in LS.MAP_PROPS if self._get(k)]
         bits += [f"{lbl.lower()} {self._get(s)}%+" for s, lbl in LS.MAP_DROPS if self._get(s)]
@@ -218,7 +244,9 @@ class LiveTab(tk.Frame):
             bits.append(f"delirious {lo or 0}-{hi}%" if hi else f"delirious {lo}%+")
         if self._get("reward") not in ("", "any"):
             bits.append(self._get("reward").lower())
-        if self._get("special") not in ("", LS.SPECIALS[0][1]):
+        if mp and (mp["blighted"] or mp["special"]):
+            bits.append({"blighted": "blighted", "uber": "blight-ravaged"}.get(mp["blighted"]) or "Nightmare Map")
+        elif self._get("special") not in ("", LS.SPECIALS[0][1]):
             bits.append(self._get("special"))
         return ", ".join(bits)
 

@@ -20,7 +20,7 @@ from . import fonts, leave, theme as T
 from .flyout import Flyout
 from .widgets import Animator, NavHeader
 
-TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), ("items", "Items"), ("cards", "Div cards"), ("atlas", "Atlas"), ("regex", "Map regex"), ("live", "Live search"), ("history", "History"),
+TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), ("items", "Items"), ("cards", "Div cards"), ("atlas", "Atlas"), ("regex", "Map regex"), ("live", "Search"), ("history", "History"),
         ("settings", "Settings")]
 LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUTED}
 

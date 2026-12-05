@@ -154,11 +154,67 @@ DELIRIOUS = (("deli_min", "Delirious ≥"), ("deli_max", "≤"))
 MIN_KEYS = tuple(p[0] for p in PROPERTIES) + tuple(d[0] for d in DELIRIOUS)
 
 
-def build(families, avoid=(), want=(), want_all=False, mins=None):
-    """families: {id: {"token": ...}}; avoid / want: family ids; mins: {"quantity": 80, ...}.
+TIERS = tuple(range(1, 17))
+# special maps of the map stash tab (gameicons.SPECIAL_MAPS keys) -> a word of the item's name.
+# Not yet checked against the game's item text (like the tier term): see CLAUDE.md.
+SPECIAL_TOKENS = {"nightmare": "nightmare", "guardian": "guardian", "blighted": "blighted", "ravaged": "ravaged"}
+
+
+def _digits(ds):
+    """[2, 3, 4, 6] -> '[2-46]', [5] -> '5'."""
+    ds = sorted(set(ds))
+    if len(ds) == 1:
+        return str(ds[0])
+    parts, i = [], 0
+    while i < len(ds):
+        j = i
+        while j + 1 < len(ds) and ds[j + 1] == ds[j] + 1:
+            j += 1
+        parts.append(f"{ds[i]}-{ds[j]}" if j - i >= 2 else "".join(str(d) for d in ds[i:j + 1]))
+        i = j + 1
+    return "[" + "".join(parts) + "]"
+
+
+def tier_term(tiers):
+    """The map tiers to keep (1-16) as one term on the "Map Tier: N" line -> (term or "", problems).
+    All or none picked = no term. "tier: 1" cannot be told from 10-16 without an end-of-text check, so T1 brings
+    those along (said in problems) unless they are picked too."""
+    ts = sorted({int(t) for t in tiers or () if 1 <= int(t) <= 16})
+    if not ts or len(ts) == 16:
+        return "", []
+    alts, problems = [], []
+    low = [t for t in ts if 2 <= t <= 9]
+    teens = [t - 10 for t in ts if t >= 10]
+    if low:
+        alts.append(_digits(low))
+    if 1 in ts:
+        alts.append("1")
+        if not set(range(10, 17)) <= set(ts):
+            problems.append("T1 also matches T10-T16 maps (the search cannot tell \"tier: 1\" from \"tier: 1x\")")
+    elif teens:
+        alts.append("1" + _digits(teens))
+    body = alts[0] if len(alts) == 1 else "(" + "|".join(alts) + ")"
+    return f'"tier: {body}"', problems
+
+
+def special_term(specials):
+    toks = [SPECIAL_TOKENS[k] for k in SPECIAL_TOKENS if k in set(specials or ())]
+    return '"' + "|".join(toks) + '"' if toks else ""
+
+
+def build(families, avoid=(), want=(), want_all=False, mins=None, tiers=(), specials=()):
+    """families: {id: {"token": ...}}; avoid / want: family ids; mins: {"quantity": 80, ...};
+    tiers: map tiers to keep; specials: SPECIAL_TOKENS keys (any of them).
     -> (regex, problems) where problems lists anything the string cannot express."""
     problems = []
     terms = []
+    t, tp = tier_term(tiers)
+    if t:
+        terms.append(t)
+        problems += tp
+    sp = special_term(specials)
+    if sp:
+        terms.append(sp)
     bad = [families[i]["token"] for i in avoid if i in families]
     if bad:
         terms.append('"!' + "|".join(bad) + '"')
@@ -221,6 +277,7 @@ class Selection:
         self.marks = {}
         self.want_all = False
         self.mins = {}
+        self.tiers, self.specials = set(), set()          # the map-stash style icon row
 
     def cycle(self, fid):
         nxt = STATES[(STATES.index(self.marks.get(fid, "")) + 1) % len(STATES)]
@@ -244,13 +301,22 @@ class Selection:
         return sorted(i for i, s in self.marks.items() if s == state and i in self.fams)
 
     def regex(self):
-        return build(self.fams, self.ids("avoid"), self.ids("want"), self.want_all, self.mins)
+        return build(self.fams, self.ids("avoid"), self.ids("want"), self.want_all, self.mins, self.tiers,
+                     self.specials)
+
+    def toggle_tier(self, t):
+        (self.tiers.discard if t in self.tiers else self.tiers.add)(t)
+
+    def toggle_special(self, k):
+        (self.specials.discard if k in self.specials else self.specials.add)(k)
 
     def clear(self):
         self.marks, self.mins = {}, {}
+        self.tiers, self.specials = set(), set()
 
     def to_cfg(self):
-        return {"avoid": self.ids("avoid"), "want": self.ids("want"), "want_all": self.want_all, "mins": dict(self.mins)}
+        return {"avoid": self.ids("avoid"), "want": self.ids("want"), "want_all": self.want_all, "mins": dict(self.mins),
+                "tiers": sorted(self.tiers), "specials": sorted(self.specials)}
 
     def from_cfg(self, d):
         d = d or {}
@@ -259,6 +325,8 @@ class Selection:
         self.want_all = bool(d.get("want_all"))
         self.mins = {k: int(v) for k, v in (d.get("mins") or {}).items() if k in MIN_KEYS
                      and str(v).isdigit() and int(v) > 0}
+        self.tiers = {int(t) for t in d.get("tiers") or () if str(t).isdigit() and 1 <= int(t) <= 16}
+        self.specials = {k for k in d.get("specials") or () if k in SPECIAL_TOKENS}
         return self
 
 
