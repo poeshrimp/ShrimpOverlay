@@ -10,7 +10,7 @@ from collections import deque
 
 APP_NAME = "Shrimp Overlay"
 APP_ID = "ShrimpOverlay-POE1"            # data folder name in %LOCALAPPDATA% (kept so settings survive)
-VERSION = "1.13.3"
+VERSION = "1.13.4"
 DISPLAY_VERSION = f"PoE1 v{VERSION}"
 CONTACT = "community price-check overlay, not affiliated with GGG"
 GITHUB_REPO = "poeshrimp/ShrimpOverlay"      # releases are published here (see RELEASING.md)
