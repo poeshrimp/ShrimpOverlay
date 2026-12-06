@@ -418,6 +418,7 @@ def parse_listing(ent):
     out = {"amount": float(price["amount"]), "currency": price.get("currency", "chaos"), "lid": ent.get("id"),
            "account": acc.get("name", ""), "whisper": lst.get("whisper", ""), "status": status,
            "indexed": lst.get("indexed", ""), "stock": None, "icon": item.get("icon"),
+           "base": item.get("baseType") or item.get("typeLine") or "",
            # instant buyout: the listing has a fee and no whisper; buying means "Travel to Hideout" on the trade site
            "instant": lst.get("fee") is not None,
            "item": item_details(item)}

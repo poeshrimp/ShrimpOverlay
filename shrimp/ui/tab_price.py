@@ -800,8 +800,8 @@ class PriceTab(tk.Frame):
         if state.get("learned"):
             n = state["learned"]
             text += f"  \u00b7  {n} filter{'s' if n != 1 else ''} ticked by your habits (bulb)"
-        if state.get("learned_min"):
-            n = state["learned_min"]
+        n = sum(1 for r in state.get("rows") or () if r.get("learned_min") and r.get("enabled"))
+        if n:
             text += f"  \u00b7  {n} minimum{'s' if n != 1 else ''} set the way you usually loosen them (bulb)"
         if stage not in (None, "exact"):
             text = f"No exact matches - modifiers kept, but {stage}.   " + text
@@ -1118,7 +1118,7 @@ class PriceTab(tk.Frame):
                     self._hide_slider(slider_row)
             self._changed()
         Check(line, var, toggled).pack(side="left", padx=(0, 4))
-        if row.get("learned") or row.get("learned_min"):
+        if row.get("learned") or (row.get("learned_min") and row.get("enabled")):
             # this tick (or untick), or this minimum, was learned from how you usually price this kind of item - never silent
             if not getattr(self, "_bulb", None):
                 self._bulb = fx.to_photo(gfx.bulb_img(14))

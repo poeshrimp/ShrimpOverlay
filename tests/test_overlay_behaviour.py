@@ -1,5 +1,5 @@
 """Window closing rules, the Ctrl check, listed-item details and the filter-habit learning (bulb)."""
-import os, sys, tempfile, unittest
+import json, os, sys, tempfile, unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import _isolate  # noqa: F401,E402  (must run before any shrimp import)
@@ -356,6 +356,51 @@ class LearnMinimums(unittest.TestCase):
         self.assertGreater(st["rows"][0]["min"], 96)
         # a rare's habit does not leak into this unique: its own kind ("r") and its own name level
         self.assertNotIn("m:v:*", self.L.counters["u|X"])
+
+    def test_untouched_minimums_do_not_drift(self):
+        """Searching with the offered minimums must not make the next ones looser (rounding down fed back)."""
+        rows = [{"kind": "stat", "text": "+# to Dexterity", "value": 24, "min_default": 21, "enabled": True},
+                {"kind": "stat", "text": "Gain # Life per Enemy Hit with Attacks", "value": 4, "min_default": 3,
+                 "enabled": True}]
+        for _ in range(3):
+            self.searched(0.30, rows)
+        seen = []
+        for _ in range(12):
+            st = self.fresh(rows)
+            self.L.apply_minimums(st)
+            for r in st["rows"]:
+                r["min"] = r["min_default"]                               # searched as offered
+            seen.append([r["min"] for r in st["rows"]])
+            self.L.observe(st)
+            self.L.commit()
+            self.t[0] += 3600
+        self.assertEqual(seen[-1], seen[2])                               # settled, not creeping down
+
+    def test_a_small_roll_does_not_set_the_overall_habit(self):
+        rows = [{"kind": "stat", "text": "Gain # Life per Enemy Hit with Attacks", "value": 4, "min_default": 3,
+                 "enabled": True},
+                {"kind": "stat", "text": "+# to Dexterity", "value": 30, "min_default": 27, "enabled": False}]
+        for _ in range(4):
+            st = gloves_state(rows)
+            st["rows"][0].update(min=2, max=None)                         # 50% - all a roll of 4 can do
+            st["rows"][1].update(min=27, max=None)
+            self.L.observe(st)
+            self.L.commit()
+            self.t[0] += 3600
+        st = self.fresh(rows)
+        self.L.apply_minimums(st)
+        self.assertEqual(st["rows"][1]["min"], 27)                        # Dexterity keeps the shipped minimum
+        self.assertFalse(st["rows"][1].get("learned_min"))
+
+    def test_drifted_minimums_from_before_are_dropped_once(self):
+        path = os.path.join(tempfile.mkdtemp(), "l.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"v": learning.VERSION, "counters": {"g": {"m:v:*": [9, 10, 1], "s:x": [1, 2, 1]}}}, f)
+        L = learning.Learner(path, now=lambda: 2.0)
+        self.assertEqual(L.counters["g"], {"s:x": [1, 2, 1]})            # tick habits kept
+        L.counters["g"]["m:v:*"] = [1, 2, 1]
+        L.save()
+        self.assertIn("m:v:*", learning.Learner(path, now=lambda: 2.0).counters["g"])
 
     def test_off_does_nothing(self):
         for _ in range(4):

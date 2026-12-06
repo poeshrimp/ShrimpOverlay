@@ -37,6 +37,7 @@ class Engine:
         self.filter_ids = None
         self.static = {}
         self.game = None
+        self._base_icons = {}                # base type -> a listing's picture of it (rare items have no poe.ninja icon)
         self.league = cfg.get("league")
         self.ready = threading.Event()
         self.state = None
@@ -386,6 +387,22 @@ class Engine:
             return normalize(ent["image"])
         return self.ninja.icon_for(state["display_name"]) or self.ninja.icon_for(state["item"].get("type") or "")
 
+    def _listing_icon(self, state, res):
+        """A listing's picture of this item: only one of the same base (a category search lists any amulet), kept per
+        base so the next check of it shows the same."""
+        base = (state["item"].get("type") or (state.get("parsed") or {}).get("base") or "").lower()
+        cache = self._base_icons
+        for lst in res.get("listings") or ():
+            if lst.get("icon") and (lst.get("base") or "").lower() == base and base:
+                if state.get("rarity") != "unique":
+                    cache[base] = lst["icon"]
+                return lst["icon"]
+        if base in cache:
+            return cache[base]
+        if not base or all("base" not in l for l in res.get("listings") or ()):
+            return res.get("icon")                       # bulk / older results: the item itself
+        return None
+
     def currency_icon(self, trade_id):
         """Icon for a trade currency id: poe.ninja first, the trade site's 'static' data as the fallback."""
         url = self.ninja.currency_icon(trade_id)
@@ -421,8 +438,8 @@ class Engine:
         state["result"] = res
         if res.get("stage") != "bulk exchange":
             self.learner.observe(state)
-        if not state.get("icon_url") and res.get("icon"):
-            state["icon_url"] = res["icon"]               # the listing's own picture of this item / base
+        if not state.get("icon_url"):
+            state["icon_url"] = self._listing_icon(state, res)
         self.timings["total"] = round(time.time() - state.get("t0", time.time()), 2)
         self.ui.post(self.ui.set_timing, f"{state.get('timing', '')} \u00b7 total {self.timings['total']:.1f}s")
         db = self.search_db()

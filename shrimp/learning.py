@@ -57,6 +57,7 @@ def row_key(row):
 
 DEFAULT_LOOSE = 0.10                 # shipped: 90% of a rare's roll, a unique's roll minus 10% of its range
 MAX_LOOSE = {"v": 0.9, "r": 1.0}
+COARSE_BELOW = 10                    # rolls under this are too coarse for the overall looseness
 EXACT_BELOW = 0.025                  # a learned looseness under this is "exact"
 
 
@@ -146,6 +147,10 @@ class Learner:
                 data = json.load(f)
             if data.get("v") == VERSION:
                 self.counters = data.get("counters") or {}
+                if not data.get("loose2"):           # minimums counted before 1.13.7 drifted looser: start them again
+                    for bucket in self.counters.values():
+                        for k in [k for k in bucket if k.startswith("m:")]:
+                            del bucket[k]
         except FileNotFoundError:
             pass
         except Exception as exc:
@@ -155,7 +160,7 @@ class Learner:
         tmp = self.path + ".tmp"
         try:
             with self.lock:
-                blob = json.dumps({"v": VERSION, "counters": self.counters}, separators=(",", ":"))
+                blob = json.dumps({"v": VERSION, "loose2": True, "counters": self.counters}, separators=(",", ":"))
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(blob)
             os.replace(tmp, self.path)
@@ -178,8 +183,15 @@ class Learner:
                 ticks[k] = bool(r.get("enabled"))
             if r.get("enabled"):
                 lo = looseness(dict(r, unique=uniq))
+                if lo and r.get("min") == r.get("min_default"):
+                    # left as offered: you kept the looseness it was made with, not the rounded-down result
+                    # (counting that one made each search a little looser than the last: 19 -> 15 on a +24 roll)
+                    lo = (lo[0], r.get("loose_frac", DEFAULT_LOOSE))
                 if lo:
-                    loose[loose_key(r)] = lo
+                    # a small roll ('4 Life per hit': minimum 3 or 2 = 25% or 50%) cannot say how loose you search
+                    # in general; it still counts for that modifier alone
+                    coarse = lo[0] == "v" and abs(r.get("value") or 0) < COARSE_BELOW
+                    loose[loose_key(r)] = (*lo, coarse)
         if ticks or loose:
             self.pending = (context(state), ticks, loose)
 
@@ -191,11 +203,11 @@ class Learner:
         ctx, ticks, loose = pend if len(pend) == 3 else (*pend, {})
         obs = {k: (1.0 if on else 0.0) for k, on in ticks.items()}
         for kind in ("v", "r"):                           # per modifier, and the check's average as one observation
-            fr = [f for k2, f in loose.values() if k2 == kind]
+            fr = [rec[1] for rec in loose.values() if rec[0] == kind and not (rec[2:] and rec[2])]
             if fr:
                 obs[f"m:{kind}:*"] = sum(fr) / len(fr)
-        for lk, (kind, f) in loose.items():
-            obs[f"m:{kind}:{lk}"] = f
+        for lk, rec in loose.items():
+            obs[f"m:{rec[0]}:{lk}"] = rec[1]
         now = self.now()
         with self.lock:
             for level in ctx:
@@ -273,6 +285,7 @@ class Learner:
             if frac is None:
                 continue
             m = loose_min(dict(r, unique=uniq), k[0], frac)
+            r["loose_frac"] = frac
             if m != r.get("min_default"):
                 r["min"] = r["min_default"] = m
                 r["learned_min"] = True

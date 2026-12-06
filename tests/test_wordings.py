@@ -183,6 +183,18 @@ class EngineRows(unittest.TestCase):
         self.assertEqual(render_text(ms), "5% reduced Movement Speed")
         self.assertEqual(render_text({"text": "+#% to Fire Resistance", "value": -10}), "-10% to Fire Resistance")
 
+    def test_rare_icon_only_from_a_listing_of_the_same_base(self):
+        st = {"item": {"type": "Citrine Amulet"}, "parsed": {"base": "Citrine Amulet"}, "rarity": "rare"}
+        res = {"icon": "jade.png", "listings": [{"icon": "jade.png", "base": "Jade Amulet"},
+                                                 {"icon": "citrine.png", "base": "Citrine Amulet"}]}
+        self.assertEqual(self.eng._listing_icon(st, res), "citrine.png")
+        other = {"icon": "onyx.png", "listings": [{"icon": "onyx.png", "base": "Onyx Amulet"}]}
+        self.assertEqual(self.eng._listing_icon(st, other), "citrine.png")      # remembered from before
+        self.eng._base_icons.clear()
+        self.assertIsNone(self.eng._listing_icon(st, other))                    # never another base's picture
+        bulk = {"icon": "chaos.png", "listings": [{"icon": "chaos.png"}]}
+        self.assertEqual(self.eng._listing_icon({"item": {}, "parsed": {}, "rarity": "currency"}, bulk), "chaos.png")
+
     def test_wrapped_reminder_and_unsearchable_lines(self):
         self.eng.stat_idx.set_aliases(gamedata.build_compact({"stat_translations": TRANSLATIONS + [
             {"ids": ["sockets"], "English": [{"string": "Has one socket of each colour", "index_handlers": []}]}]})
