@@ -152,6 +152,12 @@ class ItemIndex:
         is_map = (p.get("item_class") or "").lower() == "maps"
         if rar == "unique" and name.startswith("Foulborn "):
             name = name[len("Foulborn "):]                    # a Foulborn unique is listed under its own name
+        if (p.get("item_class") or "").lower() == "viscera":
+            plain = re.sub(r"^(Lesser|Greater) ", "", base)        # one trade type for every tier of a body part
+            if plain != base and self.by_type.get(norm(plain)):
+                hits = [e for e in self.by_type[norm(plain)] if not e.get("unique")]
+                if hits:
+                    return dict(hits[0]), "viscera tier"
         if is_map:
             base = re.sub(r"\s*\(Tier \d+\)$", "", base)          # 'Map (Tier 16)' -> 'Map'
             base = re.sub(r"^(Blighted|Blight-ravaged) ", "", base)  # searched as a Map with the blighted filter

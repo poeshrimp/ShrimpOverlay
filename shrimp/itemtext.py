@@ -41,11 +41,13 @@ _PROP_KEYS = {
     "item quantity", "item rarity", "monster pack size", "more maps", "more currency", "more scarabs",
     "more divination cards", "stack size", "item level", "experience", "str", "dex", "int", "class",
     "lasts", "reservation override", "cooldown time", "critical strike chance", "chance to block", "area level",
-    "client", "heist target", "memory strands", "corpse level", "mercenary level",
+    "client", "heist target", "memory strands", "corpse level", "mercenary level", "monster level",
 }
 
 
-_FLASK_PROP = re.compile(r"lasts \d|consumes \d+ of \d+ charges|currently has \d+ charges")
+_FLASK_PROP = re.compile(r"lasts \d|consumes \d+ of \d+ charges|currently has \d+ charges|"
+                         r"recovers \d+ (life|mana|energy shield) over |\d+(\.\d+)? seconds? cooldown when deactivated|"
+                         r"inflicts mana burn every ")
 
 
 def _clean(s: str) -> str:
@@ -135,7 +137,7 @@ def parse(text: str) -> dict:
     out["ok"] = True
 
     pending = None                                  # advanced-text header applying to the next mod lines
-    for sec in sections[1:]:
+    for si, sec in enumerate(sections[1:]):
         in_req = False
         flask_sec = False                           # this section holds a flask's own properties
         for raw in sec:
@@ -197,11 +199,13 @@ def parse(text: str) -> dict:
                     out["gem_level"] = _int(val)
                 if klow == "quality":
                     out["quality"] = _int(val)
-                if klow in _PROP_KEYS:
+                if klow in _PROP_KEYS or si == 0:       # the first block is the item's own properties
                     out["props"][key] = val
                     out["prop_lines"].append(f"{key}: {val}")
                     continue
-            if _FLASK_PROP.match(low):
+            if in_req and not _TAG.search(ln):
+                continue                            # 'Level 4 in Deception' (a heist item's requirement)
+            if _FLASK_PROP.match(re.sub(r"\s+", " ", _clean(low))):
                 flask_sec = True
                 continue
             if flask_sec and not pending and not _TAG.search(ln):

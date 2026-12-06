@@ -8,7 +8,7 @@ import tkinter as tk
 
 from .. import pseudo, trade
 from ..config import log
-from ..filters import PRESETS, apply_preset as preset_rows, or_ids, slider_domain
+from ..filters import PRESETS, any_of, apply_preset as preset_rows, or_ids, slider_domain
 from ..statmatch import extract_numbers, norm_stat
 from . import theme as T
 from . import fx, gfx
@@ -51,7 +51,7 @@ def next_variant(row):
     cur = (row.get("group", "Explicit"), bool(row.get("any_of")))
     g, wide = states[(states.index(cur) + 1) % len(states)] if cur in states else states[0]
     row["group"], row["id"] = g, variants[g]
-    row["any_of"] = or_ids(g, variants) if wide else None
+    row["any_of"] = any_of(row["id"], g, variants, row.get("twins"), unique=not wide)
 
 
 def searched_norms(state):
@@ -791,6 +791,8 @@ class PriceTab(tk.Frame):
         else:
             what = f"base type {state['item'].get('type') or state['display_name']}"
         text = f"Searched: {what}  \u00b7  {mods}"
+        if state.get("how") == "viscera tier":
+            text += "  \u00b7  Lesser / Greater are one type on the site: the modifier's roll tells them apart"
         if res.get("collapsed"):
             text += "  \u00b7  one listing per seller"
         if res.get("listed_within"):

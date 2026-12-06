@@ -100,6 +100,18 @@ def compute_equipment_filters(lines):
 OR_FORMS = {"Explicit": ("Explicit", "Fractured"), "Crafted": ("Crafted", "Explicit", "Fractured")}
 
 
+def any_of(own_id, group, variants, twins=None, unique=False):
+    """Trade ids a row accepts: its forms (explicit | fractured | crafted; none on uniques) plus its twins (another
+    trade stat with the same text) in those forms. None when only its own id makes sense."""
+    ids = None if unique else or_ids(group, variants)
+    if not twins:
+        return ids
+    base = ids or [own_id]
+    forms = {i.split(".", 1)[0] for i in base}
+    extra = [t for ts in twins.values() for t in ts if t.split(".", 1)[0] in forms and t not in base]
+    return base + extra if extra else ids
+
+
 def or_ids(group, variants):
     """Trade ids to accept for a modifier of form `group`, or None when only its own id makes sense."""
     ids = [variants[g] for g in OR_FORMS.get(group, ()) if g in (variants or {})]
@@ -239,7 +251,8 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
             "min_default": mn, "section": section, "sort": (rank, i), "folded": id(m) in folded,
             # uniques cannot be fractured or bench-crafted: the plain id finds the same items, and the trade site
             # allows only MAX_COUNT_GROUPS either-or groups per search when not logged in
-            "any_of": None if is_u else or_ids(grp, m.get("variants", {}))})
+            "twins": m.get("twins") or {},
+            "any_of": any_of(m["id"], grp, m.get("variants", {}), m.get("twins"), is_u)})
     if parsed is not None:
         rows.extend(empty_affix_rows(item, parsed, rarity, pseudo_lookup))
     rows.sort(key=lambda f: f["sort"])

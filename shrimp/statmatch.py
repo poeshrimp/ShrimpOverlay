@@ -51,6 +51,39 @@ def derived_norms(text: str) -> list:
     return [d for d in out if d and d != n]
 
 
+def _stems(norm: str) -> set:
+    return {w[:5] for w in words(norm) if w not in ("increased", "reduced", "more", "less")}
+
+
+def _similar(a: set, b: set) -> bool:
+    """Same stat in other words: most of the shorter wording's words are in the other one."""
+    if not a or not b:
+        return not a and not b
+    return len(a & b) / min(len(a), len(b)) >= 0.6
+
+
+_FLIP = (("# reduced ", "# increased "), ("# less ", "# more "))
+_LEAD = re.compile(r"^(players have|player has) ")
+
+
+def _flips(norm: str) -> bool:
+    return any(a in norm for a, _ in _FLIP)
+
+
+def _plain(norm: str) -> str:
+    """'guards impact # reduced resolve' -> 'guards impact # increased resolve'; 'players have # increased x' -> the
+    stat's own text: the same stat in the site's words (the value is negated for a flipped word)."""
+    out = _LEAD.sub("", norm)
+    for a, b in _FLIP:
+        out = out.replace(a, b, 1)
+    return _SITE_WORDS.get(out, out)
+
+
+# the site's text for a game wording that differs by more than the sign (seen on listed items: the site's own stat
+# for the line, from its 'hashes')
+_SITE_WORDS = {"# increased hiring fee": "# increased hiring fee of rogues"}
+
+
 def words(norm: str):
     return [w for w in norm.replace("#", " ").split() if len(w) >= 3 and w not in _STOP]
 
@@ -92,6 +125,11 @@ class MatchCtx:
     is_weapon: bool = False
     is_armour: bool = False
     block: str | None = None         # implicit | enchant | crafted | fractured | veiled | explicit | None
+    item_class: str = ""             # 'Staves', 'Shields' ...: the site's '(Staves)' stats belong to those
+
+
+_TAG_CLASSES = {"staves": ("staves", "warstaves"), "shields": ("shields",), "maps": ("maps",)}
+_LITERAL = re.compile(r"\d+(?:\.\d+)?")
 
 
 _DEFENCE_RX = re.compile(r"armour|evasion|energy shield|ward|block", re.I)
@@ -149,8 +187,22 @@ class StatIndex:
                 s += (len(pref) - pref.index(e["group"])) * 2.0
             if e["pct"] == has_pct:
                 s += 1.5
+            lit = _LITERAL.findall(e["text"])     # 'per 10 Dexterity' and 'per 25 Dexterity' are two stats
+            if lit:
+                s += 2 if all(x in _LITERAL.findall(line) for x in lit) else -2
+            tag = _SITE_TAG.search(e["text"])
+            if tag:                              # '(Staves)': the staff's own block, not 'while wielding a Staff'
+                cls = tag.group(0).strip(" ()").lower()
+                s += 3 if (ctx.item_class or "").lower() in _TAG_CLASSES.get(cls, ()) else -2
+            if e["text"].startswith("+") == line.lstrip().startswith("+"):
+                s += 0.5                        # '6% Chance to Block' and '+6% Chance to Block' are two stats
+            # twins with the same text ('Curse Enemies with Flammability on Hit' x2): the one the site uses in
+            # more groups (explicit, implicit, fractured ...) is the ordinary one
+            s += 0.05 * len(self.by_suffix.get(e["id"].split(".", 1)[-1], ()))
             if e["local"]:
-                if ctx.is_weapon:
+                if ctx.is_weapon and _DEFENCE_RX.search(e["text"]) and "block" not in e["text"].lower():
+                    s -= 3                      # a weapon's '+1287 to Evasion Rating' is global (local is armour)
+                elif ctx.is_weapon:
                     s += 3
                 elif ctx.is_armour and _DEFENCE_RX.search(e["text"]):
                     s += 3
@@ -164,9 +216,20 @@ class StatIndex:
 
     def _variants(self, chosen, entries):
         out = {}
-        for e in entries:
-            if e["norm"] == chosen["norm"] and e["local"] == chosen["local"] and e["group"] in _VARIANT_GROUPS:
+        suffix = chosen["id"].split(".", 1)[-1]
+        for e in entries:                        # the same stat in another group (never a twin with the same text)
+            if e["id"].split(".", 1)[-1] == suffix and e["group"] in _VARIANT_GROUPS:
                 out.setdefault(e["group"], e["id"])
+        return out
+
+    def _twins(self, chosen, entries):
+        """{group: [ids]} of other trade stats with exactly this text ('#% chance to Suppress Spell Damage' exists
+        twice): the item could be listed under either, so the search accepts both."""
+        suffix = chosen["id"].split(".", 1)[-1]
+        out = {}
+        for e in entries:
+            if e["id"].split(".", 1)[-1] != suffix and e["text"] == chosen["text"] and                     (e["group"] in _VARIANT_GROUPS or e["group"] == chosen["group"]):
+                out.setdefault(e["group"], []).append(e["id"])
         return out
 
     # -- fuzzy (wording differences between game text and trade text) ------------------------------------
@@ -261,8 +324,12 @@ class StatIndex:
 
     def _alias(self, norm: str, multiline: bool):
         recs = [a for a in self.aliases.get(norm) or () if not multiline or a[2]]
-        cands = [e for a in recs for e in self.by_suffix.get(a[0], ())]
-        return cands, {a[0]: bool(a[1]) for a in recs}
+        # one translation entry can hold several stats: keep the trade stats whose text is this wording's
+        # (word overlap), so 'Abyss' never becomes 'Onslaught' because the two share an entry
+        mine = _stems(norm)
+        cands = [e for a in recs for e in self.by_suffix.get(a[0], ()) if _similar(mine, _stems(e["norm"]))]
+        keep = {e["id"].split(".", 1)[-1] for e in cands}
+        return cands, {a[0]: bool(a[1]) for a in recs if a[0] in keep}
 
     # -- public --------------------------------------------------------------------------------------------------
     def match(self, line: str, ctx: MatchCtx | None = None, fuzzy: bool = True, multiline: bool = False):
@@ -278,12 +345,20 @@ class StatIndex:
         entries = self.exact.get(n)
         if entries and multiline and not any("\n" in e["text"] for e in entries):
             entries = None
+        if entries:                              # the site's '(Staves)' twin of an exact text competes too
+            entries = entries + [e for e in self.derived.get(n) or () if _SITE_TAG.search(e["text"])]
         score, approx, negmap, alias = 1.0, False, {}, False
         if not entries:
             entries = [e for e in self.derived.get(n) or () if not multiline or "\n" in e["text"]] or None
         if not entries:
             entries, negmap = self._alias(n, multiline)
             alias = bool(entries)
+        flipped = False
+        if not entries:                          # wordings the game data has no trade stat for: '4% reduced X' is
+            n2 = _plain(n)                       # the site's 'increased X' at -4, 'Players have X' is 'X'
+            if n2 != n:
+                entries = [e for e in self.exact.get(n2) or () if not multiline or "\n" in e["text"]] or None
+                flipped = bool(entries) and _flips(n)
         if not entries:
             if not fuzzy:
                 return None
@@ -296,7 +371,7 @@ class StatIndex:
         if not chosen:
             return None
         nums = extract_numbers(s)
-        negate = alias and negmap.get(chosen["id"].split(".", 1)[-1], False)
+        negate = flipped or (alias and negmap.get(chosen["id"].split(".", 1)[-1], False))
         if negate:
             nums = [-x for x in nums]
             shown_range = (-shown_range[1], -shown_range[0]) if shown_range else None
@@ -308,8 +383,9 @@ class StatIndex:
         out = {"id": chosen["id"], "text": chosen["text"], "group": chosen["group"], "value": value,
                "nums": nums[:4], "score": round(score, 2), "approx": approx,
                "variants": self._variants(chosen, entries), "local": chosen["local"], "norm": chosen["norm"],
+               "twins": self._twins(chosen, entries),
                "raw": s}
-        if alias:
+        if alias or flipped:
             out["alias"] = True                  # matched by the game's own wording: show the line as the game does
             out["negated"] = negate
         if shown_range:

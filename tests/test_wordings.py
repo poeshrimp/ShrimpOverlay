@@ -141,6 +141,60 @@ class Derived(unittest.TestCase):
         self.assertFalse(self.idx.not_on_trade("Some line nobody knows"))
 
 
+class Choosing(unittest.TestCase):
+    """Several trade stats for one line: which one (or which ones) to search."""
+    DB = [
+        {"id": "explicit.stat_dex10", "text": "#% increased Attack Speed per 10 Dexterity", "group": "Explicit"},
+        {"id": "explicit.stat_dex25", "text": "#% increased Attack Speed per 25 Dexterity", "group": "Explicit"},
+        {"id": "explicit.stat_staff", "text": "+#% Chance to Block Attack Damage while wielding a Staff",
+         "group": "Explicit"},
+        {"id": "explicit.stat_staves", "text": "+#% Chance to Block Attack Damage while wielding a Staff (Staves)",
+         "group": "Explicit"},
+        {"id": "explicit.stat_sup_a", "text": "+#% chance to Suppress Spell Damage", "group": "Explicit"},
+        {"id": "explicit.stat_sup_b", "text": "+#% chance to Suppress Spell Damage", "group": "Explicit"},
+        {"id": "fractured.stat_sup_a", "text": "+#% chance to Suppress Spell Damage", "group": "Fractured"},
+        {"id": "explicit.stat_blk", "text": "#% Chance to Block Attack Damage", "group": "Explicit"},
+        {"id": "explicit.stat_blk_plus", "text": "+#% Chance to Block Attack Damage", "group": "Explicit"},
+        {"id": "explicit.stat_ev", "text": "+# to Evasion Rating", "group": "Explicit"},
+        {"id": "explicit.stat_ev_local", "text": "+# to Evasion Rating (Local)", "group": "Explicit"}]
+
+    def setUp(self):
+        from shrimp.statmatch import MatchCtx
+        self.idx, self.Ctx = StatIndex(self.DB), MatchCtx
+
+    def test_fixed_numbers_in_the_text_decide(self):
+        self.assertEqual(self.idx.match("2% increased Attack Speed per 10 Dexterity")["id"], "explicit.stat_dex10")
+        self.assertEqual(self.idx.match("2% increased Attack Speed per 25 Dexterity")["id"], "explicit.stat_dex25")
+
+    def test_site_class_tag_on_its_class_only(self):
+        staff = self.Ctx(True, False, "explicit", "Staves")
+        self.assertEqual(self.idx.match("+20% Chance to Block Attack Damage while wielding a Staff", staff)["id"],
+                         "explicit.stat_staves")
+        amulet = self.Ctx(False, False, "explicit", "Amulets")
+        self.assertEqual(self.idx.match("+2% Chance to Block Attack Damage while wielding a Staff", amulet)["id"],
+                         "explicit.stat_staff")
+
+    def test_sign_tells_two_stats_apart(self):
+        self.assertEqual(self.idx.match("6% Chance to Block Attack Damage")["id"], "explicit.stat_blk")
+        self.assertEqual(self.idx.match("+6% Chance to Block Attack Damage")["id"], "explicit.stat_blk_plus")
+
+    def test_weapon_evasion_is_global(self):
+        claw = self.Ctx(True, False, "explicit", "Claws")
+        self.assertEqual(self.idx.match("+1287 to Evasion Rating", claw)["id"], "explicit.stat_ev")
+        boots = self.Ctx(False, True, "explicit", "Boots")
+        self.assertEqual(self.idx.match("+80 to Evasion Rating", boots)["id"], "explicit.stat_ev_local")
+
+    def test_twins_are_searched_together(self):
+        from shrimp.filters import any_of
+        m = self.idx.match("+12% chance to Suppress Spell Damage")
+        other = "explicit.stat_sup_b" if m["id"] == "explicit.stat_sup_a" else "explicit.stat_sup_a"
+        self.assertEqual(m["twins"], {"Explicit": [other]})
+        self.assertNotIn(other, m["variants"].values())                 # a twin is not a form of the stat
+        ids = any_of(m["id"], "Explicit", m["variants"], m["twins"], unique=True)
+        self.assertEqual(sorted(ids), sorted([m["id"], other]))       # uniques too: either listing is the item
+        self.assertIsNone(any_of("explicit.x", "Explicit", {"Explicit": "explicit.x"}, {}, unique=True))
+
+
 class Parsing(unittest.TestCase):
     def test_unscalable_marker_and_corpse_level(self):
         p = itemtext.parse("Item Class: Corpses\nRarity: Normal\nPerfect Forest Warrior\n--------\n"

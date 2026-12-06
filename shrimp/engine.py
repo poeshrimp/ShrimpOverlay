@@ -21,6 +21,8 @@ from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, merge_h
 HISTORY_PATH = os.path.join(TMP, "history.json")
 SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
 RARITY_KEY = {"divination card": "card", "quest item": "normal"}
+# priced as a whole: their lines are what the item is, not rolls to search for
+WHOLE_ITEM = ("gems", "cards", "currency", "itemised monsters", "itemised corpse")
 KIND_BLOCK = {"implicit": "implicit", "enchant": "enchant", "crafted": "crafted", "fractured": "fractured",
               "veiled": "veiled"}
 
@@ -244,8 +246,8 @@ class Engine:
 
         matched, unmatched, unsearchable = [], [], []
         # a gem's, a card's or a currency item's lines describe what it does (a gem's stats at its level, what a card
-        # gives, an essence's modifier per slot): they are the item, not rolls to search for
-        mods = [] if cat in ("gems", "cards", "currency") else p["mods"]
+        # gives, an essence's modifier per slot, a beast's or a corpse's fixed abilities): they are the item, not rolls
+        mods = [] if cat in WHOLE_ITEM else p["mods"]
         skip, in_reminder = 0, False
         for i, mod in enumerate(mods):
             if skip:
@@ -257,7 +259,7 @@ class Engine:
                 continue
             if mod["kind"] == "crucible" or is_reminder(t):
                 continue
-            c = MatchCtx(p["is_weapon"], p["is_armour"], KIND_BLOCK.get(mod["kind"], "explicit"))
+            c = MatchCtx(p["is_weapon"], p["is_armour"], KIND_BLOCK.get(mod["kind"], "explicit"), p["item_class"] or "")
             m = None
             for k in (3, 2):                     # a stat that wraps over lines (Asenath's explode line ...)
                 grp = mods[i:i + k]
@@ -556,7 +558,7 @@ class Engine:
         if listed and self._filter_ok("indexed"):
             opts["indexed"] = listed
         # Everything that is not a unique / gem / currency / card is searched by category + "non-unique" rarity.
-        craftable = cat not in ("gems", "currency", "cards") and not item.get("unique")
+        craftable = cat not in WHOLE_ITEM and not item.get("unique")
         rarity = "nonunique" if craftable and state["rarity"] in ("normal", "magic", "rare") else None
         chips = state["chips"]
         rows = self._active_rows(state)

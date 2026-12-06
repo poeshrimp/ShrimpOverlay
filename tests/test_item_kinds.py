@@ -12,13 +12,21 @@ from shrimp.statmatch import StatIndex
 
 STATS = [{"id": "explicit.life", "text": "+# to maximum Life", "group": "Explicit"},
          {"id": "explicit.conv", "text": "#% of Physical Damage Converted to Fire Damage", "group": "Explicit"},
-         {"id": "explicit.pen", "text": "Damage Penetrates #% Fire Resistance", "group": "Explicit"}]
+         {"id": "explicit.pen", "text": "Damage Penetrates #% Fire Resistance", "group": "Explicit"},
+         {"id": "implicit.stun", "text": "#% increased Stun Threshold", "group": "Implicit"},
+         {"id": "sanctum.guards", "text": "Guards impact #% increased Resolve", "group": "Sanctum"},
+         {"id": "explicit.fee", "text": "#% increased Hiring Fee of Rogues", "group": "Explicit"},
+         {"id": "explicit.charges", "text": "#% increased Flask Charges gained", "group": "Explicit"}]
 DB = [{"text": "Pyre Support", "name": "", "type": "Pyre Support", "unique": False, "category": "gems", "disc": None},
       {"text": "Deafening Essence of Greed", "name": "", "type": "Deafening Essence of Greed", "unique": False,
        "category": "currency", "disc": None},
       {"text": "The Doctor", "name": "", "type": "The Doctor", "unique": False, "category": "cards", "disc": None},
       {"text": "Scout's Bow", "name": "", "type": "Scout's Bow", "unique": False, "category": "viscera",
-       "disc": None}]
+       "disc": None},
+      {"text": "Justicar's Helm", "name": "", "type": "Justicar's Helm", "unique": False, "category": "viscera",
+       "disc": None},
+      {"text": "Farric Wolf Alpha", "name": "", "type": "Farric Wolf Alpha", "unique": False,
+       "category": "itemised monsters", "disc": None}]
 
 PYRE = """Item Class: Support Gems
 Rarity: Gem
@@ -101,6 +109,47 @@ class Kinds(unittest.TestCase):
         self.assertEqual(self.eng._listing_icon(st, res), plain)
         only_skin = {"listings": [{"icon": skin, "base": "Onyx Amulet"}]}
         self.assertEqual(self.eng._listing_icon(st, only_skin), plain)          # one skin does not replace it
+
+    def test_property_blocks_are_not_modifiers(self):
+        flask = ("Item Class: Hybrid Flasks\nRarity: Magic\nEnduring Sacred Hybrid Flask\n--------\n"
+                 "Recovers 490 (augmented) Life over 5 Seconds\nRecovers 136 Mana over 5 Seconds\n"
+                 "Consumes 18 (augmented) of 40 Charges on use\n--------\nItem Level: 80\n")
+        tincture = ("Item Class: Tinctures\nRarity: Magic\nIronwood Tincture\n--------\n"
+                    "Inflicts Mana Burn every 1.14 Seconds\n10 Second Cooldown when Deactivated\n--------\n"
+                    "Item Level: 80\n")
+        tool = ("Item Class: Heist Tools\nRarity: Normal\nMaster Lockpick\n--------\nRequirements:\n"
+                "Level 5 in Lockpicking\n--------\nItem Level: 84\n")
+        blueprint = ("Item Class: Blueprints\nRarity: Normal\nBlueprint: Mansion\n--------\nArea Level: 72\n"
+                     "Wings Revealed: 1/2\nAlert Level Reduction: +6% (augmented)\n--------\nItem Level: 72\n")
+        amap = ("Item Class: Maps\nRarity: Normal\nMap (Tier 1)\n--------\nAtlas Drops: +81% (augmented)\n"
+                "--------\nItem Level: 63\n--------\nMonster Level: 68\n")
+        for text in (flask, tincture, tool, blueprint, amap):
+            self.assertEqual(itemtext.parse(text)["mods"], [], text[:40])
+
+    def test_beast_lines_are_the_beast(self):
+        st = self.state("Item Class: Stackable Currency\nRarity: Rare\nBlueeyes\nFarric Wolf Alpha\n--------\n"
+                        "Item Level: 83\n--------\nSpectral Swipe\n"
+                        "10% chance not to be consumed when sacrificed at the Blood Altar\n")
+        self.assertEqual(([r for r in st["rows"] if r.get("kind") == "stat"], st["unmatched"]), ([], []))
+
+    def test_wickerman_part_tier_is_searched_under_its_one_trade_type(self):
+        text = ("Item Class: Viscera\nLesser Justicar's Helm\n--------\nHead\n--------\nItem Level: 41\n"
+                "--------\n22% increased Stun Threshold\n")
+        p = itemtext.parse(text)
+        item, how = self.eng.item_idx.resolve(p)
+        self.assertEqual((item["type"], how), ("Justicar's Helm", "viscera tier"))
+        st = self.eng.build_state(p, item, how)
+        self.assertEqual([(r["id"], r["enabled"]) for r in st["rows"] if r.get("kind") == "stat"],
+                         [("implicit.stun", True)])
+
+    def test_wordings_the_game_data_has_no_trade_stat_for(self):
+        idx = self.eng.stat_idx
+        m = idx.match("Guards impact 4% reduced Resolve")
+        self.assertEqual((m["id"], m["value"]), ("sanctum.guards", -4))
+        m = idx.match("11% reduced Hiring Fee")
+        self.assertEqual((m["id"], m["value"]), ("explicit.fee", -11))
+        m = idx.match("Players have 11% increased Flask Charges gained")
+        self.assertEqual((m["id"], m["value"]), ("explicit.charges", 11))
 
 
 class Exchange(unittest.TestCase):
