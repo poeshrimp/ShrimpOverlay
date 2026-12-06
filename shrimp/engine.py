@@ -243,7 +243,10 @@ class Engine:
         ctx = itemtext.to_ctx(p)
 
         matched, unmatched, unsearchable = [], [], []
-        mods, skip, in_reminder = p["mods"], 0, False
+        # a gem's, a card's or a currency item's lines describe what it does (a gem's stats at its level, what a card
+        # gives, an essence's modifier per slot): they are the item, not rolls to search for
+        mods = [] if cat in ("gems", "cards", "currency") else p["mods"]
+        skip, in_reminder = 0, False
         for i, mod in enumerate(mods):
             if skip:
                 skip -= 1
@@ -388,18 +391,22 @@ class Engine:
         return self.ninja.icon_for(state["display_name"]) or self.ninja.icon_for(state["item"].get("type") or "")
 
     def _listing_icon(self, state, res):
-        """A listing's picture of this item: only one of the same base (a category search lists any amulet), kept per
-        base so the next check of it shows the same."""
+        """A listing's picture of this item: only of the same base (a category search lists any amulet), and the art
+        most of them share (one listing can carry a cosmetic skin), kept per base so the next check shows the same."""
         base = (state["item"].get("type") or (state.get("parsed") or {}).get("base") or "").lower()
-        cache = self._base_icons
-        for lst in res.get("listings") or ():
-            if lst.get("icon") and (lst.get("base") or "").lower() == base and base:
-                if state.get("rarity") != "unique":
-                    cache[base] = lst["icon"]
-                return lst["icon"]
-        if base in cache:
-            return cache[base]
-        if not base or all("base" not in l for l in res.get("listings") or ()):
+        listings = res.get("listings") or ()
+        same = [l["icon"] for l in listings if l.get("icon") and base and (l.get("base") or "").lower() == base]
+        if same:
+            votes = {}
+            for url in same:
+                votes.setdefault(art_key(url), []).append(url)
+            icon = max(votes.values(), key=len)[0]
+            if state.get("rarity") != "unique" and (len(votes[art_key(icon)]) >= 2 or base not in self._base_icons):
+                self._base_icons[base] = icon
+            return self._base_icons.get(base, icon) if state.get("rarity") != "unique" else icon
+        if base in self._base_icons:
+            return self._base_icons[base]
+        if not base or all("base" not in l for l in listings):
             return res.get("icon")                       # bulk / older results: the item itself
         return None
 
@@ -533,7 +540,10 @@ class Engine:
         xid = None if item.get("unique") else self._exchange_id(item, state)
         if xid:                                                    # bulk exchange: currency, cards, Threads ...
             try:
-                res = trade.exchange_prices(league, xid)
+                hit = state.get("ninja") or {}
+                div = rates.get("divine") or 0
+                dear = bool(div and (hit.get("chaos") or 0) >= div * 0.5)
+                res = trade.exchange_prices(league, xid, rates, dear)
                 res["query_key"] = historydb.query_key(exchange_id=xid)
                 if res["listings"]:
                     return self._finish(res, rates, "bulk exchange", state)
@@ -843,6 +853,17 @@ class Engine:
             f"ok={p['ok']} class={p['item_class']!r} rarity={p['rarity']!r} name={p['name']!r} base={p['base']!r}",
             f"ilvl={p['item_level']} quality={p['quality']} links={p['links']} flags={sorted(p['flags'])}",
             f"mods: {len(p['mods'])}"])
+
+
+def art_key(url: str) -> str:
+    """The art file an item icon URL draws ('2DItems/Amulets/Onyx'), so skins and sizes of one picture compare."""
+    import base64
+    try:
+        seg = (url or "").split("/gen/image/", 1)[1].split("/", 1)[0]
+        data = json.loads(base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4)))
+        return str(next(d["f"] for d in data if isinstance(d, dict) and "f" in d))
+    except Exception:
+        return url or ""
 
 
 def is_reminder(text: str) -> bool:

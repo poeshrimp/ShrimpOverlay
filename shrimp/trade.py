@@ -529,10 +529,8 @@ def item_details(item):
 
 
 # -- bulk exchange (currency, cards, Threads, fragments ...) ----------------------------
-def exchange_prices(league, want_id, have=("chaos", "divine")):
-    """Cheapest bulk offers for `want_id`. -> dict like search_and_fetch."""
-    body = {"query": {"status": {"option": "online"}, "have": list(have), "want": [want_id]},
-            "sort": {"have": "asc"}}
+def _exchange_offers(league, want_id, have):
+    body = {"query": {"status": {"option": "online"}, "have": [have], "want": [want_id]}, "sort": {"have": "asc"}}
     r = request("POST", f"{API}/exchange/{urllib.parse.quote(league)}", data=json.dumps(body))
     data = _json_or_error(r, "exchange")
     out = []
@@ -544,13 +542,30 @@ def exchange_prices(league, want_id, have=("chaos", "divine")):
             if not ex.get("amount") or not it.get("amount"):
                 continue
             out.append({"amount": round(ex["amount"] / it["amount"], 4),
-                        "currency": ex.get("currency", "chaos"),
+                        "currency": ex.get("currency", have),
                         "account": acc.get("name", ""), "whisper": off.get("whisper") or lst.get("whisper", ""),
                         "status": (acc.get("online") or {}).get("status", ""),
                         "indexed": lst.get("indexed", ""), "stock": it.get("stock")})
+    return data, out
+
+
+def exchange_prices(league, want_id, rates=None, dear=False):
+    """Cheapest bulk offers for `want_id`. -> dict like search_and_fetch.
+    One currency per query: the site sorts by the raw number, so asking for chaos and divine together puts
+    '1 divine' ahead of '3 chaos' and the cheap offers fall off the list (oils and catalysts at "1 div each").
+    Divine offers are asked for as well when the item is dear (`dear`) or nobody sells it for chaos."""
+    rates = rates or {"chaos": 1.0}
+    data, out = _exchange_offers(league, want_id, "chaos")
+    total = data.get("total", len(out)) or 0
     sid = data.get("id")
+    if dear or not out:
+        d2, o2 = _exchange_offers(league, want_id, "divine")
+        out += o2
+        total += d2.get("total", len(o2)) or 0
+        sid = sid if (data.get("result") or not d2.get("id")) else d2.get("id")
+    out.sort(key=lambda o: (to_chaos(o, rates) is None, to_chaos(o, rates) or 0))
     url = f"https://www.pathofexile.com/trade/exchange/{urllib.parse.quote(league)}/{sid}" if sid else None
-    return {"id": sid, "total": data.get("total", len(out)), "listings": out[:20], "offers": out, "url": url}
+    return {"id": sid, "total": total, "listings": out[:20], "offers": out, "url": url}
 
 
 DEPTH_BANDS = (0.0, 0.05, 0.10, 0.25)

@@ -31,7 +31,7 @@ FLAG_LINES = {
     "eater": r"eater of worlds item", "veiled": r"veiled (prefix|suffix)", "twice": r"twice corrupted",
 }
 _NON_MOD = re.compile(
-    r"^(right click|shift click|ctrl click|place into|can be used|travel to|this item|note:|~(b/o|price)|"
+    r"^(right click|shift click|ctrl click|place into|can be used|travel to|take this to|this item|note:|~(b/o|price)|"
     r"requirements:?|requires |sockets:|item level:|stack size:|corrupted|mirrored|unidentified|split|"
     r"synthesised item|fractured item|[a-z ]+ item$|veiled (prefix|suffix))", re.I)
 _PROP_KEYS = {
@@ -41,7 +41,7 @@ _PROP_KEYS = {
     "item quantity", "item rarity", "monster pack size", "more maps", "more currency", "more scarabs",
     "more divination cards", "stack size", "item level", "experience", "str", "dex", "int", "class",
     "lasts", "reservation override", "cooldown time", "critical strike chance", "chance to block", "area level",
-    "client", "heist target", "memory strands", "corpse level",
+    "client", "heist target", "memory strands", "corpse level", "mercenary level",
 }
 
 
@@ -114,11 +114,18 @@ def parse(text: str) -> dict:
             out["rarity"] = ln.split(":", 1)[1].strip()
         else:
             names.append(ln)
-    if not out["rarity"] or not names:
+    if not out["rarity"] and out["item_class"] and names:
+        # items without a rarity (the Wickerman's body parts: 'Scout's Bow' / 'Upper Limb'): the first line is the
+        # item, what follows in the header describes it
+        out["rarity"], out["base"] = "Normal", names[0]
+        out["other_lines"] += names[1:]
+    elif not out["rarity"] or not names:
         out["error"] = "not item text (no Rarity / name)"
         return out
     rar = out["rarity"].lower()
-    if rar in ("rare", "unique") and len(names) >= 2:
+    if out["base"]:
+        pass
+    elif rar in ("rare", "unique") and len(names) >= 2:
         out["name"], out["base"] = names[0], names[1]
     elif rar in ("rare", "unique"):
         out["base"] = names[0]
