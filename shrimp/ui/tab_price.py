@@ -745,8 +745,8 @@ class PriceTab(tk.Frame):
         val = res.get("valuation")
         div = res.get("div_rate")
         stack = state["ctx"].get("stack") or 1
-        if state.get("icon_url") is None and res.get("icon"):
-            state["icon_url"] = res["icon"]
+        if state.get("icon_url") is None and res.get("icon") and all("base" not in l for l in listings):
+            state["icon_url"] = res["icon"]               # bulk offers: the item itself (never another base's art)
         self._update_preview(state)
         eng = self._engine()
         conf = res.get("confidence", "high")

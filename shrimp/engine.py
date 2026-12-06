@@ -41,7 +41,7 @@ class Engine:
         self.filter_ids = None
         self.static = {}
         self.game = None
-        self._base_icons = {}                # base type -> a listing's picture of it (rare items have no poe.ninja icon)
+        self._base_icons = {}                # base type -> a listing's picture of it (bases the art table lacks)
         self.league = cfg.get("league")
         self.ready = threading.Event()
         self.state = None
@@ -337,7 +337,8 @@ class Engine:
                 log.info("ninja lookup failed for %s: %s", e.get("name"), exc)
                 hit = None
             out.append({"item": e, "name": e["name"], "chaos": (hit or {}).get("chaos"),
-                        "icon": (hit or {}).get("icon") or self.ninja.icon_for(e["name"]), "ninja": hit})
+                        "icon": ((hit or {}).get("icon") or self.ninja.icon_for(e["name"])
+                                 or gameicons.unique_icon(e["name"])), "ninja": hit})
         out.sort(key=lambda c: (-(c["chaos"] or 0), c["name"]))
         return out
 
@@ -397,6 +398,16 @@ class Engine:
         return url
 
     def _icon_source(self, state, hit):
+        item = state["item"]
+        if item.get("unique") and item.get("name"):      # a unique's own art: poe.ninja, else the shipped table
+            url = (hit or {}).get("icon") or gameicons.unique_icon(item["name"])
+            if url:
+                return url
+        elif state.get("category") not in WHOLE_ITEM + ("maps",):
+            # rare / magic / white equipment, flasks, jewels: the art of its base type (assets/data/base_icons.json)
+            url = gameicons.base_icon(item.get("type") or (state.get("parsed") or {}).get("base"))
+            if url:
+                return url
         if hit and hit.get("icon"):
             return hit["icon"]
         ent = (self.static or {}).get((state["item"].get("text") or "").lower())

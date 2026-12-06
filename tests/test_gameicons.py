@@ -94,6 +94,42 @@ class OriginatorArt(unittest.TestCase):
         self.assertEqual(Engine._icon_for(eng, st, None), unique_art)          # a unique map keeps its own art
 
 
+class ItemArt(unittest.TestCase):
+    """Every item shows its own art: a rare its base's (never another ring's), a unique its own."""
+
+    def setUp(self):
+        self.saved = GI._ART
+        GI._ART = ({"coral ring": "coral.png", "iron ring": "iron.png"}, {"acton's nightmare": "musicbox.png"})
+
+    def tearDown(self):
+        GI._ART = self.saved
+
+    def icon(self, item, category, hit=None):
+        import types
+        from shrimp.engine import Engine
+        eng = types.SimpleNamespace(static={}, ninja=types.SimpleNamespace(icon_for=lambda n: None))
+        st = {"item": item, "category": category, "display_name": item.get("name") or item.get("type"),
+              "parsed": {}, "ctx": {"map_tier": 16, "flags": set()}}
+        return Engine._icon_source(eng, st, hit)
+
+    def test_a_rare_shows_its_own_base(self):
+        self.assertEqual(self.icon({"type": "Coral Ring", "unique": False}, "accessories"), "coral.png")
+        self.assertIsNone(self.icon({"type": "Unknown Ring", "unique": False}, "accessories"))   # no guess
+
+    def test_a_unique_shows_its_own_art(self):
+        u = {"name": "Acton's Nightmare", "type": "Map", "unique": True}
+        self.assertEqual(self.icon(u, "maps"), "musicbox.png")                       # not on poe.ninja: the table
+        self.assertEqual(self.icon(u, "maps", {"icon": "ninja.png"}), "ninja.png")   # poe.ninja's when it has it
+
+    def test_shipped_table_is_real_cdn_art(self):
+        GI._ART = None
+        bases, uniques = GI._art()
+        self.assertGreater(len(bases), 800)
+        self.assertTrue(GI.image_params(GI.base_icon("Coral Ring"))["f"].endswith("Rings/Ring2"))
+        self.assertTrue(GI.image_params(GI.base_icon("Iron Ring"))["f"].endswith("Rings/Ring1"))
+        self.assertTrue(all(u.startswith(CDN + "/gen/image/") for u in list(bases.values()) + list(uniques.values())))
+
+
 class NinjaMaps(unittest.TestCase):
     def setUp(self):
         from shrimp import ninja

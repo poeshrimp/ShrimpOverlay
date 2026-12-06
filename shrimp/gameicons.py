@@ -109,6 +109,34 @@ def _map_icons():
     return _MAP_ICONS
 
 
+_ART = None
+
+
+def _art():
+    """assets/data/base_icons.json (tools/build_base_icons.py): {"icons": base -> url, "uniques": name -> url}."""
+    global _ART
+    if _ART is None:
+        root = getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(__file__), "..")
+        try:
+            with open(os.path.join(root, "assets", "data", "base_icons.json"), encoding="utf-8") as f:
+                data = json.load(f)
+            _ART = ({k.lower(): v for k, v in data.get("icons", {}).items()},
+                    {k.lower(): v for k, v in data.get("uniques", {}).items()})
+        except (OSError, ValueError):
+            _ART = ({}, {})
+    return _ART
+
+
+def base_icon(base):
+    """CDN art of a base type ('Coral Ring'): what a rare / magic / white item of it shows. None if unknown."""
+    return _art()[0].get((base or "").lower())
+
+
+def unique_icon(name):
+    """CDN art of a unique by name ("Acton's Nightmare"). None if unknown."""
+    return _art()[1].get((name or "").lower())
+
+
 def image_params(url):
     """The CDN's image parameters of an item icon URL ({'f': art, 'mm': True, ...}), {} when it has none."""
     import base64
