@@ -234,6 +234,22 @@ class UIFlow(unittest.TestCase):
             del tk.Label.bind
             pt.app.status = real_status
 
+    def test_instant_buyout_option_is_kept_for_the_next_checks(self):
+        st = self._currency_state(1)
+        st["instant"] = True
+        pt = self.tabs["price"]
+        pt.show_item(st)
+        searched = []
+        pt._changed = lambda: searched.append(st["instant"])
+        pt._set_instant(st, False)
+        self.assertEqual((st["instant"], self.app.cfg["instant_only"], searched), (False, False, [False]))
+        res = {"listings": [], "total": 0, "url": "u", "stage": "exact", "valuation": None, "div_rate": 210.0,
+               "icon": None, "confidence": "none", "scope": "base", "n_filters": 0, "instant": True}
+        pt._set_instant(st, True)
+        pt.show_results(st, res)
+        self.assertIn("turn off 'Instant buyout'", pt.price_sub.cget("text"))
+        self.assertIn("instant buyouts only", pt._scope_text(st, res))
+
     def test_an_emptied_box_gives_its_height_back(self):
         """Tk keeps a frame at its old size when its last child goes: the last unique's Vaal box left a gap."""
         import tkinter as tk

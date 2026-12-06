@@ -23,6 +23,10 @@ def why(val, total=None, money=str, above_ninja=None):
     """-> one sentence, or "" when there is nothing to explain. money(chaos) -> '12c' / '1.40 div'."""
     if not val:
         return ""
+    if val.get("ninja_led"):
+        return (f"Every offer read is a whisper offer, far under poe.ninja's {money(val['realistic'])}: a whisper "
+                f"price can be set low and never honoured (price-fixing), an instant buyout cannot, so poe.ninja's "
+                f"price is shown. The whisper offers would say {money(val['trade_realistic'])}.")
     if val.get("bulk"):
         if val.get("stock_short"):
             s = f"Fewer than {BULK_QTY} in stock across the offers read: the dearest offer kept is the price."
@@ -81,7 +85,7 @@ def tags(val, div=None, stack=1, above_ninja=None):
     fair = (above_ninja or val["realistic"]) * stack
     floor = (val["instant_floor"] if val.get("instant_led") else val["floor"]) * stack   # undercut what can be bought
     out = []
-    if not val.get("bulk") and floor:
+    if not val.get("bulk") and not val.get("ninja_led") and floor:   # never undercut price-fixers
         fast = note(floor * FAST, div, down=True)
         if fast and fast != note(fair, div):
             out.append(("Sell fast", fast))

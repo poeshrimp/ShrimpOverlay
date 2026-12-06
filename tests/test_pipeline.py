@@ -332,7 +332,10 @@ class SearchPipeline(unittest.TestCase):
         self.assertEqual(tf["rarity"]["option"], "nonunique")            # any non-unique rarity
         self.assertIn("explicit.stat_recovery", self.stat_ids(self.bodies[0]))
         self.assertIn("explicit.stat_freeze", self.stat_ids(self.bodies[0]))           # value-less mods count too
-        self.assertEqual(q["status"]["option"], "available")
+        self.assertEqual(q["status"]["option"], "securable")            # instant buyouts only by default
+        st["instant"] = False                                             # 'Instant buyout' off: whispers too
+        self.eng._search(st)
+        self.assertEqual(self.bodies[-1]["query"]["status"]["option"], "available")
 
     def test_no_modifier_selected_prices_the_base_and_says_so(self):
         st = self.state(FLASK)

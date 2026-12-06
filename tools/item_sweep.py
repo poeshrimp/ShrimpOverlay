@@ -248,7 +248,7 @@ def probe_item(eng, rec, lid, account, price, league):
     if not entry:
         return {"verdict": "not resolved"}
     st = eng.build_state(p, entry, how)
-    st["league"], st["online"] = league, False
+    st["league"], st["online"], st["instant"] = league, False, False      # any listing: the seller's may be a whisper one
     cands = eng.unid_candidates(st) if "unid" not in st else []
     if cands:
         st["unid"] = {"candidates": cands, "pick": None}

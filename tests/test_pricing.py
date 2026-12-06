@@ -52,8 +52,9 @@ class Instant(unittest.TestCase):
         self.assertEqual(pricing.tags(v, 200)[0], ("Sell fast", "~price 11 chaos"))   # under the cheapest instant
 
     def test_fewer_instant_buyouts_only_name_the_cheapest(self):
-        v = mixed([(8, False), (9, False), (10, False), (11, False), (15, True), (16, True)])
-        self.assertFalse(v["instant_led"])
+        v = mixed([(8, False), (9, False), (10, False), (11, False), (15, True), (16, False)])
+        self.assertFalse(v["instant_led"])                                    # one instant buyout: not enough
+        self.assertTrue(mixed([(8, False), (9, False), (10, False), (15, True), (16, True)])["instant_led"])  # two
         self.assertEqual((v["realistic"], v["instant_floor"]), (10, 15))
         self.assertIn("Cheapest instant buyout: 15c.", pricing.why(v, money=lambda c: f"{c:g}c"))
 
@@ -77,6 +78,41 @@ class Instant(unittest.TestCase):
     def test_bulk_has_no_instant_rule(self):
         ls = [{"amount": p, "currency": "chaos", "instant": True, "stock": 5} for p in (1, 2, 3, 4)]
         self.assertFalse(trade.valuation(ls, RATES, bait=False)["instant_led"])
+
+
+class PriceFixing(unittest.TestCase):
+    """Whisper prices can be set low and never honoured: with no instant buyout among them and far under
+    poe.ninja, poe.ninja's price is shown (an Omen worth 100c+ whispered at 2-20c)."""
+
+    def finish(self, listings, ninja, stage="bulk exchange"):
+        import types
+        from shrimp.engine import Engine
+        res = {"listings": listings, "total": len(listings), "offers": listings}
+        return Engine._finish(types.SimpleNamespace(), res, RATES, stage, {"ninja": {"chaos": ninja}})
+
+    def offers(self, prices, instant=False):
+        return [{"amount": p, "currency": "chaos", "stock": 1, "instant": instant} for p in prices]
+
+    def test_whisper_offers_far_under_poe_ninja_give_poe_ninjas_price(self):
+        res = self.finish(self.offers([2, 3, 10, 20, 20, 20, 20, 20, 20, 30]), 107)
+        v = res["valuation"]
+        self.assertTrue(v["ninja_led"])
+        self.assertEqual((v["realistic"], v["trade_realistic"]), (107, 30))      # ten bought: the 10th offer
+        self.assertIn("whisper price can be set low and never honoured", pricing.why(v, money=lambda c: f"{c:g}c"))
+        self.assertEqual(pricing.tags(v, 200), [("Fair", "~price 107 chaos")])        # no undercut of the fixers
+        from shrimp.ui.quick import bubble_text
+        _n, _c, price, sub = bubble_text({"display_name": "Omen of Amelioration", "rarity": "currency"}, res)
+        self.assertEqual(price, ("ninja", 107))
+        self.assertIn("poe.ninja's price", sub)
+
+    def test_instant_buyouts_are_never_overruled(self):
+        res = self.finish(self.offers([20, 21, 22, 23], instant=True), 107, stage="exact")
+        self.assertFalse(res["valuation"].get("ninja_led"))
+        self.assertEqual(res["valuation"]["realistic"], 21.5)
+
+    def test_whispers_near_poe_ninja_keep_their_price(self):
+        res = self.finish(self.offers([60, 62, 65, 70]), 107, stage="exact")
+        self.assertFalse(res["valuation"].get("ninja_led"))
 
 
 class Tags(unittest.TestCase):

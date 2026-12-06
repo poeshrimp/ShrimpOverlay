@@ -102,6 +102,7 @@ DEFAULT_CONFIG = {
     "ui_scale": 1.0,             # text and control size: 0.9 / 1.0 / 1.1 / 1.25 / 1.5
     "glass": True,               # frosted-glass window (Windows 10 1803+ / 11 with transparency effects on)
     "glass_darkness": 0.80,      # 0.4 (clear) .. 0.97 (nearly solid)
+    "instant_only": True,        # price checks read instant buyouts only (whisper prices can be price-fixed)
     "trade_companion": False,    # pop-up for trade whispers (Client.txt); off on a new install, saved once turned on
     "client_log": "",            # path to Client.txt; empty = find it next to the running game
     "trade_replies": {"thanks": "@{name} thanks, good luck!", "busy": "@{name} busy, I'll invite you shortly",

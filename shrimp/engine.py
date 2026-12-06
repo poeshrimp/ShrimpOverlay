@@ -24,6 +24,7 @@ SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
 RARITY_KEY = {"divination card": "card", "quest item": "normal"}
 # priced as a whole: their lines are what the item is, not rolls to search for
 WHOLE_ITEM = ("gems", "cards", "currency", "itemised monsters", "itemised corpse")
+UNDER_NINJA = 0.5        # whisper-only listings under this much of poe.ninja: price-fixing, poe.ninja's price is shown
 KIND_BLOCK = {"implicit": "implicit", "enchant": "enchant", "crafted": "crafted", "fractured": "fractured",
               "veiled": "veiled"}
 
@@ -310,6 +311,8 @@ class Engine:
                 "category": cat, "ninja": None, "result": None, "league": self.league,
                 "corrupted": True if "corrupted" in p["flags"] else (False if cat == "gems" else None),
                 "online": True,
+                # merchant-tab listings only (the site's "securable" status): whisper prices can be price-fixed
+                "instant": bool(self.cfg.get("instant_only", True)),
                 "trade_category": None if item.get("unique") else items.trade_category(p["item_class"], p["base"]),
                 # a white base is worth what that exact base sells for, not what its category does
                 "exact_base": rarity == "normal" and cat in ("weapons", "armour", "accessories", "jewels"),
@@ -560,7 +563,7 @@ class Engine:
                     return self._finish(res, rates, "bulk exchange", state)
             except Exception as exc:
                 log.info("exchange failed, falling back to search: %s", exc)
-        opts = {"status": "available" if state["online"] else "any"}
+        opts = {"status": "securable" if state.get("instant") else ("available" if state["online"] else "any")}
         if self.cfg.get("collapse_listings", True) and self._filter_ok("collapse"):
             opts["collapse"] = True
         listed = self.cfg.get("listed_within")
@@ -589,6 +592,7 @@ class Engine:
         res["scope"] = scope
         res["n_filters"] = n_mods
         res["collapsed"] = bool(opts.get("collapse"))
+        res["instant"] = opts["status"] == "securable"
         res["listed_within"] = opts.get("indexed")
         return self._finish(res, rates, stage, state)
 
@@ -621,8 +625,12 @@ class Engine:
         res["confidence"] = "none" if total == 0 else ("low" if total < 3 else ("medium" if total < 10 else "high"))
         res["valuation"] = trade.valuation(res["listings"], rates, bait=stage != "bulk exchange")
         res["div_rate"] = rates.get("divine")
+        nj, val = ((state or {}).get("ninja") or {}).get("chaos"), res["valuation"] or {}
+        if nj and val.get("realistic") and not val.get("n_instant") and val["realistic"] < UNDER_NINJA * nj:
+            # every listing read is a whisper offer, far under poe.ninja: a whisper price can be set low and never
+            # honoured (price-fixing aimed at price checks), an instant buyout cannot. poe.ninja's price is shown.
+            val["trade_realistic"], val["realistic"], val["ninja_led"] = val["realistic"], nj, True
         if stage == "bulk exchange":
-            nj, val = ((state or {}).get("ninja") or {}).get("chaos"), res["valuation"] or {}
             if nj and val.get("realistic") and val["realistic"] > 2 * nj:
                 res["above_ninja"] = nj               # sellers on the trade site ask far more than it goes for
             res["depth"] = trade.exchange_depth(res.get("offers") or res["listings"], rates)

@@ -759,11 +759,13 @@ class PriceTab(tk.Frame):
             sub = ""
             if stack > 1:
                 sub = f"\u00d7{stack} at {self._money_text(unit, div)} each  \u00b7  "
-            if val.get("instant_led"):                  # instant buyouts set the price (the why line says so)
+            if val.get("ninja_led"):                    # whisper offers far under poe.ninja (the why line says so)
+                sub += f"poe.ninja's price  ·  whispers from {T.fmt_amount(val['floor'])}c  ·  {res['total']} listed"
+            elif val.get("instant_led"):                # instant buyouts set the price (the why line says so)
                 sub += f"instant from {T.fmt_amount(val['instant_floor'])}c  \u00b7  {res['total']} listed"
             else:
                 sub += f"floor {T.fmt_amount(val['floor'])}c  \u00b7  {res['total']} listed"
-            if val["dropped"]:
+            if val["dropped"] and not val.get("ninja_led"):
                 sub += f"  \u00b7  {val['dropped']} outlier{'s' if val['dropped'] > 1 else ''} ignored"
             if conf == "low":
                 sub += "  \u00b7  only a few matches - treat as a guess"
@@ -776,7 +778,9 @@ class PriceTab(tk.Frame):
         else:
             self.price_big.set([("no matches", None, T.AMBER, 14)])
             self.price_alt.set([])
-            self.price_sub.configure(text="nothing is listed with these filters", fg=T.MUTED)
+            self.price_sub.configure(text="no instant buyouts with these filters - turn off 'Instant buyout' to see "
+                                          "whisper listings" if res.get("instant") else
+                                     "nothing is listed with these filters", fg=T.MUTED)
         self._show_why(state, res, val)
         from .. import historydb
         self.memory.configure(text=historydb.recap_text(res.get("recap"), (val or {}).get("realistic"), res.get("total")))
@@ -848,6 +852,8 @@ class PriceTab(tk.Frame):
         text = f"Searched: {what}  \u00b7  {mods}"
         if state.get("how") == "viscera tier":
             text += "  \u00b7  Lesser / Greater are one type on the site: the modifier's roll tells them apart"
+        if res.get("instant"):
+            text += "  \u00b7  instant buyouts only"
         if res.get("collapsed"):
             text += "  \u00b7  one listing per seller"
         if res.get("listed_within"):
@@ -1078,8 +1084,11 @@ class PriceTab(tk.Frame):
     def _build_options(self, state):
         self._clear(self.opts)
         _lbl(self.opts, "OPTIONS", T.DIM, 8, True).pack(side="left", padx=(0, 8))
-        Chip(self.opts, "Available only", state["online"], lambda on: self._set(state, "online", on),
-             T.EMERALD).pack(side="left", padx=2)
+        Chip(self.opts, "Instant buyout", state.get("instant", False), lambda on: self._set_instant(state, on),
+             T.GOLD).pack(side="left", padx=2)
+        if not state.get("instant"):
+            Chip(self.opts, "Available only", state["online"], lambda on: self._set(state, "online", on),
+                 T.EMERALD).pack(side="left", padx=2)
         if state.get("trade_category"):
             Chip(self.opts, "Exact base", state.get("exact_base", False),
                  lambda on: self._set(state, "exact_base", on), T.CYAN).pack(side="left", padx=2)
@@ -1102,6 +1111,15 @@ class PriceTab(tk.Frame):
 
     def _set(self, state, key, val):
         state[key] = val
+        self._changed()
+
+    def _set_instant(self, state, on):
+        """Instant buyouts only (merchant tabs) or whisper listings too; kept for the next checks."""
+        from ..config import save_config
+        state["instant"] = on
+        self.app.cfg["instant_only"] = on
+        save_config(self.app.cfg)
+        self._build_options(state)
         self._changed()
 
     def _build_filters(self, state):

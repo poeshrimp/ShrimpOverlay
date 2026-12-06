@@ -166,8 +166,10 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
 ## Next round (ideas, in order)
 Test for every new feature: does it make the price check more accurate, or help decide what to pick up / sell? Most selling
 now goes through merchant tabs (instant buyout, no whisper), so whisper-based tools are kept but not grown.
-* ~~**Why this price + price tags**~~ in 1.13.12 (`pricing.py`). ~~**Instant buyouts in the price**~~ in 1.13.13: three or
+* ~~**Why this price + price tags**~~ in 1.13.12 (`pricing.py`). ~~**Instant buyouts in the price**~~ in 1.13.13: two or
   more among the listings read set the price (`trade.INSTANT_MIN`), else the cheapest is named in the why line.
+  In 1.13.14: item searches read instant buyouts only by default, whisper-only prices far under poe.ninja count as
+  price-fixing (poe.ninja's price is shown), instant buyouts are never bait.
 * **League-start readiness** (next): one command that rebuilds every data file (map mods, corruptions, atlas tree, jewel
   mods) and re-runs the real-item sweep / probe, then says what broke.
 

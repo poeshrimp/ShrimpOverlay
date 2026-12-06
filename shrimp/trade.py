@@ -733,7 +733,7 @@ def valuation(listings, rates: dict, bait: bool = True):
 
 
 BULK_QTY = 10            # bulk price: the cheapest price at which this many can be bought
-INSTANT_MIN = 3          # this many instant buyouts among the listings read: the price is the middle of theirs
+INSTANT_MIN = 2          # this many instant buyouts among the listings read: the price is the middle of theirs
 
 
 def fmt_price(chaos: float, div_rate: float | None) -> str:

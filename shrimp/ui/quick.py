@@ -50,7 +50,9 @@ def bubble_text(state, res=None, error=None, div=0.0):
     total = res.get("total", 0)
     if not val:
         return name, col, None, f"{total} listed - no usable price" if total else "nothing listed"
-    bits = [f"{total} listed"]
+    if val.get("ninja_led"):            # whisper offers far under poe.ninja: price-fixing, poe.ninja's price shown
+        return name, col, ("ninja", val["realistic"]), f"poe.ninja's price  ·  {total} whisper offers far under it"
+    bits = [f"{total} listed"] + (["instant buyouts"] if res.get("instant") else [])
     if val.get("floor") and abs(val["floor"] - val["realistic"]) > 0.05 * val["realistic"]:
         if in_divines(val["realistic"], div):
             bits.append(f"floor {T.fmt_amount(val['floor'] / div, True)} div")
