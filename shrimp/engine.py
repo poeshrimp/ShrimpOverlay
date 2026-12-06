@@ -151,13 +151,24 @@ class Engine:
             show()
             self.ui.post(self.ui.price_error, "Still loading catalogues - try again in a moment.")
             return
+        # the lock covers the copy only: a check still searching (or waiting out the trade site's rate limit) must
+        # never swallow the next hotkey - that check's results are simply dropped (the UI shows the newest state)
         if not self._busy.acquire(blocking=False):
             return
         t0 = time.time()
         try:
             text = clipboard.grab_item_text()
+        except Exception as exc:
+            text, copy_error = None, exc
+        else:
+            copy_error = None
+        finally:
+            self._busy.release()
+        try:
             t_clip = time.time() - t0
             show()
+            if copy_error is not None:
+                raise copy_error
             self.last_text = text or ""
             if not text:
                 self.ui.post(self.ui.price_error,
@@ -169,8 +180,6 @@ class Engine:
         except Exception as exc:
             log.exception("price check failed")
             self.ui.post(self.ui.price_error, f"Unexpected error: {exc}")
-        finally:
-            self._busy.release()
 
     def recheck(self, text: str):
         """Price an item again from its stored text (History > Re-check). Runs on its own thread."""

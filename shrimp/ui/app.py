@@ -341,6 +341,12 @@ class App:
     def _price(self):
         return self.tabs["price"]
 
+    def _stale(self, state):
+        """A check that a newer one replaced (both can run: a slow search never blocks the next hotkey): its later
+        steps are dropped, so they never overwrite the newer item in the window, the bubble or the status line."""
+        cur = getattr(self.engine, "state", None) if self.engine is not None else None
+        return state is not None and cur is not None and state is not cur
+
     def _to_bubble(self, state, res=None, error=None):
         """A quick check (or its later steps) also goes to the bubble while it is showing."""
         if state is None or state.get("quick"):
@@ -372,19 +378,27 @@ class App:
         self._to_bubble(state)
 
     def price_show_unid(self, state):
+        if self._stale(state):
+            return
         self._price().show_unid(state)
         self.status("Unidentified unique - pick which one it is", "info")
         self._to_bubble(state)
 
     def price_show_ninja(self, state):
+        if self._stale(state):
+            return
         self._price().show_ninja(state)
         self._to_bubble(state)
 
     def price_searching(self, state):
+        if self._stale(state):
+            return
         self._price().show_searching(state)
         self.status("Searching trade...", "busy")
 
     def price_show_results(self, state, res):
+        if self._stale(state):
+            return
         self._price().show_results(state, res)
         self._to_bubble(state, res)
         val = res.get("valuation")
@@ -395,6 +409,8 @@ class App:
             self.status(f"{res.get('total', 0)} listed", "ok")
 
     def price_search_error(self, state, msg):
+        if self._stale(state):
+            return
         self._price().show_search_error(msg)
         self._to_bubble(state, error=msg)
         self.status("Search failed", "error")

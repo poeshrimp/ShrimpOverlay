@@ -621,6 +621,44 @@ class Bulb(unittest.TestCase):
         self.assertIsNotNone(im.getbbox())
 
 
+class CheckNeverBlocks(unittest.TestCase):
+    def test_a_slow_check_never_swallows_the_next_hotkey(self):
+        """A check still searching (or waiting out the rate limit) held the lock for its whole run, so every later
+        press did nothing until it finished: now only the copy is locked."""
+        import threading
+        from shrimp import clipboard, engine
+
+        class UI:
+            def post(self, fn, *a): pass
+            def __getattr__(self, n): return lambda *a, **k: None
+        eng = engine.Engine({"hotkeys": {"check": "ctrl+d"}, "ninja_refresh_minutes": 60, "listings_fetch": 10},
+                            UI())
+        eng.ready.set()
+        texts = iter(["first item", "second item"])
+        started, release = [], threading.Event()
+
+        def slow(text, *a, **k):
+            started.append(text)
+            if text == "first item":
+                release.wait(5)                          # the first check hangs in its search
+        real_grab = clipboard.grab_item_text
+        clipboard.grab_item_text = lambda: next(texts)
+        eng._price_text = slow
+        try:
+            t = threading.Thread(target=eng.check)
+            t.start()
+            for _ in range(200):
+                if started:
+                    break
+                threading.Event().wait(0.01)
+            eng.check()                                    # pressed again while the first still runs
+            self.assertEqual(started, ["first item", "second item"])
+        finally:
+            release.set()
+            t.join(5)
+            clipboard.grab_item_text = real_grab
+
+
 class TradeCompanionDefault(unittest.TestCase):
     def test_off_on_a_new_install_and_kept_on_once_turned_on(self):
         from shrimp import config

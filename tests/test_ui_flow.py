@@ -250,6 +250,25 @@ class UIFlow(unittest.TestCase):
         self.assertIn("turn off 'Instant buyout'", pt.price_sub.cget("text"))
         self.assertIn("instant buyouts only", pt._scope_text(st, res))
 
+    def test_a_replaced_check_never_overwrites_the_newer_item(self):
+        old, new = self._currency_state(1), self._currency_state(2)
+        pt = self.tabs["price"]
+        self.eng.state = new
+        self.app.price_show_item(new)
+        shown = []
+        real = pt.show_results
+        pt.show_results = lambda st, res: shown.append(st)
+        try:
+            res = {"listings": [], "total": 0, "url": "u", "stage": "exact", "valuation": None, "div_rate": 1.0,
+                   "icon": None, "confidence": "none"}
+            self.app.price_show_results(old, res)          # the slow first check finishes late
+            self.app.price_search_error(old, "rate limited")
+            self.assertEqual(shown, [])
+            self.app.price_show_results(new, res)
+            self.assertEqual(shown, [new])
+        finally:
+            pt.show_results = real
+
     def test_an_emptied_box_gives_its_height_back(self):
         """Tk keeps a frame at its old size when its last child goes: the last unique's Vaal box left a gap."""
         import tkinter as tk

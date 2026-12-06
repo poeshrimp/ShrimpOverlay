@@ -83,6 +83,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   hide / resize, `App._prewarm` after start-up). A hidden tab is still "mapped" for Tk: use `widgets.shown(w)`, never
   `winfo_ismapped()`, to decide whether to refresh or animate. `gfx.card_img` is cached: never draw on its result.
   Icons in lists use `icons.photo(..., lazy=True)` (decoded on a worker thread).
+* **Checks never block each other:** `engine._busy` covers copying the item only (a check that held it through its search and a rate-limit wait swallowed every later hotkey, in 1.13.13); a replaced check's later steps are dropped by `App._stale` (state is not `engine.state`). The silent self-update was seen working in the owner's log (1.13.7 -> 1.13.13 at start-up).
 * **Rate limit:** `_Limiter.wait` sleeps outside its lock (the footer bar reads `status()` meanwhile; holding it froze the window for the wait) and `status()["wait"]` includes a window wait, shown as a countdown.
 * **Hotkeys:** read by `winutil.HotkeyPoller` (GetAsyncKeyState, not in the input path). Never install a low-level keyboard
   hook by default (the `keyboard` library; also its `is_pressed`): while one runs every key in the game waits for Python, and Ctrl /
@@ -100,8 +101,6 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * Map regex in the game itself: the 250-character limit (`mapregex.MAX_LEN`) and the special-map words
   (`mapregex.SPECIAL_TOKENS`) are unchecked; "tier 1" also hits T10-16 (said in the tab). Unique / Valdo maps' own text
   (flavour lines, names) can be hit by tokens; they are not rolled.
-* The silent update hand-over: releases build and publish (1.13.x); that an installed copy updates itself on start is
-  still to be confirmed by the owner.
 * Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself
   (the page sits behind a bot check for automated browsers: confirm by hand).
   Atlas strategies come from public guides, not our own testing; the map ratings are Maps of Exile's (the map itself).
