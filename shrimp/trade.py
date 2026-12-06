@@ -39,6 +39,7 @@ class _Limiter:
         self.sent = {}                # policy -> times of our own requests
         self.policy_of = {}           # endpoint ('search', 'fetch', 'exchange') -> the policy its answers name
         self.on_change = None         # called after every request / penalty (the UI refreshes its bar)
+        self.waiting_until = 0.0      # a request is waiting for its window until then (shown as a countdown)
 
     def delay(self, endpoint=None):
         """Seconds to wait before the next request to `endpoint`: the gap after a penalty, and in every window of
@@ -62,14 +63,23 @@ class _Limiter:
                 d = max(d, (mine[over - 1] + per - now) if over <= len(mine) else (seen + per - now))
         return max(0.0, d)
 
-    def wait(self, endpoint=None):
-        with self.lock:
-            d = self.delay(endpoint)
-            if d > 0:
-                time.sleep(d)
-            self.next_ok = self.now() + 0.28
-            if endpoint in self.policy_of:            # counted when sent, so parallel callers see it at once
-                self.sent.setdefault(self.policy_of[endpoint], []).append(self.now())
+    def wait(self, endpoint=None, sleep=time.sleep):
+        """Sleep until `endpoint` may be asked, then count the request. The sleep is outside the lock: the UI's
+        trade-limit bar reads status() meanwhile (it froze the window for the whole wait before) and shows the
+        countdown."""
+        while True:
+            with self.lock:
+                d = self.delay(endpoint)
+                if d <= 0:
+                    self.waiting_until = 0.0
+                    self.next_ok = self.now() + 0.28
+                    if endpoint in self.policy_of:    # counted when sent, so parallel callers see it at once
+                        self.sent.setdefault(self.policy_of[endpoint], []).append(self.now())
+                    break
+                self.waiting_until = self.now() + d
+            self._changed()
+            sleep(d)
+        self._changed()
 
     def penalise(self, seconds):
         with self.lock:
@@ -127,7 +137,8 @@ class _Limiter:
                 u = h / mx if mx else 0.0
                 if u > best["usage"]:
                     best = {"usage": min(u, 1.0), "hits": h, "max": mx, "period": per, "policy": policy}
-            best["wait"] = max(0.0, self.next_ok - now) if self.next_ok - now > 1.0 else 0.0
+            w = max(self.next_ok, self.waiting_until) - now
+            best["wait"] = w if w > 1.0 else 0.0
         return best
 
 

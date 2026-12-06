@@ -312,6 +312,37 @@ class UIFlow(unittest.TestCase):
             h.set_view("checks")
             self.assertEqual(h.view, "checks")
 
+    def test_last_items_rows_go_off_screen_now_and_are_destroyed_later(self):
+        log = []
+
+        class Kid:
+            def __init__(self, n, mgr):
+                self.n, self.mgr = n, mgr
+
+            def winfo_manager(self):
+                return self.mgr
+
+            def pack_forget(self):
+                log.append(("forget", self.n))
+            grid_forget = place_forget = pack_forget
+
+            def destroy(self):
+                log.append(("destroy", self.n))
+
+        class Box:
+            kids = [Kid(1, "pack"), Kid(2, "grid"), Kid(3, "")]
+
+            def winfo_children(self):
+                return self.kids
+        pt = self.tabs["price"]
+        pt.__dict__.pop("_trash_job", None)
+        pt._discard(Box())
+        self.assertEqual(log, [("forget", 1), ("forget", 2)])         # off screen at once, nothing destroyed yet
+        self.assertTrue(all(k._discarded for k in Box.kids))
+        pt._empty_trash()
+        self.assertEqual([x for x in log if x[0] == "destroy"], [("destroy", 1), ("destroy", 2), ("destroy", 3)])
+        self.assertEqual(pt._trash, [])
+
     def test_recheck_button_hands_the_text_to_the_engine(self):
         sent = []
         self.eng.recheck = sent.append

@@ -176,6 +176,17 @@ class ProbeFindings(unittest.TestCase):
         self.assertEqual(idx.match("18% increased Flask Charges used")["value"], -18)
         self.assertEqual(idx.match("18% reduced Flask Charges used")["value"], 18)
 
+    def test_flavour_text_gets_no_guess_and_typos_still_resolve(self):
+        import time as _t
+        stats = [{"id": f"explicit.s{i}", "text": f"+# to maximum Life per {i} Strength", "group": "Explicit"}
+                 for i in range(3000)] + [{"id": "explicit.life", "text": "+# to maximum Life", "group": "Explicit"}]
+        idx = StatIndex(stats)
+        t = _t.perf_counter()
+        self.assertIsNone(idx.match("Mundus noster cecidit. Daemones ubique sunt. Librum"))
+        self.assertLess(_t.perf_counter() - t, 0.5)               # a catalogue scan took seconds per such line
+        self.assertEqual(idx.match("+10 to maximun Lfe")["id"], "explicit.life")
+        self.assertEqual(idx.match("+10 to maxinum Lifee")["id"], "explicit.life")   # every word misspelt
+
     def test_vaal_gem_is_named_by_its_own_block(self):
         text = ("Item Class: Skill Gems\nRarity: Gem\nIce Shot\n--------\nAttack, Vaal, Bow\nLevel: 1\n--------\n"
                 "Fires an arrow.\n--------\nVaal Ice Shot\n--------\nSouls Per Use: 40\n--------\nCorrupted\n")

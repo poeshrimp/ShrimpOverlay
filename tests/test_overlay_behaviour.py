@@ -572,6 +572,22 @@ class RateLimit(unittest.TestCase):
         self.t[0] += 61
         self.assertEqual(self.L.delay("search"), 0.0)
 
+    def test_waiting_for_a_window_leaves_the_lock_free_and_shows_a_countdown(self):
+        self.L.observe(Resp(**{"X-Rate-Limit-Policy": "search", "X-Rate-Limit-Rules": "Ip",
+                               "X-Rate-Limit-Ip": "5:60:600", "X-Rate-Limit-Ip-State": "4:60:0"}), "search")
+        seen = []
+
+        def sleep(d):                                    # what the UI's bar does meanwhile
+            got = self.L.lock.acquire(blocking=False)
+            if got:
+                self.L.lock.release()
+            seen.append((got, round(self.L.status()["wait"])))
+            self.t[0] += d
+        self.L.wait("search", sleep=sleep)
+        self.assertEqual(seen, [(True, 60)])
+        self.assertEqual(self.L.status()["wait"], 0.0)     # sent: no countdown left
+        self.assertEqual(len(self.L.sent["search"]), 2)
+
     def test_lockout_shows_a_countdown(self):
         self.L.observe(Resp(**{"X-Rate-Limit-Rules": "Ip", "X-Rate-Limit-Ip": "8:10:60",
                                "X-Rate-Limit-Ip-State": "9:10:60"}))

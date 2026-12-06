@@ -100,7 +100,7 @@ def price_rare(app, eng):
     pt.show_item(st)
     pt.show_results(st, res)
     app.root.update()
-    for w in pt.results.winfo_children():          # open the first listing's details
+    for w in [w for w in pt.results.winfo_children() if not getattr(w, "_discarded", False)]:   # the first listing
         if hasattr(w, "toggle_detail"):
             w.toggle_detail()
             break

@@ -9,6 +9,7 @@ chosen by the line's kind (implicit / crafted ...) and the item type.
 from __future__ import annotations
 
 import difflib
+import heapq
 import re
 from collections import Counter
 from dataclasses import dataclass
@@ -26,21 +27,24 @@ def clean_line(line: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_NONWORD = re.compile(r"[^a-z# ]+")
+
+
 def norm_stat(text: str) -> str:
     s = _TAGS.sub(" ", (text or "").lower())
     s = _RANGE.sub("#", s)
     s = _NUM.sub("#", s)
-    s = re.sub(r"[^a-z# ]", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    return " ".join(_NONWORD.sub(" ", s).split())
 
 
+_LOCAL = re.compile(r"\s*\(local\)", re.I)
 _SITE_TAG = re.compile(r"\s*\((?:shields|staves|maps|legacy)\)\s*$", re.I)
 
 
-def derived_norms(text: str) -> list:
+def derived_norms(text: str, n: str | None = None) -> list:
     """Item wordings of a trade stat that differ only in a fixed way: the site's '(Shields)' tag is not on the item,
     a granted skill reads 'Grants Level 20 X Skill', a support 'Supported by Level 3 X' (no 'Support')."""
-    n = norm_stat(text)
+    n = norm_stat(text) if n is None else n
     out = []
     if _SITE_TAG.search(text or ""):
         out.append(norm_stat(_SITE_TAG.sub("", text)))
@@ -169,26 +173,34 @@ class StatIndex:
         self.by_suffix = {}                  # 'stat_123' -> trade entries of every group (explicit, implicit ...)
         self.aliases = {}                    # game wording (normalised) -> [[suffix, negate, multi-line]]
         self.derived = {}                    # how the item words a trade stat when no exact text exists (derived_norms)
+        self._vocab = None                   # the catalogue's words, for correcting a line whose every word is unknown
+        self._fixed = {}                     # line -> candidates found by those corrections
+        per_text = {}                        # a text is shared by its explicit / implicit / fractured ... stats
         for raw in stat_db or []:
             text = raw.get("text") or ""
             if not raw.get("id") or not text:
                 continue
-            n = norm_stat(text)
+            got = per_text.get(text)
+            if got is None:
+                n = norm_stat(text)
+                got = per_text[text] = (n, _LOCAL.sub("", text), bool(_LOCAL.search(text)), "%" in text,
+                                        derived_norms(text, n) if n else [], set(words(n)) if n else set())
+            n, shown, local, pct, derived, wset = got
             if not n:
                 continue
-            e = {"id": raw["id"], "text": re.sub(r"\s*\(Local\)", "", text, flags=re.I), "norm": n,
-                 "group": raw.get("group", "Explicit"), "local": bool(re.search(r"\(local\)", text, re.I)),
-                 "pct": "%" in text}
+            e = {"id": raw["id"], "text": shown, "norm": n, "group": raw.get("group", "Explicit"), "local": local,
+                 "pct": pct}
             self.entries.append(e)
             self.by_id[e["id"]] = e
             self.exact.setdefault(n, []).append(e)
-            for d in derived_norms(text):
+            for d in derived:
                 self.derived.setdefault(d, []).append(e)
             if "." in e["id"]:
                 self.by_suffix.setdefault(e["id"].split(".", 1)[1], []).append(e)
             if e["group"] not in ("Pseudo", "Monster"):
-                for w in set(words(n)):
-                    self.word_index.setdefault(w, []).append(len(self.entries) - 1)
+                i = len(self.entries) - 1
+                for w in wset:
+                    self.word_index.setdefault(w, []).append(i)
 
     # -- candidate choice ---------------------------------------------------------------------
     def _choose(self, entries, line: str, ctx: MatchCtx):
@@ -255,26 +267,42 @@ class StatIndex:
             for i in self.word_index.get(w, ()):
                 cnt[i] += 1
         if cnt:
-            return [i for i, _ in cnt.most_common(limit)]
-        # every word is unfamiliar (a typo in each): fall back to a character-level scan of the catalogue
-        sm = difflib.SequenceMatcher(None)
-        sm.set_seq2(norm)
-        close = []
-        for i, e in enumerate(self.entries):
-            sm.set_seq1(e["norm"])
-            if sm.real_quick_ratio() >= 0.6 and sm.quick_ratio() >= 0.6:
-                close.append((sm.ratio(), i))
-        close.sort(reverse=True)
-        return [i for _, i in close[:limit]]
+            return self._best(cnt, norm, limit)
+        # every word is unfamiliar (a typo in each): correct the words against the catalogue's own words, then look
+        # up the stats holding them. Text with no near word (flavour text, Latin on a Forbidden Tome) ends here at once;
+        # a scan of the whole catalogue took seconds per such line.
+        hit = self._fixed.get(norm)
+        if hit is None:
+            if self._vocab is None:
+                self._vocab = [w for w in self.word_index if len(w) > 2]
+            fixed = Counter()
+            for w in words(norm):
+                if len(w) > 2:
+                    for c in difflib.get_close_matches(w, self._vocab, n=3, cutoff=0.8):
+                        for i in self.word_index[c]:
+                            fixed[i] += 1
+            hit = self._fixed[norm] = self._best(fixed, norm, 60)
+        return hit[:limit]
+
+    def _best(self, cnt, norm, limit):
+        """Most shared words first; among equals the stat nearest the line's length (thousands of stats can share
+        'maximum life': catalogue order would keep the first 40 and could leave the plain one out)."""
+        n = len(norm)
+        return heapq.nsmallest(limit, cnt, key=lambda i: (-cnt[i], abs(len(self.entries[i]["norm"]) - n), i))
 
     def _fuzzy(self, norm: str):
         qwords = words(norm)
         if len(qwords) < 2:
             return None, 0.0
         scored = []
+        sm = difflib.SequenceMatcher(None)
+        sm.set_seq2(norm)                        # the matcher indexes seq2 once; the bounds skip hopeless candidates
         for i in self._candidates(norm):
             e = self.entries[i]
-            seq = difflib.SequenceMatcher(None, norm, e["norm"]).ratio()
+            sm.set_seq1(e["norm"])
+            if sm.real_quick_ratio() < 0.7 or sm.quick_ratio() < 0.7:
+                continue
+            seq = sm.ratio()
             if seq < 0.7:
                 continue
             cw = words(e["norm"])

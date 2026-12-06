@@ -289,6 +289,39 @@ class PriceTab(tk.Frame):
         for w in frame.winfo_children():
             w.destroy()
 
+    def _discard(self, frame):
+        """Take a frame's children off screen now and destroy them a moment later. On Windows every Tk widget is a
+        native window (about 0.5 ms each to destroy): clearing the last item's filters and listings that way held up
+        drawing the next item by ~150 ms. Taken-down children are marked `_discarded`."""
+        kids = frame.winfo_children()
+        if not kids:
+            return
+        for w in kids:
+            try:
+                mgr = w.winfo_manager()
+                if mgr == "pack":
+                    w.pack_forget()
+                elif mgr == "grid":
+                    w.grid_forget()
+                elif mgr == "place":
+                    w.place_forget()
+            except tk.TclError:
+                pass
+            w._discarded = True
+        trash = self.__dict__.setdefault("_trash", [])
+        trash.extend(kids)
+        if self.__dict__.get("_trash_job") is None:
+            self._trash_job = self.after(1500, self._empty_trash)
+
+    def _empty_trash(self):
+        self._trash_job = None
+        trash, self._trash = self.__dict__.get("_trash") or [], []
+        for w in trash:
+            try:
+                w.destroy()
+            except tk.TclError:
+                pass
+
     def _engine(self):
         return self.app.engine
 
@@ -449,7 +482,7 @@ class PriceTab(tk.Frame):
         self._build_options(state)
         self._mark_preset(None)                           # a new item starts from the smart defaults
         self._build_filters(state)
-        self._clear(self.results)
+        self._discard(self.results)
         _lbl(self.results, "Searching...", T.MUTED, 9).pack(anchor="w", pady=6)
         self.note.configure(text="")
         self.scroll.to_top()
@@ -469,7 +502,7 @@ class PriceTab(tk.Frame):
         self.price_sub.configure(text="pick which unique it is")
         self.ninja_line.set([])
         self.graph.clear("Pick a unique to see its price")
-        self._clear(self.results)
+        self._discard(self.results)
         _lbl(self.results, "Unidentified: the game only shows the base, so pick which unique it is above. It is then "
              "searched among other unidentified copies.", T.MUTED, 9, wraplength=520, justify="left"
              ).pack(anchor="w", pady=6)
@@ -686,7 +719,7 @@ class PriceTab(tk.Frame):
         if getattr(self, "_jump_to_results", False):
             self._jump_to_results = False
             self.scroll.to_top()
-        self._clear(self.results)
+        self._discard(self.results)
         _lbl(self.results, msg, T.CORAL, 9, wraplength=self._wrap, justify="left").pack(anchor="w", pady=6)
         self.price_big.set([("-", None, T.DIM)])
 
@@ -694,7 +727,7 @@ class PriceTab(tk.Frame):
         if state is not self.state:
             return
         self.search_btn.configure(text="Search", state="normal")
-        self._clear(self.results)
+        self._discard(self.results)
         listings = res["listings"]
         val = res.get("valuation")
         div = res.get("div_rate")
@@ -1023,7 +1056,7 @@ class PriceTab(tk.Frame):
         self._changed()
 
     def _build_filters(self, state):
-        self._clear(self.filters)
+        self._discard(self.filters)
         self._open_slider = None
         last = None
         if not state["rows"]:
