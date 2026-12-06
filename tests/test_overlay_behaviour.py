@@ -183,16 +183,19 @@ class Learning(unittest.TestCase):
         self.path = os.path.join(tempfile.mkdtemp(), "learning.json")
         self.L = learning.Learner(self.path, now=lambda: self.t[0])
 
-    def check(self, dex_on, life_on=True, rows=ROWS):
+    def check(self, dex_on, life_on=True, rows=ROWS, mode="normal"):
+        """One price check the way it runs: the overlay offers its ticks (habits applied), you set yours, you search."""
         st = gloves_state(rows)
+        self.L.apply(st, mode)
         for r in st["rows"]:
-            if r["kind"] == "stat":
+            if r["kind"] == "stat" and dex_on is not None:
                 r["enabled"] = dex_on
             elif r["kind"] == "pseudo":
                 r["enabled"] = life_on
         self.L.observe(st)
         self.L.commit()
         self.t[0] += 3600
+        return st
 
     def test_context_levels(self):
         self.assertEqual(learning.context(gloves_state(ROWS)),
@@ -200,10 +203,11 @@ class Learning(unittest.TestCase):
         u = gloves_state(ROWS, "unique")
         self.assertEqual(learning.context(u), ["g", "u|X"])
 
-    def test_one_check_changes_nothing_two_do(self):
-        self.check(dex_on=True)
+    def test_five_of_your_own_ticks_turn_it_on(self):
+        for _ in range(4):
+            self.check(dex_on=True)
         st = gloves_state(ROWS)
-        self.assertEqual(self.L.apply(st), 0)
+        self.assertEqual(self.L.apply(st), 0)                            # four is not a habit yet
         self.check(dex_on=True)
         st = gloves_state(ROWS)
         self.assertEqual(self.L.apply(st), 1)
@@ -211,52 +215,95 @@ class Learning(unittest.TestCase):
         self.assertEqual((dex["enabled"], dex.get("learned")), (True, True))
         self.assertNotIn("learned", st["rows"][2])                       # armour/DPS rows are not learned
 
-    def test_unticking_is_learned_too(self):
-        for _ in range(3):
-            self.check(dex_on=False, life_on=False)
+    def test_defaults_left_alone_teach_nothing(self):
+        for _ in range(20):
+            self.check(dex_on=None)                                      # never touched: ticked stays ticked ...
+        st = gloves_state(ROWS)
+        self.assertEqual(self.L.apply(st), 0)
+        self.assertFalse(any(r.get("learned") for r in st["rows"]))
+
+    def test_combined_rows_are_never_learned(self):
+        for _ in range(12):
+            self.check(dex_on=None, life_on=False)                       # always unticks the life total
         st = gloves_state(ROWS)
         self.L.apply(st)
-        self.assertFalse(st["rows"][1]["enabled"])
-        self.assertTrue(st["rows"][1]["learned"])
+        self.assertTrue(st["rows"][1]["enabled"])
+        self.assertFalse(st["rows"][1].get("learned"))
 
-    def test_careful_mode_needs_five_checks_and_off_does_nothing(self):
-        for _ in range(3):
+    def test_occasional_ticks_are_not_a_habit(self):
+        for i in range(15):
+            self.check(dex_on=(i % 3 == 0))                              # 5 ticks in 15 checks: a third of the time
+        self.assertEqual(self.L.apply(gloves_state(ROWS)), 0)
+
+    def test_unticking_a_default_is_learned_too(self):
+        rows = [dict(ROWS[0], enabled=True)]
+        for _ in range(5):
+            self.check(dex_on=False, rows=rows)
+        st = gloves_state(rows)
+        self.L.apply(st)
+        self.assertEqual((st["rows"][0]["enabled"], st["rows"][0]["learned"]), (False, True))
+
+    def test_undoing_a_learned_tick_twice_stops_it(self):
+        for _ in range(5):
             self.check(dex_on=True)
+        for _ in range(2):
+            st = self.check(dex_on=False)                                # offered ticked (bulb), you untick it
+        self.assertTrue(st["rows"][0]["learned"])
+        self.assertEqual(self.L.apply(gloves_state(ROWS)), 0)
+
+    def test_habit_stays_with_its_kind_of_item(self):
+        for _ in range(6):
+            self.check(dex_on=True)
+        boots = gloves_state(ROWS)
+        boots["parsed"]["item_class"] = "Boots"
+        self.assertEqual(self.L.apply(boots), 0)                         # gloves habit, not every item
+
+    def test_careful_mode_needs_ten_and_off_does_nothing(self):
+        for _ in range(6):
+            self.check(dex_on=True, mode="careful")
         self.assertEqual(self.L.apply(gloves_state(ROWS), "careful"), 0)
         self.assertEqual(self.L.apply(gloves_state(ROWS), "off"), 0)
-        for _ in range(2):
-            self.check(dex_on=True)
+        for _ in range(4):
+            self.check(dex_on=True, mode="careful")
         self.assertEqual(self.L.apply(gloves_state(ROWS), "careful"), 1)
 
     def test_only_the_last_search_of_a_check_counts(self):
         st = gloves_state(ROWS)
+        self.L.apply(st)
         st["rows"][0]["enabled"] = True
         self.L.observe(st)
         st["rows"][0]["enabled"] = False                                # refined, searched again
         self.L.observe(st)
         self.L.commit()
-        rec = self.L.counters["rare|Gloves"]["s:# to dexterity"]
+        rec = self.L.counters["rare|Gloves"]["t+:s:# to dexterity"]
         self.assertEqual(rec[:2], [0.0, 1.0])
 
     def test_habits_fade(self):
-        self.check(dex_on=True)
-        self.check(dex_on=True)
+        for _ in range(5):
+            self.check(dex_on=True)
         self.t[0] += 60 * 7 * 86400                                    # most of a year later
         self.assertEqual(self.L.apply(gloves_state(ROWS)), 0)
 
     def test_saved_and_forgotten(self):
-        self.check(dex_on=True)
-        self.check(dex_on=True)
+        for _ in range(5):
+            self.check(dex_on=True)
         self.L.save()
         again = learning.Learner(self.path, now=lambda: self.t[0])
         self.assertEqual(again.apply(gloves_state(ROWS)), 1)
         again.reset()
         self.assertEqual(learning.Learner(self.path, now=lambda: self.t[0]).apply(gloves_state(ROWS)), 0)
 
+    def test_old_counts_of_untouched_defaults_are_dropped(self):
+        with open(self.path, "w", encoding="utf-8") as f:
+            json.dump({"v": learning.VERSION, "loose2": True,
+                       "counters": {"rare|Gloves": {"s:# to dexterity": [9, 9, 1], "m:v:*": [1, 9, 1]}}}, f)
+        L = learning.Learner(self.path, now=lambda: 2.0)
+        self.assertEqual(L.counters["rare|Gloves"], {"m:v:*": [1, 9, 1]})
+
     def test_folded_rows_keep_their_default(self):
         rows = [dict(ROWS[0], folded=True)]
-        self.check(dex_on=True, rows=rows)
-        self.check(dex_on=True, rows=rows)
+        for _ in range(6):
+            self.check(dex_on=True, rows=rows)
         st = gloves_state(rows)
         self.assertEqual(self.L.apply(st), 0)
 
@@ -395,9 +442,9 @@ class LearnMinimums(unittest.TestCase):
     def test_drifted_minimums_from_before_are_dropped_once(self):
         path = os.path.join(tempfile.mkdtemp(), "l.json")
         with open(path, "w", encoding="utf-8") as f:
-            json.dump({"v": learning.VERSION, "counters": {"g": {"m:v:*": [9, 10, 1], "s:x": [1, 2, 1]}}}, f)
+            json.dump({"v": learning.VERSION, "counters": {"g": {"m:v:*": [9, 10, 1], "t+:s:x": [1, 2, 1]}}}, f)
         L = learning.Learner(path, now=lambda: 2.0)
-        self.assertEqual(L.counters["g"], {"s:x": [1, 2, 1]})            # tick habits kept
+        self.assertEqual(L.counters["g"], {"t+:s:x": [1, 2, 1]})            # tick habits kept
         L.counters["g"]["m:v:*"] = [1, 2, 1]
         L.save()
         self.assertIn("m:v:*", learning.Learner(path, now=lambda: 2.0).counters["g"])
@@ -430,7 +477,7 @@ class EngineLearning(unittest.TestCase):
         r = next(r for r in st["rows"] if r.get("learned_min"))
         self.assertLess(r["min"], r["value"] * 0.9)
 
-    def test_engine_ticks_by_habit_after_two_searched_checks(self):
+    def test_engine_ticks_by_habit_after_five_of_your_ticks(self):
         from test_core import EngineFlow
         EngineFlow.setUp(self)
         self.eng.learner = learning.Learner(os.path.join(tempfile.mkdtemp(), "l.json"))
@@ -438,7 +485,7 @@ class EngineLearning(unittest.TestCase):
         trade.search_and_fetch = lambda league, body, n=10: {"id": "s", "total": 1, "listings": [], "icon": None,
                                                              "url": "u"}
         try:
-            for _ in range(2):
+            for _ in range(5):
                 st = EngineFlow.state(self, S.RARE_GLOVES)
                 dex = next(r for r in st["rows"] if r["text"] == "+# to Dexterity" and r["kind"] == "stat")
                 self.assertFalse(dex.get("learned"))

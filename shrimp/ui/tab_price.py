@@ -1118,7 +1118,7 @@ class PriceTab(tk.Frame):
                     self._hide_slider(slider_row)
             self._changed()
         Check(line, var, toggled).pack(side="left", padx=(0, 4))
-        if row.get("learned") or (row.get("learned_min") and row.get("enabled")):
+        if row.get("learned"):
             # this tick (or untick), or this minimum, was learned from how you usually price this kind of item - never silent
             if not getattr(self, "_bulb", None):
                 self._bulb = fx.to_photo(gfx.bulb_img(14))

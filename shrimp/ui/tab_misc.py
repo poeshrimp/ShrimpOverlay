@@ -259,7 +259,7 @@ class SettingsTab(tk.Frame):
                ("web", "Open trade search"), ("wiki", "Open item on the wiki"), ("poedb", "Open item on poedb"),
                ("toggle", "Show / hide overlay"), ("refresh", "Refresh data"),
                ("hideout", "Go to hideout  (types /hideout in chat)"), ("hide", "Hide"), ("quit", "Quit"))
-    LEARN = (("normal", "after 2 checks"), ("careful", "after 5 checks"), ("off", "off"))
+    LEARN = (("normal", "after 5 of your ticks"), ("careful", "after 10 of your ticks"), ("off", "off"))
     LISTED = (("", "any time"), ("1day", "1 day"), ("3days", "3 days"), ("1week", "1 week"), ("2weeks", "2 weeks"),
               ("1month", "1 month"), ("2months", "2 months"))
 
@@ -439,7 +439,7 @@ class SettingsTab(tk.Frame):
         _lbl(row, "Learn how I price (ticks, minimums)", T.TEXT, 9, False, T.GLASS2).pack(side="left")
         _lbl(row, "a bulb marks a learned tick or minimum", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
         self.learn = ttk.Combobox(row, state="readonly", width=13, values=[lbl for _, lbl in self.LEARN])
-        self.learn.set(dict(self.LEARN).get(cfg.get("learn_filters", "normal"), "after 2 checks"))
+        self.learn.set(dict(self.LEARN).get(cfg.get("learn_filters", "normal"), "after 5 of your ticks"))
         self.learn.pack(side="right")
         self.learn.bind("<<ComboboxSelected>>", self._learn_changed)
         row = tk.Frame(t, bg=T.GLASS2)

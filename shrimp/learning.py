@@ -1,21 +1,22 @@
-"""Learns which filters you keep ticked, per kind of item, and starts ticking them for you (the "lightbulb").
+"""Learns which modifiers you tick yourself, per kind of item, and starts ticking them for you (the "lightbulb").
 
-Every price check that ends in a search is one observation - for each modifier row, was it ticked when you
-searched? Observations are kept at several levels, from
-general to specific:
+Only your own changes teach it: a modifier you tick that was offered unticked, or untick that was offered ticked.
+Ticks you leave as offered are the intended default and count for nothing. Each search records, per modifier row,
+whether you changed it, at several levels:
 
-    everything  >  rare Gloves  >  rare Gloves, armour/ES base  >  ... with Hunter influence
-    (uniques: everything > that unique by name)
+    rare Gloves  >  rare Gloves, armour/ES base  >  ... with Hunter influence
+    (uniques: that unique by name)
 
-Each level's rate becomes the prior of the next (empirical-Bayes shrinkage), so one odd check does not flip anything, a
-habit you show on gloves carries a little to boots, and the most specific level you have enough checks for decides.
-Old habits fade (7-week half-life: builds and leagues change). A row whose default tick this changes gets
-`learned=True`; the Price tab marks it with a small bulb, so a learned default is never silent.
+The most specific level where you changed a row at least 5 times (10 in careful mode) decides, and only if you did it
+in most of those checks (60%, careful 75%), so an odd tick now and then is not a habit. Never "every item": a gloves
+habit stays on gloves. Unticking a learned tick counts three times, so saying no twice stops it. Old habits fade
+(7-week half-life: builds and leagues change). A row whose tick this changes gets `learned=True`; the Price tab marks
+it with a small bulb, so a learned default is never silent. Combined totals are not learned (they follow the rows).
 
 Minimums too: how far below the item's own roll you set them when you search ("I always search 20% under",
 "exact rolls on this unique"). Kept as a looseness - a fraction of the roll, or for a unique's ranged line a fraction of
 its range - per level as above and per modifier, shrunk the same way toward the shipped 10%. A minimum this changes
-gets `learned_min=True` (the same bulb).
+gets `learned_min=True` (named in the result line; the bulb is for ticks only).
 
 Nothing leaves the PC: the counts live in %LOCALAPPDATA%\\ShrimpOverlay-POE1\\learning.json.
 """
@@ -35,10 +36,11 @@ VERSION = 1
 HALF_LIFE = 7 * 7 * 86400            # seconds
 PRIOR_STRENGTH = 2.0
 PRIOR_ON, PRIOR_OFF = 0.6, 0.4       # what the shipped default is worth, in "observations"
-MODES = {                            # (checks of this kind needed, tick at >= rate, untick at <= rate)
-    "normal": (2, 0.55, 0.45),
-    "careful": (5, 0.70, 0.30),
+MODES = {                            # (your own ticks needed, share of the checks you did it in, minimum checks)
+    "normal": (5, 0.6, 2),
+    "careful": (10, 0.75, 5),
 }
+UNDO_WEIGHT = 3.0                    # unticking a learned tick counts this many times: say no twice and it stops
 TWO_HAND = {"Bows", "Staves", "Warstaves", "Two Hand Swords", "Two Hand Axes", "Two Hand Maces"}
 CASTER = {"Wands", "Sceptres", "Staves", "Warstaves"}
 WEAPONS = TWO_HAND | CASTER | {"Claws", "Daggers", "Rune Daggers", "One Hand Swords", "Thrusting One Hand Swords",
@@ -53,6 +55,11 @@ def row_key(row):
     if row.get("kind") == "stat":
         return "s:" + norm_stat(row.get("text") or "")
     return None                       # weapon DPS / defences have their own defaults
+
+
+def tick_key(row):
+    """Rows whose tick is learned: the item's own modifiers. Combined totals are not (they follow those rows)."""
+    return row_key(row) if row.get("kind") == "stat" else None
 
 
 DEFAULT_LOOSE = 0.10                 # shipped: 90% of a rare's roll, a unique's roll minus 10% of its range
@@ -147,6 +154,10 @@ class Learner:
                 data = json.load(f)
             if data.get("v") == VERSION:
                 self.counters = data.get("counters") or {}
+                if not data.get("ticks2"):           # ticks counted before 1.13.7 included untouched defaults
+                    for bucket in self.counters.values():
+                        for k in [k for k in bucket if k[:2] in ("s:", "p:")]:
+                            del bucket[k]
                 if not data.get("loose2"):           # minimums counted before 1.13.7 drifted looser: start them again
                     for bucket in self.counters.values():
                         for k in [k for k in bucket if k.startswith("m:")]:
@@ -160,7 +171,7 @@ class Learner:
         tmp = self.path + ".tmp"
         try:
             with self.lock:
-                blob = json.dumps({"v": VERSION, "loose2": True, "counters": self.counters}, separators=(",", ":"))
+                blob = json.dumps({"v": VERSION, "loose2": True, "ticks2": True, "counters": self.counters}, separators=(",", ":"))
             with open(tmp, "w", encoding="utf-8") as f:
                 f.write(blob)
             os.replace(tmp, self.path)
@@ -178,9 +189,14 @@ class Learner:
         ticks, loose = {}, {}
         uniq = state.get("rarity") == "unique"
         for r in state.get("rows") or ():
-            k = row_key(r)
-            if k:
-                ticks[k] = bool(r.get("enabled"))
+            k = tick_key(r)
+            if k and "shipped" in r:
+                on, shipped = bool(r.get("enabled")), bool(r["shipped"])
+                changed = on != shipped
+                if r.get("learned") and not changed:
+                    ticks[("t-:" if shipped else "t+:") + k] = (0.0, UNDO_WEIGHT)   # you undid a learned tick
+                else:
+                    ticks[("t-:" if shipped else "t+:") + k] = (1.0 if changed else 0.0, 1.0)
             if r.get("enabled"):
                 lo = looseness(dict(r, unique=uniq))
                 if lo and r.get("min") == r.get("min_default"):
@@ -201,54 +217,46 @@ class Learner:
         if not pend:
             return False
         ctx, ticks, loose = pend if len(pend) == 3 else (*pend, {})
-        obs = {k: (1.0 if on else 0.0) for k, on in ticks.items()}
+        obs = {k: (v if isinstance(v, tuple) else (float(v), 1.0)) for k, v in ticks.items()}
         for kind in ("v", "r"):                           # per modifier, and the check's average as one observation
             fr = [rec[1] for rec in loose.values() if rec[0] == kind and not (rec[2:] and rec[2])]
             if fr:
-                obs[f"m:{kind}:*"] = sum(fr) / len(fr)
+                obs[f"m:{kind}:*"] = (sum(fr) / len(fr), 1.0)
         for lk, rec in loose.items():
-            obs[f"m:{rec[0]}:{lk}"] = rec[1]
+            obs[f"m:{rec[0]}:{lk}"] = (rec[1], 1.0)
         now = self.now()
         with self.lock:
             for level in ctx:
                 bucket = self.counters.setdefault(level, {})
-                for k, x in obs.items():
+                for k, (x, w) in obs.items():
                     on_w, seen_w, ts = bucket.get(k) or (0.0, 0.0, now)
                     f = _decay(now - ts)
-                    bucket[k] = [on_w * f + x, seen_w * f + 1.0, now]
+                    bucket[k] = [on_w * f + x * w, seen_w * f + w, now]
         return True
 
     # -- deciding -----------------------------------------------------------------------------------------------------
     def decide(self, ctx, key, default_on, mode="normal"):
-        """True / False when the habit is clear enough for `mode`, else None (keep the shipped default)."""
-        need, hi, lo = MODES.get(mode, MODES["normal"])
+        """True / False once you have changed this row's shipped tick yourself often enough on this kind of item,
+        else None (keep the shipped default). Ticks you left as offered teach nothing; the most specific kind of item
+        with enough of your own changes decides (rare Gloves of this base type > rare Gloves); never 'every item'."""
+        need, share, _ = MODES.get(mode, MODES["normal"])
+        k = ("t-:" if default_on else "t+:") + key
         now = self.now()
-        rate = PRIOR_ON if default_on else PRIOR_OFF
-        specific = 0.0
         with self.lock:
-            for level in ctx:
-                rec = (self.counters.get(level) or {}).get(key)
+            for level in reversed([lv for lv in ctx if lv != "g"]):
+                rec = (self.counters.get(level) or {}).get(k)
                 if not rec:
                     continue
                 f = _decay(now - rec[2])
-                on_w, seen_w = rec[0] * f, rec[1] * f
-                if seen_w <= 0:
-                    continue
-                rate = (PRIOR_STRENGTH * rate + on_w) / (PRIOR_STRENGTH + seen_w)
-                if level != "g":
-                    specific = max(specific, seen_w)
-        if round(specific) < need:
-            return None
-        if rate >= hi:
-            return True
-        if rate <= lo:
-            return False
+                did, seen = rec[0] * f, rec[1] * f
+                if round(did, 1) >= need:
+                    return (not default_on) if did / seen >= share else None
         return None
 
     def decide_loose(self, ctx, lkey, kind, mode="normal"):
         """The looseness you use for this modifier on this kind of item, or None while there is too little to go on.
         General levels first (everything, then rare Gloves ...), then the same chain for this modifier alone."""
-        need = MODES.get(mode, MODES["normal"])[0]
+        need = MODES.get(mode, MODES["normal"])[2]
         now = self.now()
         mean, specific = DEFAULT_LOOSE, 0.0
         with self.lock:
@@ -294,12 +302,14 @@ class Learner:
 
     def apply(self, state, mode="normal"):
         """Tick / untick rows by habit; a row that changed gets `learned=True`. Returns how many changed."""
+        for r in state.get("rows") or ():
+            r.setdefault("shipped", bool(r.get("enabled")))      # the default before habits: what a change is against
         if mode not in MODES:
             return 0
         ctx = context(state)
         changed = 0
         for r in state.get("rows") or ():
-            k = row_key(r)
+            k = tick_key(r)
             if not k or r.get("folded"):
                 continue
             want = self.decide(ctx, k, bool(r.get("enabled")), mode)
