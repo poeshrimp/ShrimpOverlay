@@ -227,14 +227,14 @@ def probe(path=PROBE, only=None):
 
 
 def bulk_verdict(realistic, ninja, flagged):
-    """A bulk price agrees with poe.ninja within 3x; a cheap item's trade-site offers often start at the 1c floor,
-    which is fine when the price check says so (`above_ninja`)."""
+    """The trade site's bulk offers agree with poe.ninja within 3x; a cheap item's offers often start at the 1c floor,
+    which is fine when the price check is poe.ninja's anyway (`ninja_led`, always on bulk)."""
     if not ninja:
         return "no poe.ninja price"
     if realistic and ninja / 3 <= realistic <= ninja * 3:
         return "ok"
     if realistic and realistic > ninja * 3 and flagged:
-        return "ok (sellers ask more than poe.ninja, said)"
+        return "ok (whispers ask more than poe.ninja, priced at poe.ninja)"
     return f"bulk price {realistic} vs poe.ninja {ninja}"
 
 
@@ -291,8 +291,8 @@ def probe_item(eng, rec, lid, account, price, league):
            "ninja": (st.get("ninja") or {}).get("chaos"), "div": rates.get("divine"),
            "query": seen["bodies"][0] if seen["bodies"] else None, "category": st["category"]}
     if res.get("stage") == "bulk exchange":
-        nj, r = out["ninja"], out["realistic"]
-        out["verdict"] = bulk_verdict(r, nj, res.get("above_ninja"))
+        nj, r = out["ninja"], val.get("trade_realistic", out["realistic"])
+        out["verdict"] = bulk_verdict(r, nj, val.get("ninja_led"))
     else:
         out["verdict"] = "ok" if lid in seen["ids"] else "own listing not found"
     return out

@@ -19,10 +19,14 @@ def _n(k, word):
     return f"{k} {word}{'' if k == 1 else 's'}"
 
 
-def why(val, total=None, money=str, above_ninja=None):
+def why(val, total=None, money=str):
     """-> one sentence, or "" when there is nothing to explain. money(chaos) -> '12c' / '1.40 div'."""
     if not val:
         return ""
+    if val.get("ninja_led") and val.get("bulk"):
+        return (f"poe.ninja's price, which follows the game's own Currency Exchange: it trades instantly, while the "
+                f"trade site's exchange has only whisper offers (they would say {money(val['trade_realistic'])}). "
+                f"The in-game ratio moves a little from hour to hour.")
     if val.get("ninja_led"):
         return (f"Every offer read is a whisper offer, far under poe.ninja's {money(val['realistic'])}: a whisper "
                 f"price can be set low and never honoured (price-fixing), an instant buyout cannot, so poe.ninja's "
@@ -34,8 +38,6 @@ def why(val, total=None, money=str, above_ninja=None):
             s = f"The cheapest price at which {BULK_QTY} can be bought from the sellers' stock."
         if val.get("high_dropped"):
             s = s[:-1] + f"; {_n(val['high_dropped'], 'offer')} over 4× the median left out."
-        if above_ninja:
-            s += f" poe.ninja's {money(above_ninja)} is what it goes for in the game's currency exchange."
         return s
     n, basis = val.get("n") or 0, val.get("basis") or 0
     read = f"{n} of {total} listed" if total and total > n else _n(n, "listing")
@@ -76,13 +78,13 @@ def note(chaos, div=None, down=False):
     return f"~price {max(1, int(c))} chaos"
 
 
-def tags(val, div=None, stack=1, above_ninja=None):
+def tags(val, div=None, stack=1):
     """-> [(label, note text)] for the price-tag helper ([] without a price). A stack is priced whole, as the
     trade site reads a note on it."""
     if not val or not val.get("realistic"):
         return []
     stack = max(1, int(stack or 1))
-    fair = (above_ninja or val["realistic"]) * stack
+    fair = val["realistic"] * stack
     floor = (val["instant_floor"] if val.get("instant_led") else val["floor"]) * stack   # undercut what can be bought
     out = []
     if not val.get("bulk") and not val.get("ninja_led") and floor:   # never undercut price-fixers

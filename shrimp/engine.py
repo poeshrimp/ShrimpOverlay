@@ -646,13 +646,14 @@ class Engine:
         res["valuation"] = trade.valuation(res["listings"], rates, bait=stage != "bulk exchange")
         res["div_rate"] = rates.get("divine")
         nj, val = ((state or {}).get("ninja") or {}).get("chaos"), res["valuation"] or {}
-        if nj and val.get("realistic") and not val.get("n_instant") and val["realistic"] < UNDER_NINJA * nj:
-            # every listing read is a whisper offer, far under poe.ninja: a whisper price can be set low and never
-            # honoured (price-fixing aimed at price checks), an instant buyout cannot. poe.ninja's price is shown.
+        bulk = stage == "bulk exchange"
+        if nj and val.get("realistic") and (bulk or (not val.get("n_instant") and val["realistic"] < UNDER_NINJA * nj)):
+            # bulk: the trade site's exchange has whisper offers only, while the game's own Currency Exchange trades
+            # instantly - poe.ninja follows that one (91 decks: 4c whispers vs 4.48c instant in the game).
+            # an item search: every listing read is a whisper offer, far under poe.ninja - a whisper price can be set
+            # low and never honoured (price-fixing aimed at price checks), an instant buyout cannot.
             val["trade_realistic"], val["realistic"], val["ninja_led"] = val["realistic"], nj, True
-        if stage == "bulk exchange":
-            if nj and val.get("realistic") and val["realistic"] > 2 * nj:
-                res["above_ninja"] = nj               # sellers on the trade site ask far more than it goes for
+        if bulk:
             res["depth"] = trade.exchange_depth(res.get("offers") or res["listings"], rates)
             res.pop("offers", None)                       # only the depth summary is kept (history, cache)
         return res

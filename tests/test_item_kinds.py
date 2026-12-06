@@ -273,16 +273,17 @@ class Exchange(unittest.TestCase):
         lone = [{"amount": 1, "currency": "chaos", "stock": 2}] + offers[4:]
         self.assertEqual(trade.valuation(lone, self.RATES, bait=False)["realistic"], 3)    # 2 cheap ones: not it
 
-    def test_bulk_price_far_above_poe_ninja_is_said(self):
+    def test_bulk_is_priced_at_poe_ninja_even_when_whispers_ask_more(self):
         class UI:
             def post(self, fn, *a): fn(*a)
             def __getattr__(self, n): return lambda *a, **k: None
         eng = engine.Engine({"hotkeys": {"check": "ctrl+d"}, "ninja_refresh_minutes": 60}, UI())
         res = {"listings": [{"amount": 1.0, "currency": "chaos", "stock": 5}], "total": 1}
         out = eng._finish(dict(res), self.RATES, "bulk exchange", {"ninja": {"chaos": 0.03}})
-        self.assertEqual(out["above_ninja"], 0.03)
-        out = eng._finish(dict(res), self.RATES, "bulk exchange", {"ninja": {"chaos": 0.8}})
-        self.assertNotIn("above_ninja", out)
+        v = out["valuation"]
+        self.assertEqual((v["realistic"], v["trade_realistic"], v["ninja_led"]), (0.03, 1.0, True))
+        out = eng._finish(dict(res), self.RATES, "bulk exchange", {"ninja": None})
+        self.assertNotIn("ninja_led", out["valuation"])          # no poe.ninja price: the offers' own
 
     def test_nobody_selling_for_chaos_asks_divine(self):
         def q(lg, w, have):

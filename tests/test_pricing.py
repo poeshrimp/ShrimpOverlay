@@ -33,7 +33,6 @@ class Why(unittest.TestCase):
         short = val([1, 2, 3, 3], bait=False, stock=1)
         self.assertTrue(short["stock_short"])
         self.assertIn("Fewer than 10 in stock", pricing.why(short))
-        self.assertIn("poe.ninja's 0.03c", pricing.why(v, above_ninja=0.03, money=lambda c: f"{c:g}c"))
 
 
 def mixed(prices_instant):
@@ -93,11 +92,24 @@ class PriceFixing(unittest.TestCase):
     def offers(self, prices, instant=False):
         return [{"amount": p, "currency": "chaos", "stock": 1, "instant": instant} for p in prices]
 
+    def test_bulk_is_priced_by_the_games_currency_exchange(self):
+        """91 Stacked Decks: whispers at 4c on the trade site, 4.48c instantly in the game's Currency Exchange -
+        poe.ninja follows the game's exchange, so its price is the price, whether whispers sit under or over it."""
+        res = self.finish(self.offers([3, 4, 4, 4, 4, 4, 4, 4, 4, 5]), 4.77)
+        v = res["valuation"]
+        self.assertEqual((v["ninja_led"], v["realistic"], v["trade_realistic"]), (True, 4.77, 5))
+        self.assertIn("game's own Currency Exchange", pricing.why(v, money=lambda c: f"{c:g}c"))
+        self.assertEqual(pricing.tags(v, 198, stack=91), [("Fair", "~price 2.2 divine")])
+        from shrimp.ui.quick import bubble_text
+        self.assertIn("Currency Exchange", bubble_text({"display_name": "Stacked Deck"}, res)[3])
+        dear = self.finish(self.offers([9, 9, 9, 9, 9, 9, 9, 9, 9, 9]), 4.77)["valuation"]
+        self.assertEqual(dear["realistic"], 4.77)
+
     def test_whisper_offers_far_under_poe_ninja_give_poe_ninjas_price(self):
-        res = self.finish(self.offers([2, 3, 10, 20, 20, 20, 20, 20, 20, 30]), 107)
+        res = self.finish(self.offers([2, 3, 10, 20, 20, 20, 20]), 107, stage="exact")
         v = res["valuation"]
         self.assertTrue(v["ninja_led"])
-        self.assertEqual((v["realistic"], v["trade_realistic"]), (107, 30))      # ten bought: the 10th offer
+        self.assertEqual(v["realistic"], 107)
         self.assertIn("whisper price can be set low and never honoured", pricing.why(v, money=lambda c: f"{c:g}c"))
         self.assertEqual(pricing.tags(v, 200), [("Fair", "~price 107 chaos")])        # no undercut of the fixers
         from shrimp.ui.quick import bubble_text
@@ -137,10 +149,6 @@ class Tags(unittest.TestCase):
         self.assertEqual(pricing.tags(v, 200, stack=10)[-1], ("Fair", "~price 40 chaos"))
         b = val([1, 1, 2, 3], bait=False, stock=4)
         self.assertEqual(pricing.tags(b, 200), [("Fair", "~price 2 chaos")])   # 4 + 4 at 1c is 8: ten at 2c
-
-    def test_trade_site_far_above_poe_ninja_tags_at_poe_ninja(self):
-        b = val([1, 1, 2, 3], bait=False, stock=4)
-        self.assertEqual(pricing.tags(b, 200, stack=20, above_ninja=0.5), [("Fair", "~price 10 chaos")])
 
     def test_nothing_to_tag_without_a_price(self):
         self.assertEqual(pricing.tags(None), [])

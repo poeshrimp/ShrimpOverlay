@@ -833,10 +833,6 @@ class PriceTab(tk.Frame):
             stack = (state.get("parsed") or {}).get("stack") or None
             text = trade.depth_text(res.get("depth"), lambda c: self._money_text(c, div),
                                     stack if stack and stack > 1 else None)
-            if res.get("above_ninja"):
-                text = (f"Trade-site sellers ask far more than poe.ninja's "
-                        f"{self._money_text(res['above_ninja'], div)} (the in-game currency exchange): "
-                        f"use that price for selling.   " + text)
             return text
         n = res.get("n_filters", 0)
         mods = f"{n} filter{'s' if n != 1 else ''}" if n else "no modifier filters"
@@ -1049,9 +1045,9 @@ class PriceTab(tk.Frame):
             return
         div = res.get("div_rate")
         money = lambda c: self._money_text(c, div)
-        self.why_line.configure(text="Why: " + pricing.why(val, res.get("total"), money, res.get("above_ninja")))
+        self.why_line.configure(text="Why: " + pricing.why(val, res.get("total"), money))
         stack = (state.get("ctx") or {}).get("stack") or 1
-        notes = pricing.tags(val, div, stack, res.get("above_ninja"))
+        notes = pricing.tags(val, div, stack)
         if not notes:
             return
         _lbl(self.tag_row, "Price tag" + (f" for the stack of {stack}" if stack > 1 else "") + ":", T.DIM, 8, False,
