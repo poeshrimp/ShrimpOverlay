@@ -173,6 +173,7 @@ class StatIndex:
         self.by_suffix = {}                  # 'stat_123' -> trade entries of every group (explicit, implicit ...)
         self.aliases = {}                    # game wording (normalised) -> [[suffix, negate, multi-line]]
         self.derived = {}                    # how the item words a trade stat when no exact text exists (derived_norms)
+        self.word_slot = {}                  # 'unique boss drops # additional rare ' -> stats whose last # is words
         self._vocab = None                   # the catalogue's words, for correcting a line whose every word is unknown
         self._fixed = {}                     # line -> candidates found by those corrections
         per_text = {}                        # a text is shared by its explicit / implicit / fractured ... stats
@@ -193,6 +194,9 @@ class StatIndex:
             self.entries.append(e)
             self.by_id[e["id"]] = e
             self.exact.setdefault(n, []).append(e)
+            if n.endswith(" #") and n.count("#") >= 2 and text.rstrip().endswith(" #") and "%" not in text:
+                # 'Unique Boss drops # additional Rare #': the last # is words on the item ('Two Hand Axes')
+                self.word_slot.setdefault(n[:-1], []).append(e)
             for d in derived:
                 self.derived.setdefault(d, []).append(e)
             if "." in e["id"]:
@@ -201,6 +205,16 @@ class StatIndex:
                 i = len(self.entries) - 1
                 for w in wset:
                     self.word_index.setdefault(w, []).append(i)
+
+    def _word_slot(self, n, multiline=False):
+        """A site text whose last # stands for words: the line must start with the same words and end in words only
+        ('unique boss drops # additional rare two hand axes')."""
+        ws = n.split()
+        for k in range(len(ws) - 1, 1, -1):
+            hit = self.word_slot.get(" ".join(ws[:k]) + " ")
+            if hit and "#" not in ws[k:]:
+                return [e for e in hit if not multiline or "\n" in e["text"]] or None
+        return None
 
     # -- candidate choice ---------------------------------------------------------------------
     def _choose(self, entries, line: str, ctx: MatchCtx):
@@ -403,6 +417,8 @@ class StatIndex:
             if n2 != n:
                 entries = [e for e in self.exact.get(n2) or () if not multiline or "\n" in e["text"]] or None
                 flipped = bool(entries) and _flips(n)
+        if not entries and self.word_slot:
+            entries = self._word_slot(n, multiline)
         if not entries:
             if not fuzzy:
                 return None

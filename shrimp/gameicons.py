@@ -93,13 +93,50 @@ def mechanic(static, key):
     return _image(static, name) if name else None
 
 
+_MAP_ICONS = None
+
+
+def _map_icons():
+    """tier -> plain map art (assets/data/map_icons.json, read from listed maps by tools/build_map_icons.py)."""
+    global _MAP_ICONS
+    if _MAP_ICONS is None:
+        base = getattr(sys, "_MEIPASS", None) or os.path.join(os.path.dirname(__file__), "..")
+        try:
+            with open(os.path.join(base, "assets", "data", "map_icons.json"), encoding="utf-8") as f:
+                _MAP_ICONS = json.load(f).get("icons", {})
+        except (OSError, ValueError):
+            _MAP_ICONS = {}
+    return _MAP_ICONS
+
+
+def image_params(url):
+    """The CDN's image parameters of an item icon URL ({'f': art, 'mm': True, ...}), {} when it has none."""
+    import base64
+    try:
+        seg = (url or "").split("/gen/image/", 1)[1].split("/", 1)[0]
+        data = json.loads(base64.urlsafe_b64decode(seg + "=" * (-len(seg) % 4)))
+        return next(d for d in data if isinstance(d, dict) and "f" in d)
+    except Exception:
+        return {}
+
+
+def is_originator(url):
+    """True for the Originator-influenced map art ('mm'): the trade site's and poe.ninja's 'Map (Tier N)' pictures
+    both carry it, so it must not stand for a plain map."""
+    return bool(image_params(url).get("mm"))
+
+
 def map_tier(static, tier):
-    """Icon URL of a plain map of that tier (white / yellow / red art), or None."""
+    """Icon URL of a plain map of that tier (white / yellow / red art), or None. Never the Originator art."""
     try:
         t = max(1, min(16, int(tier)))
     except (TypeError, ValueError):
         return None
-    return _image(static, f"map (tier {t})")
+    url = _map_icons().get(str(t))
+    if url:
+        return url
+    url = _image(static, f"map (tier {t})")
+    return None if is_originator(url) else url
 
 
 # the same maps by the names poe.ninja prices them under (it carries a picture where the trade data has none)

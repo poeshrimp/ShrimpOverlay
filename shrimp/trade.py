@@ -698,9 +698,12 @@ def valuation(listings, rates: dict, bait: bool = True):
     if len(vals) >= 4:
         med = statistics.median(vals)
         lo = 0 if not bait else (0.45 * statistics.median(vals[1:]) if len(vals) > 4 else 0.45 * med)
-        kept = [v for v in vals if lo <= v <= 4 * med] or vals
-        if kept is not vals:
-            low, high = sum(1 for v in vals if v < lo), sum(1 for v in vals if v > 4 * med)
+        # a cheap instant buyout is no bait: anyone can buy it on the spot without the seller (only trolls go)
+        keep = [(lo <= c or bool(l.get("instant"))) and c <= 4 * med for c, l in pts]
+        kept = [c for (c, _), k in zip(pts, keep) if k] or vals
+        if len(kept) < len(vals):
+            low = sum(1 for c, l in pts if c < lo and not l.get("instant"))
+            high = sum(1 for c, _ in pts if c > 4 * med)
     short = False
     # instant buyouts (merchant tabs: no whisper, bought on the spot) are offers that can really be had; cheap
     # whisper-only listings are often stale or AFK. With INSTANT_MIN of them kept, the price is theirs.

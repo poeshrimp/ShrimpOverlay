@@ -484,7 +484,7 @@ class NinjaStore:
     def type_for_category(self, category: str, unique: bool):
         if unique:
             return {"weapons": "UniqueWeapon", "armour": "UniqueArmour", "accessories": "UniqueAccessory",
-                    "flasks": "UniqueFlask", "jewels": "UniqueJewel", "maps": "Map"}.get(category)
+                    "flasks": "UniqueFlask", "jewels": "UniqueJewel", "maps": "UniqueMap"}.get(category)
         return {"cards": "DivinationCard", "gems": "SkillGem", "maps": "Map", "itemised monsters": "Beast"}.get(category)
 
     def lookup_item(self, item: dict, ctx: dict | None = None):
@@ -494,15 +494,22 @@ class NinjaStore:
         names = []
         if item.get("unique") and item.get("name"):
             names.append(item["name"])
-        for k in ("text", "type"):
+        # a unique is never priced as its base ("Acton's Nightmare" is not any "Map (Tier 16)")
+        for k in (("text",) if item.get("unique") and item.get("name") else ("text", "type")):
             if item.get(k) and item[k] not in names:
                 names.append(item[k])
         if not names:
             return None
-        if cat == "maps" and ctx.get("map_tier") and item.get("type") == "Map":
-            names.insert(0, f"Map (Tier {ctx['map_tier']})")      # how poe.ninja lists the renamed maps
         t = self.type_for_category(cat, bool(item.get("unique")))
         types = [t] if t else []
+        if cat == "maps" and ctx.get("map_tier") and item.get("type") == "Map" and not item.get("unique"):
+            flags = set(ctx.get("flags") or ())
+            if "uberblighted" in flags:                            # blighted maps are their own poe.ninja lists
+                names, types = [f"Blight-ravaged Map (Tier {ctx['map_tier']})"], ["BlightRavagedMap"]
+            elif "blighted" in flags:
+                names, types = [f"Blighted Map (Tier {ctx['map_tier']})"], ["BlightedMap"]
+            else:
+                names.insert(0, f"Map (Tier {ctx['map_tier']})")  # how poe.ninja lists the renamed maps
         if (ctx.get("item_class") or "").lower() in ("map fragments", "misc map items"):
             types = ["Fragment", "Thread", "Invitation"]          # not maps: fragments, Threads, invitations
         if cat in ("currency", "cards") or not types:

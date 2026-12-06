@@ -442,9 +442,8 @@ class AtlasTab(tk.Frame):
         r = tk.Frame(parent, bg=T.GLASS2, cursor="hand2")
         r.pack(fill="x", pady=1)
         parts = []
-        lv = [x for x in (m.get("levels") or ()) if x]
-        # the lowest tier the map comes in (nearly all reach T16): white / yellow / red art
-        ic = game_icon(r, self.app, GI.map_tier(self.static, GI.tier_from_level(min(lv))) if lv else None, 16)
+        # every map is run at T16 once the voidstones are in: the red T16 art for all of them
+        ic = game_icon(r, self.app, GI.map_tier(self.static, 16), 16)
         if ic is not None:
             ic.pack(side="left", padx=(0, 4))
             parts.append(ic)

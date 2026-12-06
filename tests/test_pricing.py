@@ -57,9 +57,22 @@ class Instant(unittest.TestCase):
         self.assertEqual((v["realistic"], v["instant_floor"]), (10, 15))
         self.assertIn("Cheapest instant buyout: 15c.", pricing.why(v, money=lambda c: f"{c:g}c"))
 
-    def test_an_instant_bait_or_troll_does_not_count(self):
+    def test_a_cheap_instant_buyout_is_real_a_troll_is_not(self):
+        # anyone can buy an instant buyout on the spot: cheap is a real price, never bait (a 1c whisper is)
         v = mixed([(1, True), (10, False), (11, False), (12, False), (12, False), (90, True)])
-        self.assertEqual((v["n_instant"], v["instant_floor"], v["instant_led"]), (0, None, False))
+        self.assertEqual((v["n_instant"], v["instant_floor"], v["low_dropped"], v["high_dropped"]), (1, 1, 0, 1))
+        self.assertEqual(v["realistic"], 11)
+        w = mixed([(1, False), (10, False), (11, False), (12, False), (12, False), (90, True)])
+        self.assertEqual((w["low_dropped"], w["floor"]), (1, 10))
+
+    def test_an_instant_buyout_never_gets_the_bait_mark(self):
+        from shrimp import pace
+        old = "2026-11-01T00:00:00Z"
+        ls = [{"amount": a, "currency": "chaos", "indexed": old, "instant": i, "status": "online"}
+              for a, i in ((2, True), (2, False), (14, False), (15, False), (15, False), (16, False))]
+        marks = pace.bait(ls, lambda l: l["amount"], now=1796083200)        # Dec 2026: both listed a month ago
+        self.assertNotIn(0, marks)
+        self.assertIn(1, marks)
 
     def test_bulk_has_no_instant_rule(self):
         ls = [{"amount": p, "currency": "chaos", "instant": True, "stock": 5} for p in (1, 2, 3, 4)]
@@ -71,8 +84,11 @@ class Tags(unittest.TestCase):
         self.assertEqual(pricing.note(11.6), "~price 12 chaos")
         self.assertEqual(pricing.note(11.6, down=True), "~price 11 chaos")
         self.assertEqual(pricing.note(0.2), "~price 1 chaos")
-        self.assertEqual(pricing.note(290, 200), "~price 1.4 divine")
-        self.assertEqual(pricing.note(299, 200, down=True), "~price 1.4 divine")
+        self.assertEqual(pricing.note(280, 200), "~price 1.4 divine")
+        self.assertEqual(pricing.note(281, 200, down=True), "~price 1.4 divine")
+        self.assertEqual(pricing.note(290, 200), "~price 290 chaos")              # 1.45 div: a decimal is too coarse
+        self.assertEqual(pricing.note(364, 198), "~price 364 chaos")              # 91 decks at 4c: not '1.8 divine'
+        self.assertEqual(pricing.note(427, 198), "~price 427 chaos")              # 2.16 div would round up to 2.2
         self.assertEqual(pricing.note(190, 200), "~price 190 chaos")              # under a divine: chaos
         self.assertIsNone(pricing.note(0))
 

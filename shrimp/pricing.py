@@ -12,6 +12,7 @@ import math
 from .trade import BULK_QTY
 
 FAST = 0.95                      # "sell fast": this much of the cheapest real listing, rounded down
+DIV_SLACK = 0.01                 # a divine note may round the price by at most this much, else the note is in chaos
 
 
 def _n(k, word):
@@ -64,7 +65,9 @@ def note(chaos, div=None, down=False):
     if div and chaos >= div:
         v = chaos / div
         v = math.floor(v * 10 + 1e-9) / 10 if down else round(v, 1)
-        return f"~price {v:g} divine"
+        if abs(v * div - chaos) <= DIV_SLACK * chaos:
+            return f"~price {v:g} divine"
+        # one decimal of a divine is too coarse here (1.84 -> 1.8 gives away ~8c on a stack): exact in chaos
     c = math.floor(chaos + 1e-9) if down else round(chaos)
     return f"~price {max(1, int(c))} chaos"
 

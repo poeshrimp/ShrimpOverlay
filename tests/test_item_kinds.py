@@ -84,6 +84,17 @@ class Kinds(unittest.TestCase):
             self.assertEqual(st["unmatched"], [])
             self.assertEqual(st["unmatched_info"], [])
 
+    def test_an_unread_line_offers_its_rolled_number_not_the_range(self):
+        self.eng.stat_idx = StatIndex([{"id": "explicit.cur", "text": "Unique Boss drops # additional Currency Items",
+                                        "group": "Explicit"}])
+        self.eng.item_idx = items.ItemIndex([{"text": "Map", "name": "", "type": "Map", "category": "maps",
+                                              "disc": "map"}])
+        st = self.state("Item Class: Maps\nRarity: Rare\nDoom Trail\nMap (Tier 16)\n--------\nItem Level: 83\n"
+                        "--------\nUnique Boss drops 12(10-15) additional Scarabs of Doom\n--------\n"
+                        "Travel to a Map of this tier or lower by using this in a personal Map Device.\n")
+        info = [u for u in st["unmatched_info"] if "Scarabs" in u["text"]]
+        self.assertEqual(info[0]["nums"], [12])                    # "12(10-15)" was offered as 1212.5
+
     def test_wickerman_part_without_rarity_line(self):
         p = itemtext.parse(WICKER)
         self.assertTrue(p["ok"], p["error"])
@@ -166,6 +177,19 @@ class ProbeFindings(unittest.TestCase):
         self.assertIsNone(idx.match("Gain a Frenzy Charge on every 50th Rampage Kill")["value"])
         self.assertEqual(idx.match("Projectiles have 4% chance to Chain, up to a maximum of 20%")["value"], 4)
         self.assertEqual(idx.match("Adds 10 to 20 Fire Damage")["value"], 15)
+
+    def test_a_site_hash_that_stands_for_words(self):
+        """Poorjoy's Asylum: 'Unique Boss drops 12(10-15) additional Rare Two Hand Axes' is the site's
+        'Unique Boss drops # additional Rare #' - the last # is the item class in words, the value is 12."""
+        idx = StatIndex([
+            {"id": "explicit.stat_2343216207", "text": "Unique Boss drops # additional Rare #", "group": "Explicit"},
+            {"id": "explicit.stat_1733969225", "text": "Unique Boss drops # additional Currency Items",
+             "group": "Explicit"},
+            {"id": "explicit.lvl", "text": "Cannot roll Modifiers with Required Level above #", "group": "Explicit"}])
+        m = idx.match("Unique Boss drops 12(10-15) additional Rare Two Hand Axes")
+        self.assertEqual((m["id"], m["value"]), ("explicit.stat_2343216207", 12))
+        self.assertEqual(idx.match("Unique Boss drops 3 additional Currency Items")["id"], "explicit.stat_1733969225")
+        self.assertIsNone(idx.match("Cannot roll Modifiers with Required Level above forty", fuzzy=False))  # a number
 
     def test_increased_on_a_trade_stat_written_as_reduced_is_negative(self):
         idx = StatIndex([{"id": "explicit.stat_644456512", "text": "#% reduced Flask Charges used",

@@ -54,6 +54,75 @@ class Lookups(unittest.TestCase):
         self.assertTrue(all(GI.special(STATIC, k) for k in GI.SPECIAL_KEYS))
 
 
+def _img(params):
+    import base64, json
+    seg = base64.urlsafe_b64encode(json.dumps([28, 14, params]).encode()).decode().rstrip("=")
+    return f"{CDN}/gen/image/{seg}/abc/x.png"
+
+
+class OriginatorArt(unittest.TestCase):
+    """The trade site's and poe.ninja's 'Map (Tier N)' pictures are the Originator art ('mm'): never a plain map's."""
+
+    def test_shipped_plain_art_for_every_tier(self):
+        icons = GI._map_icons()
+        self.assertEqual(sorted(icons, key=int), [str(t) for t in range(1, 17)])
+        for t, url in icons.items():
+            p = GI.image_params(url)
+            self.assertTrue(p["f"].endswith(f"MapNumbers{t}"), t)
+            self.assertFalse(any(p.get(k) for k in ("mm", "mb", "mub", "mc", "mg", "mi")), t)
+        self.assertEqual(GI.map_tier({}, 16), icons["16"])
+
+    def test_originator_static_art_is_refused(self):
+        orig = _img({"f": "2DItems/Maps/Atlas2Maps/New/MapNumbers16", "mm": True})
+        self.assertTrue(GI.is_originator(orig))
+        self.assertFalse(GI.is_originator(_img({"f": "2DItems/Maps/Atlas2Maps/New/MapNumbers16"})))
+        saved, GI._MAP_ICONS = GI._MAP_ICONS, {}
+        try:
+            self.assertIsNone(GI.map_tier({"map (tier 16)": {"id": "m", "image": orig}}, 16))
+        finally:
+            GI._MAP_ICONS = saved
+
+    def test_price_check_of_a_map_swaps_the_originator_art(self):
+        import types
+        from shrimp.engine import Engine
+        orig = _img({"f": "2DItems/Maps/Atlas2Maps/New/MapNumbers16", "mm": True})
+        eng = types.SimpleNamespace(_icon_source=lambda state, hit: orig)
+        st = {"category": "maps", "ctx": {"map_tier": 16, "flags": set()}}
+        self.assertEqual(Engine._icon_for(eng, st, None), GI._map_icons()["16"])
+        unique_art = _img({"f": "2DItems/Maps/musicbox"})
+        eng._icon_source = lambda state, hit: unique_art
+        self.assertEqual(Engine._icon_for(eng, st, None), unique_art)          # a unique map keeps its own art
+
+
+class NinjaMaps(unittest.TestCase):
+    def setUp(self):
+        from shrimp import ninja
+        self.store = ninja.NinjaStore.__new__(ninja.NinjaStore)
+        self.types = []
+        self.store.ensure = self.types.append
+        k = ninja.key
+        plain = {"name": "Map (Tier 16)", "tier": 16, "chaos": 3.0, "icon": "plain"}
+        self.store.by_name = {
+            k("Map (Tier 16)"): [plain], k("Map (Tier 12)"): [{**plain, "name": "Map (Tier 12)", "tier": 12}],
+            k("Blighted Map (Tier 4)"): [{"name": "Blighted Map (Tier 4)", "tier": 4, "chaos": 9.0, "icon": "b"}],
+            k("Acton's Nightmare"): [{"name": "Acton's Nightmare", "tier": 16, "chaos": 1.0, "icon": "musicbox",
+                                      "base": "Map (Tier 16)"}]}
+
+    def test_a_unique_map_is_its_own_entry_never_the_plain_map(self):
+        item = {"category": "maps", "unique": True, "name": "Acton's Nightmare", "text": "Acton's Nightmare Map",
+                "type": "Map"}
+        self.assertEqual(self.store.lookup_item(item, {"map_tier": 16})["icon"], "musicbox")
+        self.assertIn("UniqueMap", self.types)
+        other = {**item, "name": "Poorjoy's Asylum", "text": "Poorjoy's Asylum Map"}
+        self.assertIsNone(self.store.lookup_item(other, {"map_tier": 12}))      # not on poe.ninja: no price at all
+
+    def test_blighted_maps_are_priced_from_the_blighted_list(self):
+        item = {"category": "maps", "unique": False, "text": "Map", "type": "Map"}
+        hit = self.store.lookup_item(item, {"map_tier": 4, "flags": {"blighted"}})
+        self.assertEqual((hit["name"], self.types[-1]), ("Blighted Map (Tier 4)", "BlightedMap"))
+        self.assertEqual(self.store.lookup_item(item, {"map_tier": 16})["name"], "Map (Tier 16)")
+
+
 class StrategyTiers(unittest.TestCase):
     def test_labels(self):
         self.assertEqual(G.map_tiers("boss_rush"), {"lo": 16, "hi": 16, "special": "", "label": "T16"})
@@ -108,7 +177,7 @@ class Tabs(unittest.TestCase):
         self.assertIn(GI.map_tier(STATIC, 16), asked)                   # T16 strategies
         self.assertIn(GI.map_tier(STATIC, 6), asked)                    # the yellow-map one
         tab.set_view("maps")
-        self.assertIn(GI.map_tier(STATIC, 5), self.app.icons.asked)     # Dunes from level 72
+        self.assertIn(GI.map_tier(STATIC, 16), self.app.icons.asked)    # every map at T16 (voidstones)
         for cb in list(self.app.icons.waiting):
             cb()                                                        # late pictures never break the tab
 

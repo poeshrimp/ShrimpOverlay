@@ -11,12 +11,13 @@ import os
 import threading
 import time
 
-from . import clipboard, historydb, itemtext, items, learning, pace, trade, winutil
+from . import clipboard, gameicons, historydb, itemtext, items, learning, pace, trade, winutil
 from .config import TMP, log
 from .filters import build_chips, build_filters, compute_equipment_filters, item_rules, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
 from .ninja import NinjaStore
-from .statmatch import MatchCtx, StatIndex, clean_line, extract_numbers, merge_hybrids, resolve_duplicates
+from .statmatch import (MatchCtx, StatIndex, clean_line, extract_numbers, merge_hybrids, resolve_duplicates,
+                        strip_alt_range)
 
 HISTORY_PATH = os.path.join(TMP, "history.json")
 SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
@@ -298,7 +299,7 @@ class Engine:
         for t in unmatched[:8]:
             sug = self.stat_idx.suggest(t, 3)
             if sug and sug[0]["score"] >= 0.6:
-                unmatched_info.append({"text": t, "suggestions": sug, "nums": extract_numbers(clean_line(t))})
+                unmatched_info.append({"text": t, "suggestions": sug, "nums": extract_numbers(strip_alt_range(clean_line(t))[0])})   # "12(10-15)" is 12
 
         display = p["name"] or p["base"]
         base_line = p["base"] if display != p["base"] else (p["item_class"] or rarity.title())
@@ -385,6 +386,14 @@ class Engine:
         self.search(state)
 
     def _icon_for(self, state, hit):
+        url = self._icon_source(state, hit)
+        if url and state.get("category") == "maps" and gameicons.is_originator(url):
+            # the trade site's and poe.ninja's "Map (Tier N)" pictures are the Originator art: a map gets the plain
+            # art of its tier (assets/data/map_icons.json; how a copied Originator map reads is not known yet)
+            url = gameicons.map_tier(None, (state.get("ctx") or {}).get("map_tier"))
+        return url
+
+    def _icon_source(self, state, hit):
         if hit and hit.get("icon"):
             return hit["icon"]
         ent = (self.static or {}).get((state["item"].get("text") or "").lower())

@@ -81,8 +81,8 @@ def bait(listings, chaos, now=None):
     out = {}
     for i, l in enumerate(listings[:5]):
         v = vals[i]
-        if v is None or v <= 0:
-            continue
+        if v is None or v <= 0 or l.get("instant"):
+            continue                    # an instant buyout is bought without the seller: never bait, however cheap
         nxt = [x for x in vals[i + 1:i + 6] if x]
         if len(nxt) < 2:
             break
@@ -96,7 +96,7 @@ def bait(listings, chaos, now=None):
             out[i] = f"{cheap} and listed {_span(a)} ago - probably not really for sale"
         elif away:
             out[i] = f"{cheap} and the seller is {l.get('status')} - probably not really for sale"
-    if listings and 0 not in out:
+    if listings and 0 not in out and not listings[0].get("instant"):
         a0 = age[0]
         later = [x for x in age[1:6] if x is not None]
         if a0 is not None and a0 >= STALE_AGE and later and statistics.median(later) < a0 / 3:
