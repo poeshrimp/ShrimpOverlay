@@ -344,14 +344,16 @@ TAGS = {"implicitMods": "implicit", "craftedMods": "crafted", "fracturedMods": "
 def game_text(item):
     """The trade site's copy of the text leaves out the tags the game's Ctrl+C puts on lines ('... (implicit)',
     '(crafted)', '(fractured)', '(enchant)'): put them back from the item's own lists of those modifiers."""
-    tag_of = {}
-    for key, tag in TAGS.items():
+    key_of = lambda ln: re.sub(r"\[(?:[^\]|]*\|)?([^\]|]*)\]", r"\1", ln.replace("​", "")).strip()
+    tag_of = {}                                  # text -> tags, each used once: an implicit and an explicit may
+    for key, tag in TAGS.items():                # share a wording ('45% increased Stun Duration on Enemies')
         for desc in (item.get("mods") or {}).get(key) or ():
             for ln in desc.splitlines():
-                tag_of.setdefault(ln.strip(), tag)
+                tag_of.setdefault(key_of(ln), []).append(tag)
     out = []
     for ln in item["text"].splitlines():
-        t = tag_of.get(ln.strip())
+        tags = tag_of.get(key_of(ln))
+        t = tags.pop(0) if tags else None
         out.append(f"{ln.rstrip()} ({t})" if t and not ln.rstrip().endswith(f"({t})") else ln)
     return "\n".join(out)
 
@@ -439,9 +441,11 @@ def check_query(eng, st, p):
 
 def all_items(path=DEFAULT):
     """The category sweep's items and the probe's (both offline-checkable)."""
-    out = [i for i in json.load(open(path, encoding="utf-8"))["items"] if i.get("text")]
+    with open(path, encoding="utf-8") as f:
+        out = [i for i in json.load(f)["items"] if i.get("text")]
     if os.path.exists(PROBE):
-        out += [i for i in json.load(open(PROBE, encoding="utf-8"))["items"] if i.get("text")]
+        with open(PROBE, encoding="utf-8") as f:
+            out += [i for i in json.load(f)["items"] if i.get("text")]
     return out
 
 

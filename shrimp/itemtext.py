@@ -134,10 +134,25 @@ def parse(text: str) -> dict:
     else:
         out["base"] = names[-1]
         out["name"] = names[0] if len(names) >= 2 else None
+    if out["base"] and out["base"].startswith("Synthesised ") and rar != "unique":
+        out["base"] = out["base"][len("Synthesised "):]  # listed under the plain base, with the synthesised filter
+        out["flags"].add("synthesised")
+    if rar == "gem" and out["base"]:
+        # a Vaal gem's text names the plain gem first; its own name is a later block of one line ('Purity of
+        # Lightning' -> 'Vaal Impurity of Lightning', so not always 'Vaal ' + the plain name)
+        for s in sections[1:]:
+            block = [x.strip() for x in s if x.strip()]
+            if len(block) == 1 and block[0].startswith("Vaal ") and ":" not in block[0]:
+                out["base"] = block[0]
+                break
     out["ok"] = True
 
     pending = None                                  # advanced-text header applying to the next mod lines
     for si, sec in enumerate(sections[1:]):
+        head = next((x.strip().lower() for x in sec if x.strip()), "")
+        if head.startswith("chance for dropped maps to convert to"):
+            out["prop_lines"] += [x.strip() for x in sec if x.strip()]   # a Valdo map's own odds, not modifiers
+            continue
         in_req = False
         flask_sec = False                           # this section holds a flask's own properties
         for raw in sec:

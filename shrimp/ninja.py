@@ -485,7 +485,7 @@ class NinjaStore:
         if unique:
             return {"weapons": "UniqueWeapon", "armour": "UniqueArmour", "accessories": "UniqueAccessory",
                     "flasks": "UniqueFlask", "jewels": "UniqueJewel", "maps": "Map"}.get(category)
-        return {"cards": "DivinationCard", "gems": "SkillGem", "maps": "Map"}.get(category)
+        return {"cards": "DivinationCard", "gems": "SkillGem", "maps": "Map", "itemised monsters": "Beast"}.get(category)
 
     def lookup_item(self, item: dict, ctx: dict | None = None):
         """Find the poe.ninja line for a resolved item, loading its category on demand."""

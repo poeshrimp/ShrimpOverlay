@@ -66,6 +66,10 @@ _FLIP = (("# reduced ", "# increased "), ("# less ", "# more "))
 _LEAD = re.compile(r"^(players have|player has) ")
 
 
+def _neg_form(norm: str) -> bool:
+    return "# reduced " in norm or "# less " in norm
+
+
 def _flips(norm: str) -> bool:
     return any(a in norm for a, _ in _FLIP)
 
@@ -113,6 +117,18 @@ def extract_numbers(line: str) -> list[float]:
         except ValueError:
             pass
     return out
+
+
+_SLOT = re.compile(r"#|\d+(?:\.\d+)?")
+
+
+def rolled_numbers(nums: list[float], site_text: str) -> list[float]:
+    """Only the rolled numbers: the site's text keeps the fixed ones ('per 25 Rampage Kills', 'up to a maximum
+    of 20%', 'every 50th'), which are no roll. Kept as they are when the counts do not line up."""
+    slots = _SLOT.findall(site_text or "")
+    if len(slots) != len(nums):
+        return nums
+    return [x for x, t in zip(nums, slots) if t == "#"]
 
 
 def _mid(rng: str) -> float:
@@ -371,10 +387,13 @@ class StatIndex:
         if not chosen:
             return None
         nums = extract_numbers(s)
-        negate = flipped or (alias and negmap.get(chosen["id"].split(".", 1)[-1], False))
+        # the game data marks a wording that is its stat negated; a trade stat written the other way round
+        # ('#% reduced Flask Charges used') turns that over: '18% increased' there is -18
+        negate = flipped or (alias and negmap.get(chosen["id"].split(".", 1)[-1], False) != _neg_form(chosen["norm"]))
         if negate:
             nums = [-x for x in nums]
             shown_range = (-shown_range[1], -shown_range[0]) if shown_range else None
+        nums = rolled_numbers(nums, chosen["text"])
         value = None
         if nums:
             value = (nums[0] + nums[1]) / 2 if (chosen["norm"].count("#") >= 2 and len(nums) >= 2) else nums[0]

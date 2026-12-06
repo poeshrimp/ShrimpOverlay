@@ -152,6 +152,60 @@ class Kinds(unittest.TestCase):
         self.assertEqual((m["id"], m["value"]), ("explicit.charges", 11))
 
 
+class ProbeFindings(unittest.TestCase):
+    """What the live probe of real listings turned up."""
+
+    def test_fixed_numbers_in_a_wording_are_not_the_roll(self):
+        idx = StatIndex([
+            {"id": "explicit.aoe", "text": "#% increased Area of Effect per 25 Rampage Kills", "group": "Explicit"},
+            {"id": "explicit.frenzy", "text": "Gain a Frenzy Charge on every 50th Rampage Kill", "group": "Explicit"},
+            {"id": "explicit.chain", "text": "Projectiles have #% chance to Chain, up to a maximum of 20%",
+             "group": "Explicit"},
+            {"id": "explicit.adds", "text": "Adds # to # Fire Damage", "group": "Explicit"}])
+        self.assertEqual(idx.match("2% increased Area of Effect per 25 Rampage Kills")["value"], 2)
+        self.assertIsNone(idx.match("Gain a Frenzy Charge on every 50th Rampage Kill")["value"])
+        self.assertEqual(idx.match("Projectiles have 4% chance to Chain, up to a maximum of 20%")["value"], 4)
+        self.assertEqual(idx.match("Adds 10 to 20 Fire Damage")["value"], 15)
+
+    def test_increased_on_a_trade_stat_written_as_reduced_is_negative(self):
+        idx = StatIndex([{"id": "explicit.stat_644456512", "text": "#% reduced Flask Charges used",
+                          "group": "Explicit"}])
+        from shrimp.statmatch import norm_stat
+        idx.set_aliases({norm_stat("1% increased Flask Charges used"): [["stat_644456512", False, False]],
+                         norm_stat("1% reduced Flask Charges used"): [["stat_644456512", True, False]]})
+        self.assertEqual(idx.match("18% increased Flask Charges used")["value"], -18)
+        self.assertEqual(idx.match("18% reduced Flask Charges used")["value"], 18)
+
+    def test_vaal_gem_is_named_by_its_own_block(self):
+        text = ("Item Class: Skill Gems\nRarity: Gem\nIce Shot\n--------\nAttack, Vaal, Bow\nLevel: 1\n--------\n"
+                "Fires an arrow.\n--------\nVaal Ice Shot\n--------\nSouls Per Use: 40\n--------\nCorrupted\n")
+        self.assertEqual(itemtext.parse(text)["base"], "Vaal Ice Shot")
+        plain = text.replace("Vaal Ice Shot\n--------\n", "")
+        self.assertEqual(itemtext.parse(plain)["base"], "Ice Shot")
+        renamed = text.replace("Ice Shot", "Purity of Lightning").replace("Vaal Purity", "Vaal Impurity")
+        self.assertEqual(itemtext.parse(renamed)["base"], "Vaal Impurity of Lightning")
+
+    def test_synthesised_base_is_the_plain_base_with_the_flag(self):
+        p = itemtext.parse("Item Class: Rings\nRarity: Rare\nPain Twirl\nSynthesised Iron Ring\n--------\n"
+                           "Item Level: 83\n--------\n+49 to Strength\n--------\nSynthesised Item\n")
+        self.assertEqual(p["base"], "Iron Ring")
+        self.assertIn("synthesised", p["flags"])
+
+    def test_beasts_are_looked_up_on_poe_ninja(self):
+        from shrimp import ninja
+        self.assertEqual(ninja.NinjaStore.type_for_category(None, "itemised monsters", False), "Beast")
+
+    def test_probe_tags_a_shared_wording_once(self):
+        sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "tools"))
+        import item_sweep
+        rec = {"text": "Rarity: Unique\nX\nY\n--------\n45% increased Stun Duration on Enemies\n--------\n"
+                       "45% increased Stun Duration on Enemies\nLevel 10 ​Additional Accuracy Support",
+               "mods": {"implicitMods": ["45% increased Stun Duration on Enemies",
+                                         "Level 10 [SupportAdditionalAccuracy::10|Additional Accuracy Support]"]}}
+        lines = item_sweep.game_text(rec).splitlines()
+        self.assertEqual([ln.endswith("(implicit)") for ln in lines[4:]], [True, False, False, True])
+
+
 class Exchange(unittest.TestCase):
     RATES = {"chaos": 1.0, "divine": 190.0}
 
