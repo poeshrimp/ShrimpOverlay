@@ -332,7 +332,7 @@ class SettingsTab(tk.Frame):
         _lbl(h, "The first price-check key closes the window when the mouse moves away (hold Ctrl to keep it); "
                 "the second stays until you press Esc or close it.", T.DIM, 8, bg=T.GLASS2, wraplength=520,
              justify="left").pack(anchor="w", padx=12, pady=(2, 4))
-        toggle(h, "Block the check key from the game", "suppress_check_key", hint="stops the key reaching the game")
+        toggle(h, "Block the check key from the game", "suppress_check_key", hint="stops the key reaching the game; needs a keyboard hook, which can make keys in the game lag a little")
         Button(h, "Apply hotkeys", self._apply_hotkeys, kind="gold", height=30, width=130).pack(
             anchor="e", padx=12, pady=(4, 12))
 

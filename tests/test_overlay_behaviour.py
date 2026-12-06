@@ -35,9 +35,11 @@ class LeaveRules(unittest.TestCase):
 class CtrlHeld(unittest.TestCase):
     def setUp(self):
         self.orig = winutil.key_down
+        winutil.KB_HOOK = True                   # these cases are about the hook's own record
 
     def tearDown(self):
         winutil.key_down = self.orig
+        winutil.KB_HOOK = False
         sys.modules.pop("keyboard", None)
 
     def _kb(self, pressed):
@@ -50,6 +52,31 @@ class CtrlHeld(unittest.TestCase):
         winutil.key_down = lambda vk: True
         self._kb(False)                   # the hook saw Ctrl go up: Windows' state is stale
         self.assertFalse(winutil.ctrl_held())
+
+    def test_without_the_hook_the_keyboard_library_is_never_asked(self):
+        """keyboard.is_pressed() would install the low-level hook, and a hook makes every key in the game wait."""
+        winutil.KB_HOOK = False
+        winutil.key_down = lambda vk: True
+        import types
+        kb = types.ModuleType("keyboard")
+        kb.is_pressed = lambda k: (_ for _ in ()).throw(AssertionError("hook installed"))
+        sys.modules["keyboard"] = kb
+        self.assertTrue(winutil.ctrl_held())
+
+    def test_only_a_blocked_check_key_gets_a_hook(self):
+        names = ["check", "check_locked", "quick", "hide", "macro0"]
+        self.assertEqual(winutil.hooked_hotkeys({"suppress_check_key": False}, names), [])
+        self.assertEqual(winutil.hooked_hotkeys({}, names), [])
+        self.assertEqual(winutil.hooked_hotkeys({"suppress_check_key": True}, names), ["check", "check_locked"])
+
+    def test_poller_reads_the_usual_key_names(self):
+        P = winutil.parse_hotkey
+        self.assertEqual(P("ctrl+alt+d"), (frozenset({"ctrl", "alt"}), 0x44))
+        self.assertEqual(P("num 5"), (frozenset(), 0x65))
+        self.assertEqual(P("ctrl+page up"), (frozenset({"ctrl"}), 0x21))
+        self.assertEqual(P("f12"), (frozenset(), 0x7B))
+        self.assertIsNone(P("ctrl+"))
+        self.assertIsNone(P("mouse4"))
 
     def test_both_agree(self):
         winutil.key_down = lambda vk: True

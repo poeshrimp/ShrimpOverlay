@@ -4,8 +4,8 @@
   * WS_EX_NOACTIVATE - the overlay must never take keyboard focus from the game, or the game's
     Ctrl+C (which the price check injects) would go to the overlay instead.
   * SendInput / key state - inject Ctrl+C into the game, read whether Ctrl / Alt are held.
-  * GetAsyncKeyState hotkey poller - a second, independent hotkey path next to the `keyboard`
-    library's low-level hook (which silently stops seeing keys when the game runs elevated).
+  * GetAsyncKeyState hotkey poller - the hotkey path. It is not in the input path, so the game never waits for us
+    (a low-level keyboard hook makes every key wait for Python; it is only installed to block the check key).
 """
 from __future__ import annotations
 
@@ -226,7 +226,13 @@ _VK = {"esc": 0x1B, "escape": 0x1B, "space": 0x20, "enter": 0x0D, "return": 0x0D
        "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22,
        "up": 0x26, "down": 0x28, "left": 0x25, "right": 0x27,
        "`": 0xC0, "-": 0xBD, "=": 0xBB, "[": 0xDB, "]": 0xDD, ";": 0xBA,
-       "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF, "\\": 0xDC}
+       "'": 0xDE, ",": 0xBC, ".": 0xBE, "/": 0xBF, "\\": 0xDC,
+       "page up": 0x21, "page down": 0x22, "caps lock": 0x14, "capslock": 0x14, "scroll lock": 0x91,
+       "print screen": 0x2C, "pause": 0x13, "menu": 0x5D, "num lock": 0x90, "decimal": 0x6E,
+       "num *": 0x6A, "num +": 0x6B, "num -": 0x6D, "num .": 0x6E, "num /": 0x6F}
+_VK.update({f"num {i}": 0x60 + i for i in range(10)})
+_VK.update({f"numpad{i}": 0x60 + i for i in range(10)})
+_VK.update({f"numpad {i}": 0x60 + i for i in range(10)})
 _MODS = {"ctrl": 0x11, "control": 0x11, "shift": 0x10, "alt": 0x12}
 
 
@@ -309,7 +315,7 @@ class HotkeyPoller(threading.Thread):
 
 
 class Debounce:
-    """Drop duplicate triggers (keyboard lib + poller both fire for one press)."""
+    """Drop duplicate triggers (with the check key blocked, the keyboard hook and the poller both fire)."""
 
     def __init__(self, gap: float = 0.45):
         self.gap = gap
@@ -333,12 +339,25 @@ def key_down(vk: int) -> bool:
     return bool(IS_WIN and (_user32.GetAsyncKeyState(vk) & 0x8000))
 
 
+KB_HOOK = False      # True while the `keyboard` library's low-level hook is installed (only to block the check key)
+BLOCKABLE = ("check", "check_locked")
+
+
+def hooked_hotkeys(cfg, names):
+    """Which hotkeys get the `keyboard` library's hook: only the check keys, and only when they are to be blocked
+    from the game. Every other hotkey is read by the poller (no hook: the game's keys never wait for us)."""
+    return [n for n in names if n in BLOCKABLE] if cfg.get("suppress_check_key") else []
+
+
 def ctrl_held() -> bool:
     """Is Ctrl really held? Windows' async key state can stay "down" after a keyboard hook swallowed the key-up
     (the `keyboard` library does this with suppressed hotkeys) - then a transient window would never close. When the
-    `keyboard` hook runs, its own record of key events must agree."""
+    `keyboard` hook runs, its own record of key events must agree. Without the hook it is not asked: its is_pressed()
+    would install the hook, and a hook makes every key in the game wait for Python."""
     if not key_down(VK_CONTROL):
         return False
+    if not KB_HOOK:
+        return True
     try:
         import keyboard
         return bool(keyboard.is_pressed("ctrl"))

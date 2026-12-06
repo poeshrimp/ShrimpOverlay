@@ -88,7 +88,7 @@ def main():
         "quit": app.quit,
     }
 
-    # -- hotkeys: `keyboard` hook + GetAsyncKeyState poller (de-duplicated) -------------------------------
+    # -- hotkeys: GetAsyncKeyState poller (+ a `keyboard` hook only to block the check key) ------------------
     debounce = Debounce(0.45)
     poller = HotkeyPoller()
     poller.start()
@@ -104,19 +104,29 @@ def main():
                 log.exception("hotkey action %s failed", name)
 
     def apply_hotkeys():
+        """Hotkeys are read by the GetAsyncKeyState poller, which is not in the input path. The `keyboard` library's
+        low-level hook is only installed to block the check key from the game (cfg "suppress_check_key"): while a
+        hook runs, every key in the game waits for Python, which made Ctrl / Alt lag whenever the overlay was busy."""
         notes = []
+        keyboard = None
+        if cfg.get("suppress_check_key"):
+            try:
+                import keyboard
+            except Exception as exc:
+                notes.append(f"keyboard library unavailable ({exc}); the check key cannot be blocked")
         try:
-            import keyboard
-        except Exception as exc:
-            keyboard = None
-            notes.append(f"keyboard library unavailable ({exc}); using the polling backend only")
-        if keyboard:
+            import keyboard as kb
             for h in registered:
                 try:
-                    keyboard.remove_hotkey(h)
+                    kb.remove_hotkey(h)
                 except Exception:
                     pass
-            registered.clear()
+            if not keyboard and registered:
+                kb.unhook_all()                                # setting switched off: no hook at all any more
+        except Exception:
+            pass
+        registered.clear()
+        winutil.KB_HOOK = False
         mapping = {}
         for k in [k for k in actions if k.startswith("macro")]:
             del actions[k]
@@ -128,12 +138,13 @@ def main():
         for name, spec in bindings:
             if name not in actions or not spec:
                 continue
+            if winutil.IS_WIN and winutil.parse_hotkey(spec) is None:
+                notes.append(f"{name}={spec}: key name not understood")
             mapping[name] = (spec, lambda n=name: fire(n))
-            if keyboard:
+            if keyboard and name in winutil.hooked_hotkeys(cfg, [name]):
                 try:
-                    registered.append(keyboard.add_hotkey(
-                        spec, lambda n=name: fire(n),
-                        suppress=bool(cfg.get("suppress_check_key")) and name in ("check", "check_locked")))
+                    registered.append(keyboard.add_hotkey(spec, lambda n=name: fire(n), suppress=True))
+                    winutil.KB_HOOK = True
                 except Exception as exc:
                     notes.append(f"{name}={spec}: {exc}")
         poller.set_bindings(mapping)
@@ -142,11 +153,12 @@ def main():
 
     def unhook():
         poller.stop()
-        try:
-            import keyboard
-            keyboard.unhook_all()
-        except Exception:
-            pass
+        if winutil.KB_HOOK:
+            try:
+                import keyboard
+                keyboard.unhook_all()
+            except Exception:
+                pass
 
     app.apply_hotkeys = apply_hotkeys
     app.on_quit.append(unhook)

@@ -78,6 +78,9 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   hide / resize, `App._prewarm` after start-up). A hidden tab is still "mapped" for Tk: use `widgets.shown(w)`, never
   `winfo_ismapped()`, to decide whether to refresh or animate. `gfx.card_img` is cached: never draw on its result.
   Icons in lists use `icons.photo(..., lazy=True)` (decoded on a worker thread).
+* **Hotkeys:** read by `winutil.HotkeyPoller` (GetAsyncKeyState, not in the input path). Never install a low-level keyboard
+  hook by default (the `keyboard` library; also its `is_pressed`): while one runs every key in the game waits for Python, and Ctrl /
+  Alt lagged in game. Only "Block the check key" hooks, the check keys only (`winutil.hooked_hotkeys`).
 * **tkinter gotcha:** never name widget attributes `_w`, `master`, `children`, `tk`, `widgetName`, `_name` ... (Tk internals). It broke `RangeSlider` once.
 * Tests must not touch the network or need a display; add a test with every behaviour change. Keep `README.md` UTF-8 (a Notepad save to UTF-16 made
   GitHub treat it as binary).
