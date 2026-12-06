@@ -154,7 +154,7 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
   text carries each mod's tier and its tier's range, so no mod database is needed - T1-T2 ticked on rares, roll position
   in the tier range on every row, unique minimums inside the roll's own range. Still open: a population percentile
   ("top 5% of all rolls") needs the tier weights from RePoE, and the minimum for rares could follow the tier floor.
-* **Your trades**: sales log and profit from Client.txt (real prices), time-to-sell from listing ages.
+* ~~**Your trades**~~ in 1.13.10: History > Your trades (sold / bought from Client.txt, the whispers' prices, totals). Time-to-sell: `pace.py`.
 
 **Phase 3** (very high effort)
 * **Modifier-combination valuation**: learn price from the mods of listings the user has seen (per base category), show

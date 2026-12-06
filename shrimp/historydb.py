@@ -48,6 +48,8 @@ class HistoryDB:
                 CREATE INDEX IF NOT EXISTS listings_s ON listings (search_id);
                 CREATE TABLE IF NOT EXISTS market (ts REAL, league TEXT, type TEXT, item TEXT, chaos REAL, listings REAL);
                 CREATE INDEX IF NOT EXISTS market_l ON market (league, ts);
+                CREATE TABLE IF NOT EXISTS trades (t REAL, way TEXT, item TEXT, count REAL, amount REAL, currency TEXT,
+                    league TEXT, unsure INTEGER, UNIQUE (t, way, item));
             """)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(listings)")}
             if "lid" not in cols:                                  # databases from before 2.0
@@ -61,6 +63,27 @@ class HistoryDB:
     def close(self):
         with self.lock:
             self.db.close()
+
+    def add_trade(self, r):
+        """One of your trades from the chat log (sales.Ledger); the same trade read twice is kept once."""
+        with self.lock, self.db:
+            self.db.execute("INSERT OR IGNORE INTO trades VALUES (?,?,?,?,?,?,?,?)",
+                            (r["t"], r["way"], r["item"], r.get("count"), r.get("amount"), r.get("currency") or "",
+                             r.get("league") or "", 1 if r.get("unsure") else 0))
+
+    def trades(self, league=None, days=None):
+        """Your trades, newest first (all leagues when league is None)."""
+        q, args = "SELECT t, way, item, count, amount, currency, league, unsure FROM trades WHERE 1=1", []
+        if league:
+            q += " AND league = ?"
+            args.append(league)
+        if days:
+            q += " AND t >= ?"
+            args.append(self.now() - days * DAY)
+        with self.lock:
+            rows = self.db.execute(q + " ORDER BY t DESC", args).fetchall()
+        keys = ("t", "way", "item", "count", "amount", "currency", "league", "unsure")
+        return [dict(zip(keys, r), unsure=bool(r[7])) for r in rows]
 
     def record(self, league, qkey, name, res, to_chaos):
         """Store one search result. to_chaos(listing) -> chaos or None."""

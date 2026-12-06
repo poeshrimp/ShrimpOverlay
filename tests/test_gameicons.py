@@ -119,9 +119,9 @@ class Tabs(unittest.TestCase):
         tab._tier_clicked(tab.tier_btns[14])
         tab._tier_clicked(tab.tier_btns[16], shift=True)               # shift: the range from the last click
         self.assertEqual(tab.sel.tiers, {14, 15, 16})
-        self.assertEqual(tab.out_var.get(), '"tier: 1[4-6]"')
+        self.assertEqual(tab.out_var.get(), '"tier 1[4-6]"')
         tab._special("blighted", True)
-        self.assertEqual(tab.out_var.get(), '"tier: 1[4-6]" "blighted"')
+        self.assertEqual(tab.out_var.get(), '"tier 1[4-6]" "blighted"')
         self.assertEqual(self.app.cfg["regex_current"]["tiers"], [14, 15, 16])
         tab.clear()
         self.assertEqual((tab.out_var.get(), [t for t, b in tab.tier_btns.items() if b.on]), ("", []))

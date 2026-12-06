@@ -8,10 +8,10 @@ import tkinter as tk
 import webbrowser
 from tkinter import ttk
 
-from .. import clipboard, trade, updater as upd, winutil
+from .. import clipboard, sales, trade, updater as upd, winutil
 from ..config import GITHUB_REPO, RING, TMP, VERSION, save_config
 from . import theme as T
-from .fx import Button, Switch
+from .fx import Button, Chip, Switch
 from .widgets import (Money, RowTable, ScrollFrame, TrendGraph, card, keycap_row, make_entry, money_text,
                       section_label, shown)
 
@@ -41,6 +41,15 @@ class HistoryTab(tk.Frame):
         super().__init__(parent, bg=T.GLASS)
         self.app = app
         self.cur = None
+        self.view = "checks"
+        bar = tk.Frame(self, bg=T.GLASS)
+        bar.pack(fill="x", padx=10, pady=(10, 0))
+        self.view_chips = {}
+        for k, label in (("checks", "Price checks"), ("trades", "Your trades")):
+            c = Chip(bar, label, k == self.view, lambda on, k=k: self.set_view(k), T.GOLD)
+            c.pack(side="left", padx=(0, 4))
+            self.view_chips[k] = c
+        self.trades_view = None
         cols = [dict(key="when", title="WHEN", w=46, muted=True),
                 dict(key="name", title="ITEM", w=250, kind="item", color_key="rcol"),
                 dict(key="price", title="PRICE", w=100, kind="money"),
@@ -56,9 +65,33 @@ class HistoryTab(tk.Frame):
     def on_show(self):
         self.data_updated()
 
+    def set_view(self, v):
+        self.view = v
+        for k, c in self.view_chips.items():
+            if c.on != (k == v):
+                c.on = k == v
+                c._style()
+        if v == "trades":
+            self.table.pack_forget()
+            self.detail.pack_forget()
+            if self.trades_view is None:
+                self.trades_view = TradesView(self.app, self)
+            self.trades_view.pack(fill="both", expand=True)
+            self.on_wheel = None
+        else:
+            if self.trades_view is not None:
+                self.trades_view.pack_forget()
+            self.table.pack(fill="x", padx=10, pady=(10, 4))
+            self.detail.pack(fill="both", expand=True, padx=10, pady=(2, 8))
+        self.data_updated()
+
     def data_updated(self):
         eng = self.app.engine
         if not eng:
+            return
+        if self.view == "trades":
+            if self.trades_view is not None:
+                self.trades_view.refresh()
             return
         div = eng.ninja.chaos_per_div()
         ci, di = eng.currency_icon("chaos"), eng.currency_icon("divine")
@@ -243,6 +276,79 @@ class HistoryTab(tk.Frame):
 
 
 MACRO_SLOTS = 8
+
+
+class TradesView(tk.Frame):
+    """Your trades from the chat log: sold / bought, the whisper's price, totals at today's rates."""
+    DAYS = ((1, "Today"), (7, "7 days"), (30, "30 days"), (None, "All"))
+
+    def __init__(self, app, parent):
+        super().__init__(parent, bg=T.GLASS)
+        self.app = app
+        self.days = 7
+        bar = tk.Frame(self, bg=T.GLASS)
+        bar.pack(fill="x", padx=10, pady=(8, 2))
+        self.day_chips = {}
+        for d, label in self.DAYS:
+            c = Chip(bar, label, d == self.days, lambda on, d=d: self.set_days(d), T.CYAN, height=20)
+            c.pack(side="left", padx=(0, 4))
+            self.day_chips[d] = c
+        self.summary = _lbl(self, "", T.TEXT, 10, bold=True, anchor="w", justify="left")
+        self.summary.pack(fill="x", padx=12, pady=(6, 2))
+        cols = [dict(key="when", title="WHEN", w=78, muted=True),
+                dict(key="way", title="", w=50, color_key="wcol"),
+                dict(key="name", title="ITEM", w=260),
+                dict(key="price", title="PRICE", w=100, kind="money")]
+        self.table = RowTable(self, cols, row_h=28, height=300, icons=app.icons)
+        self.table.pack(fill="both", expand=True, padx=10, pady=(4, 2))
+        self.note = _lbl(self, "", T.DIM, 8, anchor="w", justify="left", wraplength=600)
+        self.note.pack(fill="x", padx=12, pady=(2, 8))
+
+    def set_days(self, d):
+        self.days = d
+        for k, c in self.day_chips.items():
+            if c.on != (k == d):
+                c.on = k == d
+                c._style()
+        self.refresh()
+
+    def refresh(self):
+        eng = self.app.engine
+        db = eng.search_db() if eng else None
+        recs = db.trades(eng.ninja.league or None, self.days) if db else []
+        rates = eng.ninja.rates if eng else {}
+        lookup = eng.ninja.lookup if eng else None
+        to_chaos = lambda a, c: sales.chaos_of(a, c, rates, lookup)
+        rows = []
+        for r in recs:
+            amount = r["amount"]
+            price = None
+            if amount:
+                icon = None
+                try:
+                    icon = eng.currency_icon(r["currency"].lower()) or eng.ninja.icon_for(r["currency"])
+                except Exception:
+                    pass
+                price = (f"{amount:g}", icon) if icon else (f"{amount:g} {r['currency']}", None)
+            item = r["item"] if not r.get("count") else f"{r['count']:g} × {r['item']}"
+            rows.append({"_id": (r["t"], r["way"], r["item"]),
+                         "when": time.strftime("%d %b %H:%M", time.localtime(r["t"])),
+                         "way": ("sold" if r["way"] == "sold" else "bought") + (" ?" if r["unsure"] else ""),
+                         "wcol": T.EMERALD if r["way"] == "sold" else T.CYAN, "name": item, "price": price})
+        self.table.set_rows(rows)
+        s = sales.summary(recs, to_chaos)
+        if not recs:
+            self.summary.config(text="No trades in this period")
+        else:
+            self.summary.config(text=f"Sold {s['sold']} for {money_text(self.app, s['sold_chaos'])}   ·   "
+                                     f"bought {s['bought']} for {money_text(self.app, s['bought_chaos'])}"
+                                     + (f"   ·   {s['unpriced']} without a known price" if s["unpriced"] else ""))
+        on = self.app.cfg.get("trade_companion", True)
+        self.note.config(text=("From your chat log (Client.txt): a sale is a buyer's trade whisper, the buyer in your "
+                               "area and an accepted trade; a purchase is your whisper and an accepted trade soon after. "
+                               "Prices are the whispers' asking prices in today's chaos, not proof of payment; "
+                               "'?' = more than one whisper fitted."
+                               + ("" if on else "  Turn the trade companion on in Settings to record trades.")))
 
 
 def scale_label(v) -> str:

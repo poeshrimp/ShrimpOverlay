@@ -9,7 +9,8 @@ import threading
 import time
 import tkinter as tk
 
-from .. import clipboard, whispers, winutil
+from .. import clipboard, sales, whispers, winutil
+from ..config import log
 from ..config import save_config
 from . import theme as T
 from .fx import Button
@@ -233,6 +234,43 @@ class TradeCompanion:
         self.tail = None
         self.path = None
         self._retry = None
+        self.ledger = sales.Ledger(self._record)      # your trades (sold / bought) from the same log
+        self._backfilled = set()
+
+    def _on_line(self, line):
+        ev = self.companion.feed(line)
+        if ev:
+            self.ledger.feed(ev)
+        return ev
+
+    def _db(self):
+        eng = getattr(self.app, "engine", None)
+        return eng.search_db() if eng and hasattr(eng, "search_db") else None
+
+    def _record(self, rec):
+        db = self._db()
+        if db is None:
+            return
+        try:
+            db.add_trade(rec)
+        except Exception:
+            log.exception("could not store a trade")
+            return
+        self.app.post(self.app.history_updated)
+
+    def _backfill(self, path):
+        """Trades from before the overlay started (the end of Client.txt), once per log file and run."""
+        if path in self._backfilled:
+            return
+        self._backfilled.add(path)
+
+        def run():
+            try:
+                n = sales.backfill(path, self._record)
+                log.info("chat log: %d past trades read", n)
+            except Exception:
+                log.exception("reading past trades failed")
+        threading.Thread(target=run, daemon=True, name="trades-backfill").start()
 
     def start(self):
         """(Re)start reading per the settings. Returns a status line for Settings."""
@@ -244,7 +282,8 @@ class TradeCompanion:
             # the game may not be running yet: look again in a minute (cheap: one window lookup)
             self._retry = self.app.root.after(60_000, self.start)
             return "Client.txt not found yet - start the game, or set its path"
-        self.tail = self.tail_cls(self.path, self.companion.feed).start()
+        self.tail = self.tail_cls(self.path, self._on_line).start()
+        self._backfill(self.path)
         return f"Reading {self.path}"
 
     def stop(self):

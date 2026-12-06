@@ -287,6 +287,31 @@ class UIFlow(unittest.TestCase):
             h._pick(i, rows[i])
             h.table.redraw()
 
+    def test_your_trades_view_lists_the_chat_log_trades_with_totals(self):
+        import tempfile
+        from shrimp import historydb
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db = historydb.HistoryDB(os.path.join(d, "h.sqlite"))
+            self.eng._search_db = db
+            self.addCleanup(db.close)
+            now = time.time()
+            db.add_trade({"t": now - 60, "way": "sold", "item": "Headhunter Leather Belt", "count": None, "amount": 2,
+                          "currency": "divine", "league": "Covens", "unsure": False})
+            db.add_trade({"t": now - 30, "way": "bought", "item": "Clear Oil", "count": 10, "amount": 3,
+                          "currency": "Chaos Orb", "league": "Covens", "unsure": True})
+            db.add_trade({"t": now - 20, "way": "sold", "item": "Elsewhere", "count": None, "amount": 1,
+                          "currency": "chaos", "league": "Standard", "unsure": False})
+            h = self.tabs["history"]
+            h.set_view("trades")
+            rows = h.trades_view.table.rows
+            self.assertEqual([r["name"] for r in rows], ["10 × Clear Oil", "Headhunter Leather Belt"])   # this league
+            self.assertEqual([r["way"] for r in rows], ["bought ?", "sold"])
+            self.assertEqual(rows[1]["price"], ("2", "https://web.poecdn.com/divine.png"))
+            self.assertIn("Sold 1 for 2.00 div", h.trades_view.summary.cget("text"))
+            self.assertIn("bought 1 for 3.00c", h.trades_view.summary.cget("text"))
+            h.set_view("checks")
+            self.assertEqual(h.view, "checks")
+
     def test_recheck_button_hands_the_text_to_the_engine(self):
         sent = []
         self.eng.recheck = sent.append
@@ -1018,7 +1043,7 @@ class UIFlow(unittest.TestCase):
         t._clicked(t.rows["hex"], None)                          # green: want it
         t.min_vars["quantity"].set("80")
         t._min_changed("quantity", t.min_vars["quantity"])
-        self.assertEqual(t.out_var.get(), r'"!o al" "e h" "m q.*(8\d|9\d|\d{3})%"')
+        self.assertEqual(t.out_var.get(), r'"!o al" "e h" "ps:.*(8\d|9\d|\d{3})%"')
         self.assertEqual(self.app.cfg["regex_current"]["avoid"], ["res"])
         t.save_preset("t16 juice")
         t.clear()

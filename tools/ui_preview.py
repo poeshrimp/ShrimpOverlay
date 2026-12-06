@@ -313,6 +313,23 @@ def main(out):
                 grab(os.path.join(out, "items_doubles.png"), app.root)
             except Exception as exc:
                 import traceback; traceback.print_exc()
+        if key == "history":
+            from shrimp import historydb
+            db = app.engine._search_db = historydb.HistoryDB(os.path.join(out, "trades.sqlite"))
+            lg, now = app.engine.ninja.league, time.time()
+            for i, (way, item, count, amount, cur, unsure) in enumerate((
+                    ("sold", "Headhunter Leather Belt", None, 42, "divine", False),
+                    ("sold", "Clear Oil", 40, 20, "Chaos Orb", False),
+                    ("bought", "Mageblood Heavy Belt", None, 180, "divine", False),
+                    ("sold", "Doom Weaver Sorcerer Boots", None, 25, "chaos", True),
+                    ("bought", "Divine Orb", 10, 2100, "Chaos Orb", False))):
+                db.add_trade({"t": now - 600 * (i + 1) * 7, "way": way, "item": item, "count": count, "amount": amount,
+                              "currency": cur, "league": lg, "unsure": unsure})
+            app.tabs["history"].set_view("trades")
+            app.root.update()
+            grab(os.path.join(out, "history_trades.png"), app.root)
+            app.tabs["history"].set_view("checks")
+            db.close()
         if key == "atlas":
             at = app.tabs["atlas"]
             at.set_mech("essence")

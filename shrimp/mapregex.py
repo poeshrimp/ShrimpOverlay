@@ -19,12 +19,13 @@ ALLOWED = re.compile(r"^[a-z' ]+$")
 
 # other lines a map's text contains - a token must not hit these either
 NOISE = ("Rarity: Rare", "Rarity: Magic", "Rarity: Normal", "Rarity: Unique", "Item Class: Maps", "Map Tier:",
-         "Item Quantity:", "Item Rarity:", "Monster Pack Size:", "Quality:", "More Scarabs:", "More Currency:",
+         "Item Quantity:", "Atlas Drops:", "Monster Level:", "Item Rarity:", "Monster Pack Size:", "Quality:", "More Scarabs:", "More Currency:",
          "More Maps:", "More Divination Cards:", "Item Level:", "Corrupted", "Unidentified",
          "Area is influenced by the Originator's Memories", "Area is influenced by the Shaper",
          "Area is influenced by the Elder", "Area is haunted by Maven", "(augmented)",
          "Travel to this Map by using it in a personal Map Device. Maps can only be used once.",
-         "Can be used in a personal Map Device.",
+         "Can be used in a personal Map Device.", "Can be Anointed up to # times",
+         "Travel to a Map of this tier or lower by using this in a personal Map Device. Maps can only be used once.",
          # implicits a rolled map can carry whose wording RePoE leaves to the stat translations
          "#% increased Quantity of Items found in this Area", "#% increased Rarity of Items found in this Area",
          "#% increased Pack size", "#% increased Explicit Modifier magnitudes", "Players in Area are #% Delirious",
@@ -148,7 +149,8 @@ def at_most(n):
 
 
 # property thresholds: label, the fragment that starts the property line, how the value is written
-PROPERTIES = (("quantity", "Item Quantity", "m q"), ("rarity", "Item Rarity", "m r"), ("pack", "Monster Pack Size", "ze:"))
+# 3.30 maps show quantity as "Atlas Drops: +58%" (no "Item Quantity" line; checked on listed maps)
+PROPERTIES = (("quantity", "Atlas Drops", "ps:"), ("rarity", "Item Rarity", "m r"), ("pack", "Monster Pack Size", "ze:"))
 # "Players in Area are 34% Delirious": a Delirium Orb rolls the share (5-50% per orb in 3.30), so a range is useful
 DELIRIOUS = (("deli_min", "Delirious ≥"), ("deli_max", "≤"))
 MIN_KEYS = tuple(p[0] for p in PROPERTIES) + tuple(d[0] for d in DELIRIOUS)
@@ -156,7 +158,7 @@ MIN_KEYS = tuple(p[0] for p in PROPERTIES) + tuple(d[0] for d in DELIRIOUS)
 
 TIERS = tuple(range(1, 17))
 # special maps of the map stash tab (gameicons.SPECIAL_MAPS keys) -> a word of the item's name.
-# Not yet checked against the game's item text (like the tier term): see CLAUDE.md.
+# Not yet checked against the game's item text: see CLAUDE.md.
 SPECIAL_TOKENS = {"nightmare": "nightmare", "guardian": "guardian", "blighted": "blighted", "ravaged": "ravaged"}
 
 
@@ -176,8 +178,9 @@ def _digits(ds):
 
 
 def tier_term(tiers):
-    """The map tiers to keep (1-16) as one term on the "Map Tier: N" line -> (term or "", problems).
-    All or none picked = no term. "tier: 1" cannot be told from 10-16 without an end-of-text check, so T1 brings
+    """The map tiers to keep (1-16) as one term on the item name's "Map (Tier N)" (3.30 maps have no "Map Tier:"
+    line; checked on listed maps) -> (term or "", problems).
+    All or none picked = no term. "tier 1" cannot be told from 10-16 without an end-of-text check, so T1 brings
     those along (said in problems) unless they are picked too."""
     ts = sorted({int(t) for t in tiers or () if 1 <= int(t) <= 16})
     if not ts or len(ts) == 16:
@@ -190,11 +193,11 @@ def tier_term(tiers):
     if 1 in ts:
         alts.append("1")
         if not set(range(10, 17)) <= set(ts):
-            problems.append("T1 also matches T10-T16 maps (the search cannot tell \"tier: 1\" from \"tier: 1x\")")
+            problems.append("T1 also matches T10-T16 maps (the search cannot tell \"tier 1\" from \"tier 1x\")")
     elif teens:
         alts.append("1" + _digits(teens))
     body = alts[0] if len(alts) == 1 else "(" + "|".join(alts) + ")"
-    return f'"tier: {body}"', problems
+    return f'"tier {body}"', problems
 
 
 def special_term(specials):

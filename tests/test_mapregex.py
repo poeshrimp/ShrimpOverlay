@@ -58,7 +58,7 @@ class Build(unittest.TestCase):
 
     def test_avoid_want_any_all_and_minimums(self):
         rx, probs = M.build(self.F, avoid=["a", "c"], want=["b", "d"], mins={"quantity": 80, "pack": 0})
-        self.assertEqual(rx, '"!hex|o al" "f b|num" "m q.*(8\\d|9\\d|\\d{3})%"')
+        self.assertEqual(rx, '"!hex|o al" "f b|num" "ps:.*(8\\d|9\\d|\\d{3})%"')
         self.assertEqual(probs, [])
         rx, _ = M.build(self.F, want=["b", "d"], want_all=True)
         self.assertEqual(rx, '"f b" "num"')
@@ -83,7 +83,7 @@ class Build(unittest.TestCase):
                 if found == neg:
                     return False
             return True
-        good = ("Item Class: Maps\nRarity: Rare\nGrim Hollow\nStrand Map\n--------\nMap Tier: 16\nItem Quantity: +82% (augmented)\n"
+        good = ("Item Class: Maps\nRarity: Rare\nGrim Hollow\nMap (Tier 16)\n--------\nAtlas Drops: +82% (augmented)\n"
                 "--------\nMonsters are Hexproof\nArea has patches of Burning Ground\n")
         bad = good + "Rare Monsters have Elemental Thorns reflecting 140 Elemental Damage\n"
         low_q = good.replace("+82%", "+62%")
@@ -160,8 +160,8 @@ class Saved(unittest.TestCase):
 
 class TierIcons(unittest.TestCase):
     def test_tier_terms(self):
-        cases = {(16,): '"tier: 16"', (14, 15, 16): '"tier: 1[4-6]"', (6, 7): '"tier: [67]"',
-                 (2, 3, 4, 6, 10, 12): '"tier: ([2-46]|1[02])"', (5, 9, 16): '"tier: ([59]|16)"'}
+        cases = {(16,): '"tier 16"', (14, 15, 16): '"tier 1[4-6]"', (6, 7): '"tier [67]"',
+                 (2, 3, 4, 6, 10, 12): '"tier ([2-46]|1[02])"', (5, 9, 16): '"tier ([59]|16)"'}
         for ts, want in cases.items():
             self.assertEqual(M.tier_term(ts), (want, []), ts)
         self.assertEqual(M.tier_term(range(1, 17)), ("", []))          # all = no filter
@@ -169,22 +169,22 @@ class TierIcons(unittest.TestCase):
 
     def test_tier_one_is_ambiguous(self):
         term, probs = M.tier_term([1])
-        self.assertEqual(term, '"tier: 1"')
+        self.assertEqual(term, '"tier 1"')
         self.assertTrue(probs and "T10" in probs[0])
-        self.assertEqual(M.tier_term([1] + list(range(10, 17))), ('"tier: 1"', []))
+        self.assertEqual(M.tier_term([1] + list(range(10, 17))), ('"tier 1"', []))
 
     def test_terms_match_only_their_tiers(self):
         import re
         for ts in [(16,), (6, 7), (2, 3, 4, 6, 10, 12), (5, 9, 16), (11, 12, 13, 14, 15, 16)]:
             rx = re.compile(M.tier_term(ts)[0].strip('"'), re.I)
-            got = {t for t in range(1, 18) if rx.search(f"Map Tier: {t}")}
+            got = {t for t in range(1, 18) if rx.search(f"Map (Tier {t})")}
             self.assertEqual(got, set(ts), ts)
 
     def test_build_and_save(self):
         s = M.Selection(Build.F)
         s.toggle_tier(16); s.toggle_tier(15); s.toggle_special("blighted"); s.toggle_special("nightmare")
         rx, probs = s.regex()
-        self.assertEqual(rx, '"tier: 1[56]" "nightmare|blighted"')
+        self.assertEqual(rx, '"tier 1[56]" "nightmare|blighted"')
         t = M.Selection(Build.F).from_cfg(dict(s.to_cfg(), tiers=[15, 16, 99, "x"], specials=["blighted",
                                                                                               "nightmare", "bogus"]))
         self.assertEqual(t.regex(), (rx, probs))

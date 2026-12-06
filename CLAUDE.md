@@ -48,7 +48,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   `seller_query` = a search narrowed to one seller, behind the price tab's "buy ↗" on instant-buyout listings (`listing["instant"]`
   = fee and no whisper; warrant listings carry `merc` = skills / supports as `mercenary.skill_*` / `mercenary.support_*`);
   shown by `ui/tab_live.py`); `updater.py` self-update; `whispers.py` trade companion
-  (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`
+  (Client.txt lines -> trade whispers, `LogTail`, open trades, macro `{last}` / `{name}` expansion), shown by `ui/trade_popup.py`; `sales.py` your trades from the same log (`Ledger`: buyer's whisper + joined + "Trade accepted." = sold, your whisper + accepted = bought, more than one fit = unsure; no names kept; `backfill` reads the log's end at start; stored by `historydb.add_trade`, History tab > Your trades, `TradesView`)
   (no-activate pop-up; `TradeCompanion` also runs the chat macros from `cfg["macros"]`).
 * `shrimp/ui/` `theme.py` palette/fonts (single source of colours), `gfx.py` all control rendering (pure PIL, supersampled, unit-testable),
   `fx.py` Tk controls that display gfx (Button, Chip, Check, Switch, RangeSlider), `widgets.py` (prices: `money(app, chaos)` = (text, currency icon) for RowTable "money" cells / `money_label` / `Money`, divines from ~1 div up; `money_text` for running text) NavHeader (title row with the
@@ -86,19 +86,23 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   GitHub treat it as binary).
 
 ## Known unverified things (check against reality first)
-* poe.ninja's API type name for **Threads** (3.30 replaced Scarabs): `ninja.THREAD_API_NAMES` tries several; confirm which works and pin it.
-* The divination-card inventory icon URL: learned from the trade static data at start-up; `icons.DEFAULT_CARD_ICON` is only a fallback.
-* Map regex: the game's search-box limit is taken as 250 characters (`mapregex.MAX_LEN`) and the tokens have only been
-  checked against RePoE text, not in the game. The tier term (`"tier: 1[4-6]"` on the "Map Tier: N" line) and the
-  special-map words (`mapregex.SPECIAL_TOKENS`: nightmare / guardian / blighted / ravaged in the item name) are unchecked
-  too; "tier: 1" also hits T10-16 (said in the tab).
-* The Windows release workflow and the silent update hand-over have not run end to end yet (the hand-over command itself was checked
-  on Windows with a path containing a space). Confirm after the first two releases: 1.0.0 installs, 1.0.1 updates it on start.
-* Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself.
-  Delirium reward types as explicit map stats (`explicit.delirium_reward_*`) are taken from the trade stat list, not seen on a map yet.
+* Checked in 1.13.10 (Dec 2026): poe.ninja answers Threads as type "Thread" (`ninja.THREAD_API_NAMES`, the others are only
+  tried if it stops answering); the card icon fallback (`icons.DEFAULT_CARD_ICON`) is served by the CDN; map tokens hit their
+  own lines on listed rare / blighted maps and nothing else of a rolled map (3.30 maps have no "Map Tier:" or
+  "Item Quantity" line: the tier term is `"tier 1[4-6]"` on the name's "Map (Tier N)", quantity is "Atlas Drops:");
+  Delirium reward types are `explicit.delirium_reward_*` on listed maps ("Delirium Reward Type: Currency").
+* Map regex in the game itself: the 250-character limit (`mapregex.MAX_LEN`) and the special-map words
+  (`mapregex.SPECIAL_TOKENS`) are unchecked; "tier 1" also hits T10-16 (said in the tab). Unique / Valdo maps' own text
+  (flavour lines, names) can be hit by tokens; they are not rolled.
+* The silent update hand-over: releases build and publish (1.13.x); that an installed copy updates itself on start is
+  still to be confirmed by the owner.
+* Live search opens `<search url>/live`: not yet confirmed that the trade site starts live mode from that URL by itself
+  (the page sits behind a bot check for automated browsers: confirm by hand).
   Atlas strategies come from public guides, not our own testing; the map ratings are Maps of Exile's (the map itself).
   The atlas tree file must be rebuilt when a league changes the tree.
   Strongbox-filled and calcified special maps are not in the regex data: their exact item text is still unknown.
+* Your trades (`sales.py`) follow the trade site's whisper format and the log's "Trade accepted." / joined lines; not yet
+  seen on a real log with trades.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.
 
 ## Other tools
@@ -107,7 +111,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 
 ## Next up (details in ROADMAP.md)
 1. ~~Tiers / roll ranges~~ in 1.5 (from the copied text: `itemtext.rolls`, `filters.roll_position` / `unique_min` / `_tick_top_tiers`).
-   Next in Phase 2: Corruption Lab, your trades from Client.txt.
+   Phase 2: Corruptions in 1.13, your trades from Client.txt in 1.13.10 (History > Your trades).
 2. **Empty affix pseudo** ("# Empty Prefix/Suffix Modifiers") and cluster-jewel passive-count rules.
 3. ~~Quick-price bubble~~ in 1.7 (`ui/quick.py`, `engine.check(quick=True)`, `state["quick"]` routes steps to it). 4. ~~Learned minimums~~ in 1.8 (`learning.looseness` / `apply_minimums`, `learned_min=True` rows get the bulb). 5. ~~UI scale + themes~~ in 1.9. 6. Exchange depth (how many listed at the best prices).
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),

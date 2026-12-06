@@ -55,7 +55,7 @@ CORE_TYPES = ("Currency", "Fragment", "DivinationCard", "Thread")
 # Scarabs were removed in 3.30 (Covens of Umbra) and replaced by Threads of Creation. poe.ninja's documented type
 # list still names "Scarab", and we could not confirm the name it uses for Threads - so "Thread" is a virtual
 # category: the first of these API names that returns prices is used (and remembered for the session).
-THREAD_API_NAMES = ("Thread", "ThreadOfCreation", "Threads", "ThreadsOfCreation")
+THREAD_API_NAMES = ("Thread", "ThreadOfCreation", "Threads", "ThreadsOfCreation")   # "Thread" confirmed in 3.30; the rest only if it stops answering
 API_NAMES = {"Thread": THREAD_API_NAMES}
 # Categories that may legitimately not exist in a league: an empty answer is normal, never reported as an error,
 # and the category is hidden from the Economy list until the next refresh finds data.
