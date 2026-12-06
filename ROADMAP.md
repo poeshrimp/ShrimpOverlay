@@ -164,16 +164,23 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
 * **Build demand**: poe.ninja build usage vs price movement, "rising demand" signals.
 
 ## Next round (ideas, in order)
+Test for every new feature: does it make the price check more accurate, or help decide what to pick up / sell? Most selling
+now goes through merchant tabs (instant buyout, no whisper), so whisper-based tools are kept but not grown.
+* ~~**Why this price + price tags**~~ in 1.13.12 (`pricing.py`). ~~**Instant buyouts in the price**~~ in 1.13.13: three or
+  more among the listings read set the price (`trade.INSTANT_MIN`), else the cheapest is named in the why line.
+* **League-start readiness** (next): one command that rebuilds every data file (map mods, corruptions, atlas tree, jewel
+  mods) and re-runs the real-item sweep / probe, then says what broke.
+
 1. **Economy audit**: bulk retier a whole section of your loot filter from poe.ninja prices (div cards, uniques by base,
    currency, scarabs / Threads) with a preview of what moves, built on `filteredit` (one undoable override section).
 2. **Map danger + stash regex**: read a copied map's mods, flag the ones you marked as deadly for your build, and build the
    regex for the map device / stash search (our own token search over the game's map mod texts).
-3. **Socket recolour**: cheapest way to the colours you want (chromatic expected cost vs the bench recipes), from the item's
+3. *(on hold)* **Socket recolour**: cheapest way to the colours you want (chromatic expected cost vs the bench recipes), from the item's
    requirements; shown on the price check of a socketed item.
-4. **Stash grid highlight**: draw the trade card's "left 5, top 3" on the stash grid (calibrated once) so the item is found
+4. *(on hold: whisper trades are fewer)* **Stash grid highlight**: draw the trade card's "left 5, top 3" on the stash grid (calibrated once) so the item is found
    instantly - pairs with the trade companion.
-5. **Price tag helper**: click a listing to copy a `~price` note at that price (or "undercut by 1").
-6. **Trade stats**: sold-per-day from accepted trades in Client.txt, what sold and for how much.
+5. **Price tag helper**: the card part is in 1.13.12; still open: click a listing to copy a `~price` note at that price (or "undercut by 1").
+6. *(on hold: mostly in 1.13.10, whisper trades only)* **Trade stats**: sold-per-day from accepted trades in Client.txt, what sold and for how much.
 7. **Ctrl + wheel** stash tab scrolling (needs a mouse hook).
 
 ## Medium
@@ -187,6 +194,6 @@ Asking prices are not sales. Everything below says "listed" / "asking"; only the
 * **Honest pricing**: always show floor, realistic price, how many listings, how stale - and say so when a price is a guess.
 * **Free and offline-first**: no paid services, caches everything, works when the trade site is slow.
 * **Cloud gaming**: works where the clipboard is shared (Boosteroid etc.) - most overlays assume a local game window.
-* **Explainability**: a "why this price" line (which filters were on, which listings were ignored as outliers).
+* **Explainability** (in 1.13.12): a "why this price" line (which filters were on, which listings were ignored as outliers).
 * **Speed**: parse -> show item immediately, price streams in; target under one second on a warm cache.
 * **Accessibility**: UI scale, high-contrast theme, keyboard-only use.

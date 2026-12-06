@@ -2,7 +2,7 @@
 
 `why` is one sentence on how the ≈ price came out of the listings (trade.valuation): which listings it is the middle
 of, what was left out and why. `tags` turns the same numbers into the game's stash-tab note ("~price 12 chaos"):
-"sell fast" just under the cheapest listing that looks real, "fair" at the ≈ price. Nothing here is a sale price:
+"sell fast" just under the cheapest listing that looks real (the cheapest instant buyout when those set the price), "fair" at the ≈ price. Nothing here is a sale price:
 the listings are asking prices, which the sentence says.
 """
 from __future__ import annotations
@@ -37,6 +37,9 @@ def why(val, total=None, money=str, above_ninja=None):
     if n < 4:
         s = (f"Only {read} to go by: " + ("that listing's price." if n == 1 else "the middle of them.")
              if n else "")
+    elif val.get("instant_led"):
+        s = (f"The middle of the {basis} cheapest instant buyouts ({val['n_instant']} of the {_n(n, 'listing')} read can be bought "
+             f"on the spot; whisper-only listings are often stale).")
     elif basis == 1:
         s = f"The cheapest listing that looks real ({read} read)."
     else:
@@ -48,6 +51,8 @@ def why(val, total=None, money=str, above_ninja=None):
         left.append(f"{val['high_dropped']} over 4× the median")
     if left:
         s = s[:-1] + "; " + " and ".join(left) + " left out."
+    if s and val.get("instant_floor") and not val.get("instant_led"):
+        s += f" Cheapest instant buyout: {money(val['instant_floor'])}."
     return s + " Asking prices, not sales." if s else ""
 
 
@@ -71,7 +76,7 @@ def tags(val, div=None, stack=1, above_ninja=None):
         return []
     stack = max(1, int(stack or 1))
     fair = (above_ninja or val["realistic"]) * stack
-    floor = val["floor"] * stack
+    floor = (val["instant_floor"] if val.get("instant_led") else val["floor"]) * stack   # undercut what can be bought
     out = []
     if not val.get("bulk") and floor:
         fast = note(floor * FAST, div, down=True)

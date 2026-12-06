@@ -354,6 +354,7 @@ class UIFlow(unittest.TestCase):
             self.assertEqual(rows[1]["price"], ("2", "https://web.poecdn.com/divine.png"))
             self.assertIn("Sold 1 for 2.00 div", h.trades_view.summary.cget("text"))
             self.assertIn("bought 1 for 3.00c", h.trades_view.summary.cget("text"))
+            self.assertIn("Only whisper trades are here", h.trades_view.note.cget("text"))   # merchant-tab sales are not
             h.set_view("checks")
             self.assertEqual(h.view, "checks")
 

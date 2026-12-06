@@ -36,6 +36,36 @@ class Why(unittest.TestCase):
         self.assertIn("poe.ninja's 0.03c", pricing.why(v, above_ninja=0.03, money=lambda c: f"{c:g}c"))
 
 
+def mixed(prices_instant):
+    ls = [{"amount": p, "currency": "chaos", "instant": i} for p, i in prices_instant]
+    return trade.valuation(ls, RATES)
+
+
+class Instant(unittest.TestCase):
+    def test_three_instant_buyouts_set_the_price(self):
+        # cheap whisper-only listings (stale / AFK) under the instant buyouts that can really be had
+        v = mixed([(8, False), (9, False), (9, False), (12, True), (13, True), (14, True), (20, False)])
+        self.assertTrue(v["instant_led"])
+        self.assertEqual((v["realistic"], v["instant_floor"], v["n_instant"], v["basis"]), (13, 12, 3, 3))
+        s = pricing.why(v, total=50)
+        self.assertIn("middle of the 3 cheapest instant buyouts (3 of the 7 listings read", s)
+        self.assertEqual(pricing.tags(v, 200)[0], ("Sell fast", "~price 11 chaos"))   # under the cheapest instant
+
+    def test_fewer_instant_buyouts_only_name_the_cheapest(self):
+        v = mixed([(8, False), (9, False), (10, False), (11, False), (15, True), (16, True)])
+        self.assertFalse(v["instant_led"])
+        self.assertEqual((v["realistic"], v["instant_floor"]), (10, 15))
+        self.assertIn("Cheapest instant buyout: 15c.", pricing.why(v, money=lambda c: f"{c:g}c"))
+
+    def test_an_instant_bait_or_troll_does_not_count(self):
+        v = mixed([(1, True), (10, False), (11, False), (12, False), (12, False), (90, True)])
+        self.assertEqual((v["n_instant"], v["instant_floor"], v["instant_led"]), (0, None, False))
+
+    def test_bulk_has_no_instant_rule(self):
+        ls = [{"amount": p, "currency": "chaos", "instant": True, "stock": 5} for p in (1, 2, 3, 4)]
+        self.assertFalse(trade.valuation(ls, RATES, bait=False)["instant_led"])
+
+
 class Tags(unittest.TestCase):
     def test_notes_round_sensibly(self):
         self.assertEqual(pricing.note(11.6), "~price 12 chaos")

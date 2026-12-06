@@ -759,7 +759,10 @@ class PriceTab(tk.Frame):
             sub = ""
             if stack > 1:
                 sub = f"\u00d7{stack} at {self._money_text(unit, div)} each  \u00b7  "
-            sub += f"floor {T.fmt_amount(val['floor'])}c  \u00b7  {res['total']} listed"
+            if val.get("instant_led"):                  # instant buyouts set the price (the why line says so)
+                sub += f"instant from {T.fmt_amount(val['instant_floor'])}c  \u00b7  {res['total']} listed"
+            else:
+                sub += f"floor {T.fmt_amount(val['floor'])}c  \u00b7  {res['total']} listed"
             if val["dropped"]:
                 sub += f"  \u00b7  {val['dropped']} outlier{'s' if val['dropped'] > 1 else ''} ignored"
             if conf == "low":

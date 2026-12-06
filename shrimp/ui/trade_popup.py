@@ -275,7 +275,7 @@ class TradeCompanion:
     def start(self):
         """(Re)start reading per the settings. Returns a status line for Settings."""
         self.stop()
-        if not self.app.cfg.get("trade_companion", True):
+        if not self.app.cfg.get("trade_companion", False):
             return "Trade companion is off"
         self.path = whispers.find_log(self.app.cfg.get("client_log", ""), self.find_exe())
         if not self.path:

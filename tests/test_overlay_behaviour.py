@@ -621,5 +621,21 @@ class Bulb(unittest.TestCase):
         self.assertIsNotNone(im.getbbox())
 
 
+class TradeCompanionDefault(unittest.TestCase):
+    def test_off_on_a_new_install_and_kept_on_once_turned_on(self):
+        from shrimp import config
+        with tempfile.TemporaryDirectory() as d:
+            real = config.CONFIG_PATH
+            config.CONFIG_PATH = os.path.join(d, "config.json")
+            try:
+                cfg = config.load_config()                      # first start: the defaults are written
+                self.assertFalse(cfg["trade_companion"])
+                cfg["trade_companion"] = True                   # the user turns it on in Settings
+                config.save_config(cfg)
+                self.assertTrue(config.load_config()["trade_companion"])
+            finally:
+                config.CONFIG_PATH = real
+
+
 if __name__ == "__main__":
     unittest.main()

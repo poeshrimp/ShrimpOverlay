@@ -702,7 +702,14 @@ def valuation(listings, rates: dict, bait: bool = True):
         if kept is not vals:
             low, high = sum(1 for v in vals if v < lo), sum(1 for v in vals if v > 4 * med)
     short = False
-    if bait:
+    # instant buyouts (merchant tabs: no whisper, bought on the spot) are offers that can really be had; cheap
+    # whisper-only listings are often stale or AFK. With INSTANT_MIN of them kept, the price is theirs.
+    lo_k, hi_k = kept[0], kept[-1]
+    inst = [c for c, l in pts if l.get("instant") and lo_k <= c <= hi_k] if bait else []
+    instant_led = len(inst) >= INSTANT_MIN
+    if instant_led:
+        realistic = statistics.median(inst[:5])
+    elif bait:
         realistic = statistics.median(kept[:5])
     else:                                          # bulk: the cheapest price at which BULK_QTY can be had
         realistic, have, short = kept[-1], 0, True
@@ -715,11 +722,15 @@ def valuation(listings, rates: dict, bait: bool = True):
     return {"floor": kept[0], "realistic": realistic, "high": kept[-1],
             "n": len(vals), "dropped": len(vals) - len(kept), "values": vals,
             # why: bait = too cheap to be real, troll = over 4x the median; basis = listings the median is of
-            "low_dropped": low, "high_dropped": high, "basis": min(5, len(kept)) if bait else None,
-            "bulk": not bait, "stock_short": short}
+            "low_dropped": low, "high_dropped": high,
+            "basis": (min(5, len(inst)) if instant_led else min(5, len(kept))) if bait else None,
+            "bulk": not bait, "stock_short": short,
+            # instant buyouts among the kept listings: their cheapest, how many, and whether they set the price
+            "instant_floor": inst[0] if inst else None, "n_instant": len(inst), "instant_led": instant_led}
 
 
 BULK_QTY = 10            # bulk price: the cheapest price at which this many can be bought
+INSTANT_MIN = 3          # this many instant buyouts among the listings read: the price is the middle of theirs
 
 
 def fmt_price(chaos: float, div_rate: float | None) -> str:

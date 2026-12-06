@@ -343,11 +343,12 @@ class TradesView(tk.Frame):
             self.summary.config(text=f"Sold {s['sold']} for {money_text(self.app, s['sold_chaos'])}   ·   "
                                      f"bought {s['bought']} for {money_text(self.app, s['bought_chaos'])}"
                                      + (f"   ·   {s['unpriced']} without a known price" if s["unpriced"] else ""))
-        on = self.app.cfg.get("trade_companion", True)
+        on = self.app.cfg.get("trade_companion", False)
         self.note.config(text=("From your chat log (Client.txt): a sale is a buyer's trade whisper, the buyer in your "
                                "area and an accepted trade; a purchase is your whisper and an accepted trade soon after. "
                                "Prices are the whispers' asking prices in today's chaos, not proof of payment; "
-                               "'?' = more than one whisper fitted."
+                               "'?' = more than one whisper fitted. Only whisper trades are here: instant buyouts "
+                               "from your merchant tabs never reach the chat log."
                                + ("" if on else "  Turn the trade companion on in Settings to record trades.")))
 
 
