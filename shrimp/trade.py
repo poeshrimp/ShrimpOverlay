@@ -37,14 +37,39 @@ class _Limiter:
         self.next_ok = 0.0
         self.windows = {}             # (policy, rule, period) -> [max hits, hits seen, when seen]
         self.sent = {}                # policy -> times of our own requests
+        self.policy_of = {}           # endpoint ('search', 'fetch', 'exchange') -> the policy its answers name
         self.on_change = None         # called after every request / penalty (the UI refreshes its bar)
 
-    def wait(self):
+    def delay(self, endpoint=None):
+        """Seconds to wait before the next request to `endpoint`: the gap after a penalty, and in every window of
+        its policy one hit must stay free. A full window is waited out until enough of our own requests have left
+        it (going on at the cap is what turns a 60 s penalty into a 30-minute one)."""
+        now = self.now()
+        d = max(0.0, self.next_ok - now)
+        policy = self.policy_of.get(endpoint)
+        if policy is None:
+            return d
+        sent = self.sent.get(policy, ())
+        for (pol, _rule, per), (mx, hits, seen) in self.windows.items():
+            if pol != policy or mx <= 1:
+                continue
+            mine = sorted(t for t in sent if now - t < per)
+            # hits the server counted that were not ours (the browser, another tool) stay until the window passes
+            ours_then = sum(1 for t in sent if seen - per < t <= seen)
+            others = max(0, hits - ours_then) if now - seen < per else 0
+            over = len(mine) + others - (mx - 2)          # requests that must leave the window first
+            if over > 0:
+                d = max(d, (mine[over - 1] + per - now) if over <= len(mine) else (seen + per - now))
+        return max(0.0, d)
+
+    def wait(self, endpoint=None):
         with self.lock:
-            now = self.now()
-            if self.next_ok > now:
-                time.sleep(self.next_ok - now)
+            d = self.delay(endpoint)
+            if d > 0:
+                time.sleep(d)
             self.next_ok = self.now() + 0.28
+            if endpoint in self.policy_of:            # counted when sent, so parallel callers see it at once
+                self.sent.setdefault(self.policy_of[endpoint], []).append(self.now())
 
     def penalise(self, seconds):
         with self.lock:
@@ -59,16 +84,19 @@ class _Limiter:
             except Exception:
                 pass
 
-    def observe(self, resp):
+    def observe(self, resp, endpoint=None):
         """X-Rate-Limit-Rules: Ip,Account; X-Rate-Limit-<rule>: max:period:penalty,...;
-        X-Rate-Limit-<rule>-State: hits:period:restricted,... -> remember the state, slow down near the cap."""
+        X-Rate-Limit-<rule>-State: hits:period:restricted,... -> remember the state (`delay` keeps under the cap)."""
         try:
             h = resp.headers
             policy = h.get("X-Rate-Limit-Policy", "") or "trade"
             rules = [r.strip() for r in (h.get("X-Rate-Limit-Rules", "") or "Ip").split(",") if r.strip()]
             now = self.now()
             with self.lock:
-                self.sent.setdefault(policy, []).append(now)
+                if self.policy_of.get(endpoint) != policy:   # not yet counted by wait()
+                    self.sent.setdefault(policy, []).append(now)
+                if endpoint:
+                    self.policy_of[endpoint] = policy
                 self.sent[policy] = [t for t in self.sent[policy] if now - t < 1800]
             for rule in rules:
                 lim = h.get(f"X-Rate-Limit-{rule}", "")
@@ -82,8 +110,6 @@ class _Limiter:
                         self.windows[(policy, rule, per)] = [mx, hits, now]
                     if restricted > 0:
                         self.penalise(restricted + 0.5)
-                    elif hits >= mx - 1:
-                        self.penalise(per / max(mx, 1) + 0.5)
         except Exception:
             pass
         self._changed()
@@ -108,9 +134,16 @@ class _Limiter:
 LIMITER = _Limiter()
 
 
+def _endpoint(url):
+    """'.../api/trade/search/League' -> 'search' (each trade endpoint has its own rate-limit policy)."""
+    m = re.search(r"/api/trade/(\w+)", url or "")
+    return m.group(1) if m else None
+
+
 def request(method, url, **kw):
+    ep = _endpoint(url)
     for attempt in range(3):
-        LIMITER.wait()
+        LIMITER.wait(ep)
         try:
             r = HTTP.request(method, url, timeout=(8, 20), **kw)
         except Exception as exc:
@@ -118,7 +151,7 @@ def request(method, url, **kw):
                 raise TradeError(f"network error: {exc}")
             time.sleep(0.6)
             continue
-        LIMITER.observe(r)
+        LIMITER.observe(r, ep)
         if r.status_code == 429:
             wait = float(r.headers.get("Retry-After", "5") or 5)
             LIMITER.penalise(wait + 0.5)
@@ -634,11 +667,12 @@ def to_chaos(lst, rates: dict) -> float | None:
     return lst["amount"] * r if r else (lst["amount"] if lst["currency"] == "chaos" else None)
 
 
-def valuation(listings, rates: dict):
+def valuation(listings, rates: dict, bait: bool = True):
     """Outlier-filtered price estimate in chaos.
 
     Drops bait / price-fixer listings (< 45 % of the median of the rest) and troll
     listings (> 4x median). 'realistic' = median of the cheapest five that remain.
+    bait=False (bulk exchange offers: real stock, and many sit at the 1c floor): only trolls are dropped.
     Returns None when listings can't be converted to chaos."""
     pts = []
     for l in listings:
@@ -652,11 +686,23 @@ def valuation(listings, rates: dict):
     kept = vals
     if len(vals) >= 4:
         med = statistics.median(vals)
-        lo = 0.45 * statistics.median(vals[1:]) if len(vals) > 4 else 0.45 * med
+        lo = 0 if not bait else (0.45 * statistics.median(vals[1:]) if len(vals) > 4 else 0.45 * med)
         kept = [v for v in vals if lo <= v <= 4 * med] or vals
-    realistic = statistics.median(kept[:5])
+    if bait:
+        realistic = statistics.median(kept[:5])
+    else:                                          # bulk: the cheapest price at which BULK_QTY can be had
+        realistic, have = kept[-1], 0
+        for c, l in pts:
+            if c in kept:
+                have += max(int(l.get("stock") or 1), 1)
+                if have >= BULK_QTY:
+                    realistic = c
+                    break
     return {"floor": kept[0], "realistic": realistic, "high": kept[-1],
             "n": len(vals), "dropped": len(vals) - len(kept), "values": vals}
+
+
+BULK_QTY = 10            # bulk price: the cheapest price at which this many can be bought
 
 
 def fmt_price(chaos: float, div_rate: float | None) -> str:

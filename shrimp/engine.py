@@ -610,9 +610,12 @@ class Engine:
         res["stage"] = stage + (" (item flags dropped)" if res.get("chips_dropped") else "")
         total = res.get("total", 0)
         res["confidence"] = "none" if total == 0 else ("low" if total < 3 else ("medium" if total < 10 else "high"))
-        res["valuation"] = trade.valuation(res["listings"], rates)
+        res["valuation"] = trade.valuation(res["listings"], rates, bait=stage != "bulk exchange")
         res["div_rate"] = rates.get("divine")
         if stage == "bulk exchange":
+            nj, val = ((state or {}).get("ninja") or {}).get("chaos"), res["valuation"] or {}
+            if nj and val.get("realistic") and val["realistic"] > 2 * nj:
+                res["above_ninja"] = nj               # sellers on the trade site ask far more than it goes for
             res["depth"] = trade.exchange_depth(res.get("offers") or res["listings"], rates)
             res.pop("offers", None)                       # only the depth summary is kept (history, cache)
         return res

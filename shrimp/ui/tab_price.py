@@ -777,8 +777,13 @@ class PriceTab(tk.Frame):
             from .. import trade
             div = res.get("div_rate")
             stack = (state.get("parsed") or {}).get("stack") or None
-            return trade.depth_text(res.get("depth"), lambda c: self._money_text(c, div),
+            text = trade.depth_text(res.get("depth"), lambda c: self._money_text(c, div),
                                     stack if stack and stack > 1 else None)
+            if res.get("above_ninja"):
+                text = (f"Trade-site sellers ask far more than poe.ninja's "
+                        f"{self._money_text(res['above_ninja'], div)} (the in-game currency exchange): "
+                        f"use that price for selling.   " + text)
+            return text
         n = res.get("n_filters", 0)
         mods = f"{n} filter{'s' if n != 1 else ''}" if n else "no modifier filters"
         p = state.get("parsed") or {}

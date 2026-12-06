@@ -29,7 +29,7 @@ class RealItems(unittest.TestCase):
         finally:
             config.TMP, gamedata.COMPACT = saved
         cls.sweep = item_sweep
-        cls.items = [i for i in json.load(open(FIXTURE, encoding="utf-8"))["items"] if i.get("text")]
+        cls.items = item_sweep.all_items(FIXTURE)
 
     def test_every_item_reads_like_the_trade_site(self):
         bad = []

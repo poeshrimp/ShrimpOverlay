@@ -176,6 +176,25 @@ class Exchange(unittest.TestCase):
         self.assertEqual(res["listings"][-1]["amount"], 1.0)
         self.assertEqual(res["total"], 5)
 
+    def test_bulk_offers_at_the_1c_floor_are_not_bait(self):
+        offers = [{"amount": a, "currency": "chaos", "stock": n}
+                  for a, n in ((1, 1), (1, 4), (1, 13), (1, 1), (3, 32), (5, 11), (5, 2), (5, 3), (6, 9))]
+        self.assertEqual(trade.valuation(offers, self.RATES, bait=False)["realistic"], 1)   # 19 to be had at 1c
+        self.assertEqual(trade.valuation(offers, self.RATES)["floor"], 3)        # item listings: the bait rule
+        lone = [{"amount": 1, "currency": "chaos", "stock": 2}] + offers[4:]
+        self.assertEqual(trade.valuation(lone, self.RATES, bait=False)["realistic"], 3)    # 2 cheap ones: not it
+
+    def test_bulk_price_far_above_poe_ninja_is_said(self):
+        class UI:
+            def post(self, fn, *a): fn(*a)
+            def __getattr__(self, n): return lambda *a, **k: None
+        eng = engine.Engine({"hotkeys": {"check": "ctrl+d"}, "ninja_refresh_minutes": 60}, UI())
+        res = {"listings": [{"amount": 1.0, "currency": "chaos", "stock": 5}], "total": 1}
+        out = eng._finish(dict(res), self.RATES, "bulk exchange", {"ninja": {"chaos": 0.03}})
+        self.assertEqual(out["above_ninja"], 0.03)
+        out = eng._finish(dict(res), self.RATES, "bulk exchange", {"ninja": {"chaos": 0.8}})
+        self.assertNotIn("above_ninja", out)
+
     def test_nobody_selling_for_chaos_asks_divine(self):
         def q(lg, w, have):
             return ({"id": "c", "total": 0, "result": {}}, []) if have == "chaos" else self.offers(have)

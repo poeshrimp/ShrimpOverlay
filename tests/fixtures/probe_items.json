@@ -1,0 +1,2581 @@
+{
+"league": "Covens",
+"items": [
+{
+"cat": "accessory.amulet",
+"rarity_q": null,
+"text": "Item Class: Amulets\r\nRarity: Rare\r\nGold Amulet\r\n--------\r\nItem Level: 85\r\n--------\r\n+12% to Item Rarity\r\n--------\r\nUnidentified\r\n",
+"hashes": {
+"implicit": [
+[
+"implicit.stat_3917489142",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+12% to [PlayerItemRarity|Item Rarity]"
+]
+},
+"group": "accessory.amulet rare",
+"probe": {
+"stage": "exact",
+"total": 6,
+"n_filters": 0,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"rarity": {
+"option": "nonunique"
+}
+}
+}
+},
+"type": "Gold Amulet"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "accessories",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.bow",
+"rarity_q": null,
+"text": "Item Class: Bows\r\nRarity: Unique\r\nRoth's Reach\r\nRecurve Bow\r\n--------\r\nBow\r\nPhysical Damage: 25-75 (augmented)\r\nCritical Strike Chance: 6.70%\r\nAttacks per Second: 1.25\r\n--------\r\nRequirements:\r\nLevel: 18\r\nDex: 65\r\n--------\r\nSockets: W W \r\n--------\r\nItem Level: 28\r\n--------\r\n+25% to Global Critical Strike Multiplier\r\n--------\r\n67% increased Physical Damage\r\nSkills Chain +2 times\r\n30% increased Projectile Speed\r\n69% increased Elemental Damage with Attack Skills\r\n--------\r\n\"Exiled to the sea; what a joke. \r\nI'm more free than I've ever been.\"\r\n- Captain Weylam \"Rot-tooth\" Roth of the Black Crest\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1509134228",
+[
+0
+]
+],
+[
+"explicit.stat_1787073323",
+[
+3
+]
+],
+[
+"explicit.stat_3759663284",
+[
+2
+]
+],
+[
+"explicit.stat_387439868",
+[
+1
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_3556824919",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+25% to Global Critical Strike Multiplier"
+],
+"explicitMods": [
+"67% increased Physical Damage",
+"Skills Chain +2 times",
+"30% increased Projectile Speed",
+"69% increased Elemental Damage with Attack Skills"
+]
+},
+"group": "weapon.bow unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 4,
+"realistic": null,
+"floor": null,
+"ask": null,
+"ninja": 1.0,
+"div": null,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_3556824919",
+"value": {
+"min": 22
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_1787073323",
+"value": {
+"min": 1
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_3759663284",
+"value": {
+"min": 27
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_387439868",
+"value": {
+"min": 62
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "Roth's Reach",
+"type": "Recurve Bow"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.bow",
+"rarity_q": null,
+"text": "Item Class: Bows\r\nRarity: Rare\r\nPain Breeze\r\nRoyal Bow\r\n--------\r\nBow\r\nPhysical Damage: 31-109 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.62 (augmented)\r\n--------\r\nRequirements:\r\nLevel: 28\r\nDex: 95\r\n--------\r\nSockets: W-W W \r\n--------\r\nItem Level: 29\r\n--------\r\n24% increased Elemental Damage with Attack Skills\r\n--------\r\n+10 to Dexterity\r\n54% increased Physical Damage\r\nAdds 6 to 15 Physical Damage\r\n12% increased Attack Speed\r\n16% increased Stun Duration on Enemies\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_3261801346",
+[
+1
+]
+],
+[
+"explicit.stat_1509134228",
+[
+4
+]
+],
+[
+"explicit.stat_1940865751",
+[
+3
+]
+],
+[
+"explicit.stat_210067635",
+[
+0
+]
+],
+[
+"explicit.stat_2517001139",
+[
+2
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_387439868",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"24% increased Elemental Damage with Attack Skills"
+],
+"explicitMods": [
+"+10 to Dexterity",
+"54% increased Physical Damage",
+"Adds 6 to 15 Physical Damage",
+"12% increased Attack Speed",
+"16% increased Stun Duration on Enemies"
+]
+},
+"group": "weapon.bow rare",
+"probe": {
+"stage": "exact",
+"total": 10,
+"n_filters": 1,
+"realistic": 40.0,
+"floor": 40.0,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.bow"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 122.49
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.bow",
+"rarity_q": null,
+"text": "Item Class: Bows\r\nRarity: Magic\r\nReaver's Grove Bow\r\n--------\r\nBow\r\nPhysical Damage: 25-76 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.50\r\n--------\r\nRequirements:\r\nLevel: 35\r\nDex: 116\r\n--------\r\nSockets: W-W-W-G \r\n--------\r\nItem Level: 57\r\n--------\r\n25% increased Physical Damage\r\n+69 to Accuracy Rating\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1509134228",
+[
+0
+]
+],
+[
+"explicit.stat_691932474",
+[
+0
+]
+]
+]
+},
+"mods": {
+"explicitMods": [
+"25% increased Physical Damage",
+"+69 to Accuracy Rating"
+]
+},
+"group": "weapon.bow magic",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 2,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_691932474",
+"value": {
+"min": 62
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_691932474",
+"value": {
+"min": 62
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_803737631",
+"value": {
+"min": 62
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_803737631",
+"value": {
+"min": 62
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.bow"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 81.81
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.claw",
+"rarity_q": null,
+"text": "Item Class: Claws\r\nRarity: Unique\r\nWildslash\r\nAwl\r\n--------\r\nClaw\r\nPhysical Damage: 9-43 (augmented)\r\nCritical Strike Chance: 7.50%\r\nAttacks per Second: 1.72 (augmented)\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 12\r\nDex: 25\r\nInt: 25\r\n--------\r\nSockets: W-W \r\n--------\r\nItem Level: 12\r\n--------\r\nGrants 7 Life per Enemy Hit\r\n--------\r\n+12 to Strength\r\n+15 to Dexterity\r\nAdds 2 to 20 Physical Damage\r\n11% increased Attack Speed\r\n20% increased Damage with Movement Skills\r\n15% increased Attack Speed with Movement Skills\r\n15% reduced Global Accuracy Rating\r\n--------\r\nThere are two things to know about fighting:\r\nWhen to swing like crazy, and when to run.\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_4080418644",
+[
+2
+]
+],
+[
+"explicit.stat_3261801346",
+[
+3
+]
+],
+[
+"explicit.stat_1940865751",
+[
+0
+]
+],
+[
+"explicit.stat_210067635",
+[
+1
+]
+],
+[
+"explicit.stat_856021430",
+[
+5
+]
+],
+[
+"explicit.stat_3683134121",
+[
+6
+]
+],
+[
+"explicit.stat_624954515",
+[
+4
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_821021828",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"Grants 7 Life per Enemy Hit"
+],
+"explicitMods": [
+"+12 to Strength",
+"+15 to Dexterity",
+"Adds 2 to 20 Physical Damage",
+"11% increased Attack Speed",
+"20% increased Damage with Movement Skills",
+"15% increased Attack Speed with Movement Skills",
+"15% reduced Global Accuracy Rating"
+]
+},
+"group": "weapon.claw unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 5,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_821021828",
+"value": {
+"min": 6
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_4080418644",
+"value": {
+"min": 10
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_3261801346",
+"value": {
+"min": 13
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_856021430",
+"value": {
+"min": 18
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_624954515",
+"value": {
+"min": -15.0
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "Wildslash",
+"type": "Awl"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.claw",
+"rarity_q": null,
+"text": "Item Class: Claws\r\nRarity: Rare\r\nGolem Spiker\r\nSparkling Claw\r\n--------\r\nClaw\r\nPhysical Damage: 14-38\r\nElemental Damage: 19-33 (augmented), 2-46 (augmented)\r\nCritical Strike Chance: 7.00%\r\nAttacks per Second: 1.60\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 30\r\nDex: 64\r\nInt: 44\r\n--------\r\nSockets: W-W \r\n--------\r\nItem Level: 36\r\n--------\r\nGrants 15 Life per Enemy Hit\r\n--------\r\nAdds 19 to 33 Cold Damage\r\nAdds 2 to 46 Lightning Damage\r\n24% increased Mana Regeneration Rate\r\nGain 10 Mana per Enemy Killed\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1037193709",
+[
+0
+]
+],
+[
+"explicit.stat_3336890334",
+[
+2
+]
+],
+[
+"explicit.stat_789117908",
+[
+3
+]
+],
+[
+"explicit.stat_1368271171",
+[
+1
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_821021828",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"Grants 15 Life per Enemy Hit"
+],
+"explicitMods": [
+"Adds 19 to 33 Cold Damage",
+"Adds 2 to 46 Lightning Damage",
+"24% increased Mana Regeneration Rate",
+"Gain 10 Mana per Enemy Killed"
+]
+},
+"group": "weapon.claw rare",
+"probe": {
+"stage": "exact",
+"total": 8,
+"n_filters": 1,
+"realistic": 3.0,
+"floor": 1.43,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.claw"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 116.91
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.claw",
+"rarity_q": null,
+"text": "Item Class: Claws\r\nRarity: Magic\r\nDischarging Throat Stabber of Celebration\r\n--------\r\nClaw\r\nQuality: +21% (augmented)\r\nPhysical Damage: 25-88 (augmented)\r\nElemental Damage: 12-228 (augmented)\r\nCritical Strike Chance: 7.50%\r\nAttacks per Second: 1.90 (augmented)\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 61\r\nDex: 113\r\nInt: 113\r\n--------\r\nSockets: W-W-B \r\n--------\r\nItem Level: 81\r\n--------\r\nGrants 40 Life per Enemy Hit\r\n--------\r\nAdds 12 to 228 Lightning Damage\r\n27% increased Attack Speed\r\n--------\r\nFractured Item\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_210067635",
+[
+0
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_821021828",
+[
+0
+]
+]
+],
+"fractured": [
+[
+"fractured.stat_3336890334",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"Grants 40 Life per Enemy Hit"
+],
+"explicitMods": [
+"Adds 12 to 228 Lightning Damage",
+"27% increased Attack Speed"
+]
+},
+"group": "weapon.claw magic",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 2,
+"realistic": 0.2429,
+"floor": 0.2429,
+"ask": 0.2429,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_821021828",
+"value": {
+"min": 36
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.claw"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 301.77
+}
+}
+},
+"misc_filters": {
+"filters": {
+"fractured_item": {
+"option": "true"
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basedagger",
+"rarity_q": null,
+"text": "Item Class: Daggers\r\nRarity: Unique\r\nTaproot\r\nAmbusher\r\n--------\r\nDagger\r\nPhysical Damage: 57-222 (augmented)\r\nCritical Strike Chance: 8.30%\r\nAttacks per Second: 1.65 (augmented)\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 60\r\nDex: 113\r\nInt: 113\r\n--------\r\nSockets: W \r\n--------\r\nItem Level: 33\r\n--------\r\n42% increased Global Critical Strike Chance\r\n--------\r\n200% increased Physical Damage\r\n10% increased Attack Speed\r\n20% increased Poison Duration\r\n0.5% of Attack Damage Leeched as Mana against Poisoned Enemies\r\n0.5% of Attack Damage Leeched as Life against Maimed Enemies\r\n17% chance to Maim on Hit\r\n20% chance to Poison on Hit\r\n--------\r\nSome things must die so that others can live.\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1509134228",
+[
+0
+]
+],
+[
+"explicit.stat_210067635",
+[
+1
+]
+],
+[
+"explicit.stat_2011656677",
+[
+2
+]
+],
+[
+"explicit.stat_3067409450",
+[
+4
+]
+],
+[
+"explicit.stat_447636597",
+[
+6
+]
+],
+[
+"explicit.stat_2763429652",
+[
+3
+]
+],
+[
+"explicit.stat_3885634897",
+[
+5
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_587431675",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"42% increased Global Critical Strike Chance"
+],
+"explicitMods": [
+"200% increased Physical Damage",
+"10% increased Attack Speed",
+"20% increased Poison Duration",
+"0.5% of Attack Damage Leeched as Mana against Poisoned Enemies",
+"0.5% of Attack Damage Leeched as Life against Maimed Enemies",
+"17% chance to Maim on Hit",
+"20% chance to Poison on Hit"
+]
+},
+"group": "weapon.basedagger unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 6,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_587431675",
+"value": {
+"min": 37
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_2011656677",
+"value": {
+"min": 18
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_3067409450",
+"value": {
+"min": 0
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_447636597",
+"value": {
+"min": 0
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_2763429652",
+"value": {
+"min": 15
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_3885634897",
+"value": {
+"min": 18
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_795138349",
+"value": {
+"min": 18
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "Taproot",
+"type": "Ambusher"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basedagger",
+"rarity_q": null,
+"text": "Item Class: Daggers\r\nRarity: Rare\r\nPlague Razor\r\nStiletto\r\n--------\r\nDagger\r\nPhysical Damage: 9-36 (augmented)\r\nElemental Damage: 2-3 (augmented)\r\nCritical Strike Chance: 8.30%\r\nAttacks per Second: 1.68 (augmented)\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 18\r\nDex: 30\r\nInt: 30\r\n--------\r\nSockets: W-W W \r\n--------\r\nItem Level: 29\r\n--------\r\n41% increased Global Critical Strike Chance\r\n--------\r\n+17 to Intelligence\r\n32% increased Physical Damage\r\nAdds 2 to 3 Cold Damage\r\n12% increased Attack Speed\r\n10% increased Global Accuracy Rating\r\n+66 to Accuracy Rating\r\n18% increased Light Radius\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_328541901",
+[
+3
+]
+],
+[
+"explicit.stat_1509134228",
+[
+1
+]
+],
+[
+"explicit.stat_1037193709",
+[
+4
+]
+],
+[
+"explicit.stat_210067635",
+[
+0
+]
+],
+[
+"explicit.stat_624954515",
+[
+2
+]
+],
+[
+"explicit.stat_691932474",
+[
+1
+]
+],
+[
+"explicit.stat_1263695895",
+[
+2
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_587431675",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"41% increased Global Critical Strike Chance"
+],
+"explicitMods": [
+"+17 to Intelligence",
+"32% increased Physical Damage",
+"Adds 2 to 3 Cold Damage",
+"12% increased Attack Speed",
+"10% increased Global Accuracy Rating",
+"+66 to Accuracy Rating",
+"18% increased Light Radius"
+]
+},
+"group": "weapon.basedagger rare",
+"probe": {
+"stage": "exact",
+"total": 2,
+"n_filters": 1,
+"realistic": 0.55235,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.dagger"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 44.64
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basedagger",
+"rarity_q": null,
+"text": "Item Class: Daggers\r\nRarity: Magic\r\nTempest King's Ambusher of Radiance\r\n--------\r\nDagger\r\nPhysical Damage: 19-74\r\nCritical Strike Chance: 8.30%\r\nAttacks per Second: 1.50\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 60\r\nDex: 113\r\nInt: 113\r\n--------\r\nSockets: G-W-W \r\n--------\r\nItem Level: 72\r\n--------\r\n44% increased Global Critical Strike Chance\r\n--------\r\n+2 to Level of Socketed Lightning Gems\r\n17% increased Global Accuracy Rating\r\n15% increased Light Radius\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_4043416969",
+[
+0
+]
+],
+[
+"explicit.stat_624954515",
+[
+1
+]
+],
+[
+"explicit.stat_1263695895",
+[
+1
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_587431675",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"44% increased Global Critical Strike Chance"
+],
+"explicitMods": [
+"+2 to Level of Socketed Lightning Gems",
+"17% increased Global Accuracy Rating",
+"15% increased Light Radius"
+]
+},
+"group": "weapon.basedagger magic",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 5,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 1.0,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "pseudo.pseudo_global_critical_strike_chance",
+"value": {
+"min": 39
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_4043416969",
+"value": {
+"min": 1
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_4043416969",
+"value": {
+"min": 1
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_624954515",
+"value": {
+"min": 15
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_624954515",
+"value": {
+"min": 15
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_1263695895",
+"value": {
+"min": 13
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_1263695895",
+"value": {
+"min": 13
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.dagger"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 75.33
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.runedagger",
+"rarity_q": null,
+"text": "Item Class: Rune Daggers\r\nRarity: Unique\r\nThe Consuming Dark\r\nFiend Dagger\r\n--------\r\nRune Dagger\r\nPhysical Damage: 22-87\r\nCritical Strike Chance: 9.00%\r\nAttacks per Second: 1.20\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 53\r\nDex: 58\r\nInt: 123\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 54\r\n--------\r\n11% chance to gain a Frenzy Charge on Kill\r\n--------\r\n+37 to Intelligence\r\n41% increased Fire Damage\r\n+1 to Level of all Fire Spell Skill Gems\r\n30% of Fire Damage Converted to Chaos Damage\r\nYour Chaos Damage has 60% chance to Poison Enemies\r\n--------\r\nThe brightest flames cast the darkest shadows.\r\n--------\r\nCorrupted\r\n--------\r\nNote: ~price 1 chaos\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_328541901",
+[
+3
+]
+],
+[
+"explicit.stat_3962278098",
+[
+2
+]
+],
+[
+"explicit.stat_591105508",
+[
+1
+]
+],
+[
+"explicit.stat_2731249891",
+[
+0
+]
+],
+[
+"explicit.stat_2894297982",
+[
+4
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_1826802197",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"11% chance to gain a Frenzy Charge on Kill"
+],
+"explicitMods": [
+"+37 to Intelligence",
+"41% increased Fire Damage",
+"+1 to Level of all Fire Spell Skill Gems",
+"30% of Fire Damage Converted to Chaos Damage",
+"Your Chaos Damage has 60% chance to Poison Enemies"
+]
+},
+"group": "weapon.runedagger unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 6,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 1.0,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_1826802197",
+"value": {
+"min": 9
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_328541901",
+"value": {
+"min": 33
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_3962278098",
+"value": {
+"min": 36
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_591105508",
+"value": {
+"min": 0
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_2731249891",
+"value": {
+"min": 27
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_2894297982",
+"value": {
+"min": 54
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"misc_filters": {
+"filters": {
+"corrupted": {
+"option": "true"
+}
+}
+}
+},
+"name": "The Consuming Dark",
+"type": "Fiend Dagger"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.runedagger",
+"rarity_q": null,
+"text": "Item Class: Rune Daggers\r\nRarity: Rare\r\nCarrion Edge\r\nCarving Knife\r\n--------\r\nRune Dagger\r\nPhysical Damage: 3-26\r\nCritical Strike Chance: 9.52% (augmented)\r\nAttacks per Second: 1.45\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 10\r\nDex: 18\r\nInt: 26\r\n--------\r\nSockets: W W-W \r\n--------\r\nItem Level: 10\r\n--------\r\n42% increased Global Critical Strike Chance\r\n--------\r\n12% increased Spell Damage\r\n+18% to Cold Damage over Time Multiplier\r\nAdds 1 to 5 Lightning Damage to Spells\r\n12% increased Critical Strike Chance\r\n19% increased Mana Regeneration Rate\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_2974417149",
+[
+2
+]
+],
+[
+"explicit.stat_1950806024",
+[
+1
+]
+],
+[
+"explicit.stat_2831165374",
+[
+4
+]
+],
+[
+"explicit.stat_2375316951",
+[
+0
+]
+],
+[
+"explicit.stat_789117908",
+[
+3
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_587431675",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"42% increased Global Critical Strike Chance"
+],
+"explicitMods": [
+"12% increased Spell Damage",
+"+18% to Cold Damage over Time Multiplier",
+"Adds 1 to 5 Lightning Damage to Spells",
+"12% increased Critical Strike Chance",
+"19% increased Mana Regeneration Rate"
+]
+},
+"group": "weapon.runedagger rare",
+"probe": {
+"stage": "exact",
+"total": 8,
+"n_filters": 1,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.runedagger"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 22.68
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.runedagger",
+"rarity_q": null,
+"text": "Item Class: Rune Daggers\r\nRarity: Magic\r\nMad Lord's Boot Knife\r\n--------\r\nRune Dagger\r\nPhysical Damage: 8-34\r\nCritical Strike Chance: 8.50%\r\nAttacks per Second: 1.45\r\nWeapon Range: 1 metre\r\n--------\r\nRequirements:\r\nLevel: 20\r\nDex: 31\r\nInt: 45\r\n--------\r\nSockets: W-W W \r\n--------\r\nItem Level: 24\r\n--------\r\n40% increased Global Critical Strike Chance\r\n--------\r\n+1 to Level of all Chaos Spell Skill Gems\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_4226189338",
+[
+0
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_587431675",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"40% increased Global Critical Strike Chance"
+],
+"explicitMods": [
+"+1 to Level of all Chaos Spell Skill Gems"
+]
+},
+"group": "weapon.runedagger magic",
+"probe": {
+"stage": "exact",
+"total": 2,
+"n_filters": 3,
+"realistic": 5.05235,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "pseudo.pseudo_global_critical_strike_chance",
+"value": {
+"min": 36
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_4226189338",
+"value": {
+"min": 0
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_4226189338",
+"value": {
+"min": 0
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.runedagger"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 32.85
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.oneaxe",
+"rarity_q": null,
+"text": "Item Class: One Hand Axes\r\nRarity: Unique\r\nDreadarc\r\nCleaver\r\n--------\r\nOne Handed Axe\r\nPhysical Damage: 18-57 (augmented)\r\nElemental Damage: 8-24 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.39 (augmented)\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 16\r\nStr: 48\r\n--------\r\nSockets: W-W \r\n--------\r\nItem Level: 19\r\n--------\r\nAdds 6 to 22 Physical Damage\r\nAdds 8 to 24 Fire Damage\r\n7% increased Attack Speed\r\n+18% to Fire Resistance\r\n5% increased Movement Speed\r\nCurse Enemies with Flammability on Hit\r\n--------\r\nThe fastest way to a man's heart\r\nis through his sternum.\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1940865751",
+[
+0
+]
+],
+[
+"explicit.stat_709508406",
+[
+2
+]
+],
+[
+"explicit.stat_210067635",
+[
+1
+]
+],
+[
+"explicit.stat_3372524247",
+[
+4
+]
+],
+[
+"explicit.stat_2250533757",
+[
+3
+]
+],
+[
+"explicit.stat_338121249",
+[
+5
+]
+]
+]
+},
+"mods": {
+"explicitMods": [
+"Adds 6 to 22 Physical Damage",
+"Adds 8 to 24 Fire Damage",
+"7% increased Attack Speed",
+"+18% to Fire Resistance",
+"5% increased Movement Speed",
+"Curse Enemies with Flammability on Hit"
+]
+},
+"group": "weapon.oneaxe unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 2,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "explicit.stat_3372524247",
+"value": {
+"min": 16
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_2250533757",
+"value": {
+"min": 4
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "Dreadarc",
+"type": "Cleaver"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.oneaxe",
+"rarity_q": null,
+"text": "Item Class: One Hand Axes\r\nRarity: Rare\r\nGloom Beak\r\nSpectral Axe\r\n--------\r\nOne Handed Axe\r\nPhysical Damage: 43-75 (augmented)\r\nElemental Damage: 36-68 (augmented)\r\nCritical Strike Chance: 6.30% (augmented)\r\nAttacks per Second: 1.30\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 36\r\nStr: 85\r\nDex: 37\r\n--------\r\nSockets: W G-W \r\n--------\r\nItem Level: 46\r\n--------\r\nAdds 14 to 27 Physical Damage\r\nAdds 36 to 68 Fire Damage\r\n26% increased Critical Strike Chance\r\n+20% to Global Critical Strike Multiplier\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1940865751",
+[
+0
+]
+],
+[
+"explicit.stat_709508406",
+[
+2
+]
+],
+[
+"explicit.stat_2375316951",
+[
+1
+]
+],
+[
+"explicit.stat_3556824919",
+[
+3
+]
+]
+]
+},
+"mods": {
+"explicitMods": [
+"Adds 14 to 27 Physical Damage",
+"Adds 36 to 68 Fire Damage",
+"26% increased Critical Strike Chance",
+"+20% to Global Critical Strike Multiplier"
+]
+},
+"group": "weapon.oneaxe rare",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 1,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.oneaxe"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 143.64
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.oneaxe",
+"rarity_q": null,
+"text": "Item Class: One Hand Axes\r\nRarity: Magic\r\nInfernal Axe of Regenesis\r\n--------\r\nOne Handed Axe\r\nPhysical Damage: 51-85\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.30\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 69\r\nStr: 158\r\nDex: 76\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 70\r\n--------\r\nGrants 16 Life per Enemy Hit\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_821021828",
+[
+0
+]
+]
+]
+},
+"mods": {
+"explicitMods": [
+"Grants 16 Life per Enemy Hit"
+]
+},
+"group": "weapon.oneaxe magic",
+"probe": {
+"stage": "exact",
+"total": 2,
+"n_filters": 2,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 1.0,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_821021828",
+"value": {
+"min": 14
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_821021828",
+"value": {
+"min": 14
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.oneaxe"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 95.49
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basesword",
+"rarity_q": null,
+"text": "Item Class: One Hand Swords\r\nRarity: Unique\r\nCorsair Sword\r\n--------\r\nOne Handed Sword\r\nPhysical Damage: 20-80\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.55\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nStr: 81\r\nDex: 117\r\n--------\r\nSockets: G-W-W \r\n--------\r\nItem Level: 85\r\n--------\r\n40% increased Global Accuracy Rating\r\n--------\r\nUnidentified\r\n",
+"hashes": {
+"implicit": [
+[
+"implicit.stat_624954515",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"40% increased Global Accuracy Rating"
+]
+},
+"group": "weapon.basesword unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 1,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "available"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_624954515",
+"value": {
+"min": 36
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"misc_filters": {
+"filters": {
+"identified": {
+"option": "false"
+}
+}
+}
+},
+"name": "Ichimonji",
+"type": "Corsair Sword"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basesword",
+"rarity_q": null,
+"text": "Item Class: One Hand Swords\r\nRarity: Rare\r\nBehemoth Bane\r\nSabre\r\n--------\r\nOne Handed Sword\r\nPhysical Damage: 10-30 (augmented)\r\nElemental Damage: 1-4 (augmented), 2-3 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.64 (augmented)\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 10\r\nStr: 18\r\nDex: 26\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 17\r\n--------\r\n40% increased Global Accuracy Rating\r\n--------\r\nAdds 5 to 8 Physical Damage\r\nAdds 1 to 4 Fire Damage\r\nAdds 2 to 3 Cold Damage\r\n6% increased Attack Speed\r\n+12% to Global Critical Strike Multiplier\r\n+82 to Accuracy Rating\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1940865751",
+[
+4
+]
+],
+[
+"explicit.stat_709508406",
+[
+5
+]
+],
+[
+"explicit.stat_1037193709",
+[
+0
+]
+],
+[
+"explicit.stat_210067635",
+[
+1
+]
+],
+[
+"explicit.stat_3556824919",
+[
+2
+]
+],
+[
+"explicit.stat_691932474",
+[
+3
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_624954515",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"40% increased Global Accuracy Rating"
+],
+"explicitMods": [
+"Adds 5 to 8 Physical Damage",
+"Adds 1 to 4 Fire Damage",
+"Adds 2 to 3 Cold Damage",
+"6% increased Attack Speed",
+"+12% to Global Critical Strike Multiplier",
+"+82 to Accuracy Rating"
+]
+},
+"group": "weapon.basesword rare",
+"probe": {
+"stage": "exact",
+"total": 23,
+"n_filters": 1,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.onesword"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 42.84
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basesword",
+"rarity_q": null,
+"text": "Item Class: One Hand Swords\r\nRarity: Magic\r\nPolar Gemstone Sword of the Ranger\r\n--------\r\nOne Handed Sword\r\nQuality: +27% (augmented)\r\nPhysical Damage: 50-105 (augmented)\r\nElemental Damage: 59-122 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.30\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 60\r\nStr: 96\r\nDex: 96\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 80\r\n--------\r\n+400 to Accuracy Rating\r\n--------\r\nAdds 59 to 122 Cold Damage\r\n+476 to Accuracy Rating\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1037193709",
+[
+0
+]
+],
+[
+"explicit.stat_691932474",
+[
+1
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_691932474",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+400 to Accuracy Rating"
+],
+"explicitMods": [
+"Adds 59 to 122 Cold Damage",
+"+476 to Accuracy Rating"
+]
+},
+"group": "weapon.basesword magic",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 3,
+"realistic": 0.2429,
+"floor": 0.2429,
+"ask": 0.2429,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "implicit.stat_691932474",
+"value": {
+"min": 360
+},
+"disabled": false
+},
+{
+"id": "implicit.stat_803737631",
+"value": {
+"min": 360
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_691932474",
+"value": {
+"min": 428
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_691932474",
+"value": {
+"min": 428
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_803737631",
+"value": {
+"min": 428
+},
+"disabled": false
+},
+{
+"id": "fractured.stat_803737631",
+"value": {
+"min": 428
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.onesword"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 196.56
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.rapier",
+"rarity_q": null,
+"text": "Item Class: Thrusting One Hand Swords\r\nRarity: Unique\r\nThe Goddess Bound\r\nWhalebone Rapier\r\n--------\r\nOne Handed Sword\r\nPhysical Damage: 16-66 (augmented)\r\nElemental Damage: 3-7 (augmented)\r\nCritical Strike Chance: 5.50%\r\nAttacks per Second: 1.92 (augmented)\r\nWeapon Range: 1.4 metres\r\n--------\r\nRequirements:\r\nLevel: 7\r\nDex: 32\r\n--------\r\nSockets: W-W \r\n--------\r\nItem Level: 8\r\n--------\r\n+25% to Global Critical Strike Multiplier\r\n--------\r\n+1 to Level of Socketed Melee Gems\r\nUses both hand slots\r\n291% increased Physical Damage\r\nAdds 3 to 7 Fire Damage\r\n20% increased Attack Speed\r\n30% increased Global Critical Strike Chance\r\n+30 to Evasion Rating\r\n-20% to Item Rarity\r\n30% increased Movement Speed when on Low Life\r\n--------\r\nShe paints her offer in wicked hues\r\nAn off-white grin, an elegant bruise.\r\nTo the nascent scourge she sings the ruse:\r\n\"With me in hand, what else need you use?\"\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_829382474",
+[
+5
+]
+],
+[
+"explicit.stat_2846730569",
+[
+8
+]
+],
+[
+"explicit.stat_1509134228",
+[
+0
+]
+],
+[
+"explicit.stat_709508406",
+[
+2
+]
+],
+[
+"explicit.stat_210067635",
+[
+3
+]
+],
+[
+"explicit.stat_587431675",
+[
+6
+]
+],
+[
+"explicit.stat_2144192055",
+[
+7
+]
+],
+[
+"explicit.stat_3917489142",
+[
+1
+]
+],
+[
+"explicit.stat_649025131",
+[
+4
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_3556824919",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+25% to Global Critical Strike Multiplier"
+],
+"explicitMods": [
+"+1 to Level of Socketed Melee Gems",
+"Uses both hand slots",
+"291% increased Physical Damage",
+"Adds 3 to 7 Fire Damage",
+"20% increased Attack Speed",
+"30% increased Global Critical Strike Chance",
+"+30 to Evasion Rating",
+"-20% to [PlayerItemRarity|Item Rarity]",
+"30% increased Movement Speed when on Low Life"
+]
+},
+"group": "weapon.rapier unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 6,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_3556824919",
+"value": {
+"min": 22
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_829382474",
+"value": {
+"min": 0
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_587431675",
+"value": {
+"min": 27
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_3917489142",
+"value": {
+"min": -20.0
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_649025131",
+"value": {
+"min": 27
+},
+"disabled": false
+}
+]
+},
+{
+"type": "count",
+"value": {
+"min": 1
+},
+"filters": [
+{
+"id": "explicit.stat_2144192055",
+"value": {
+"min": 27
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_53045048",
+"value": {
+"min": 27
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "The Goddess Bound",
+"type": "Whalebone Rapier"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.rapier",
+"rarity_q": null,
+"text": "Item Class: Thrusting One Hand Swords\r\nRarity: Rare\r\nChimeric Saw\r\nBurnished Foil\r\n--------\r\nOne Handed Sword\r\nPhysical Damage: 47-87 (augmented)\r\nElemental Damage: 2-29 (augmented)\r\nCritical Strike Chance: 6.00%\r\nAttacks per Second: 1.40\r\nWeapon Range: 1.4 metres\r\n--------\r\nRequirements:\r\nLevel: 40\r\nDex: 131\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 46\r\n--------\r\n+25% to Global Critical Strike Multiplier\r\n--------\r\n+11 to Strength\r\n89% increased Physical Damage\r\nAdds 2 to 29 Lightning Damage\r\n+16 to Accuracy Rating\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_4080418644",
+[
+3
+]
+],
+[
+"explicit.stat_1509134228",
+[
+1,
+2
+]
+],
+[
+"explicit.stat_3336890334",
+[
+0
+]
+],
+[
+"explicit.stat_691932474",
+[
+2
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_3556824919",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+25% to Global Critical Strike Multiplier"
+],
+"explicitMods": [
+"+11 to Strength",
+"89% increased Physical Damage",
+"Adds 2 to 29 Lightning Damage",
+"+16 to Accuracy Rating"
+]
+},
+"group": "weapon.rapier rare",
+"probe": {
+"stage": "exact",
+"total": 22,
+"n_filters": 1,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 0.1047,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.onesword"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 120.87
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.rapier",
+"rarity_q": null,
+"text": "Item Class: Thrusting One Hand Swords\r\nRarity: Magic\r\nDragonbone Rapier of the Jaguar\r\n--------\r\nOne Handed Sword\r\nPhysical Damage: 19-75\r\nCritical Strike Chance: 5.50%\r\nAttacks per Second: 1.50\r\nWeapon Range: 1.4 metres\r\n--------\r\nRequirements:\r\nLevel: 58\r\nDex: 185\r\n--------\r\nSockets: W-W-W \r\n--------\r\nItem Level: 74\r\n--------\r\n+25% to Global Critical Strike Multiplier\r\n--------\r\n+42 to Dexterity\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_3261801346",
+[
+0
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_3556824919",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"+25% to Global Critical Strike Multiplier"
+],
+"explicitMods": [
+"+42 to Dexterity"
+]
+},
+"group": "weapon.rapier magic",
+"probe": {
+"stage": "exact",
+"total": 2,
+"n_filters": 3,
+"realistic": 1.0,
+"floor": 1.0,
+"ask": 1.0,
+"ninja": null,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "pseudo.pseudo_total_dexterity",
+"value": {
+"min": 37
+},
+"disabled": false
+},
+{
+"id": "pseudo.pseudo_global_critical_strike_multiplier",
+"value": {
+"min": 22
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {
+"type_filters": {
+"filters": {
+"category": {
+"option": "weapon.onesword"
+},
+"rarity": {
+"option": "nonunique"
+}
+}
+},
+"weapon_filters": {
+"filters": {
+"dps": {
+"min": 76.14
+}
+}
+}
+}
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+},
+{
+"cat": "weapon.basemace",
+"rarity_q": null,
+"text": "Item Class: One Hand Maces\r\nRarity: Unique\r\nCallinellus Malleus\r\nAuric Mace\r\n--------\r\nOne Handed Mace\r\nPhysical Damage: 185-270 (augmented)\r\nCritical Strike Chance: 5.00%\r\nAttacks per Second: 1.20\r\nWeapon Range: 1.1 metres\r\n--------\r\nRequirements:\r\nLevel: 66\r\nStr: 212\r\n--------\r\nSockets: W-W W \r\n--------\r\nItem Level: 68\r\n--------\r\n15% reduced Enemy Stun Threshold\r\n--------\r\n157% increased Physical Damage\r\nAdds 7 to 23 Physical Damage\r\n17% reduced Enemy Stun Threshold with this Weapon\r\nCannot Knock Enemies Back\r\nAll Attack Damage Chills when you Stun\r\n--------\r\nTo neither ebb nor flow,\r\nbut weather the rising tide,\r\noutlast, unshifting and unshifted,\r\nuntil the waters recede and we stand together.\r\n--------\r\nNote: ~price 1 alch\r\n",
+"hashes": {
+"explicit": [
+[
+"explicit.stat_1509134228",
+[
+1
+]
+],
+[
+"explicit.stat_1940865751",
+[
+0
+]
+],
+[
+"explicit.stat_832404842",
+[
+4
+]
+],
+[
+"explicit.stat_2095084973",
+[
+2
+]
+],
+[
+"explicit.stat_2437193018",
+[
+3
+]
+]
+],
+"implicit": [
+[
+"implicit.stat_1443060084",
+[
+0
+]
+]
+]
+},
+"mods": {
+"implicitMods": [
+"15% reduced Enemy Stun Threshold"
+],
+"explicitMods": [
+"157% increased Physical Damage",
+"Adds 7 to 23 Physical Damage",
+"17% reduced Enemy Stun Threshold with this Weapon",
+"Cannot Knock Enemies Back",
+"All Attack Damage Chills when you Stun"
+]
+},
+"group": "weapon.basemace unique",
+"probe": {
+"stage": "exact",
+"total": 1,
+"n_filters": 2,
+"realistic": 0.1047,
+"floor": 0.1047,
+"ask": 0.1047,
+"ninja": 1.0,
+"div": 190.1,
+"query": {
+"query": {
+"status": {
+"option": "any"
+},
+"stats": [
+{
+"type": "and",
+"filters": [
+{
+"id": "implicit.stat_1443060084",
+"value": {
+"min": 13
+},
+"disabled": false
+},
+{
+"id": "explicit.stat_832404842",
+"value": {
+"min": 15
+},
+"disabled": false
+}
+]
+}
+],
+"filters": {},
+"name": "Callinellus Malleus",
+"type": "Auric Mace"
+},
+"sort": {
+"price": "asc"
+}
+},
+"category": "weapons",
+"verdict": "ok"
+}
+}
+]
+}

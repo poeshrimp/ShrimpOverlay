@@ -550,6 +550,28 @@ class RateLimit(unittest.TestCase):
         self.t[0] += 60
         self.assertEqual(self.L.status()["usage"], 0.0)
 
+    def test_a_full_window_is_waited_out_not_crept_into(self):
+        hdr = lambda hits: Resp(**{"X-Rate-Limit-Policy": "search", "X-Rate-Limit-Rules": "Ip",
+                                   "X-Rate-Limit-Ip": "5:300:1800", "X-Rate-Limit-Ip-State": f"{hits}:300:0"})
+        sends = []
+        for i in range(4):                               # four searches, 10 s apart
+            self.assertEqual(self.L.delay("search"), 0.0)
+            if i:
+                self.L.sent["search"].append(self.t[0])  # what wait() records once the policy is known
+            sends.append(self.t[0])
+            self.L.observe(hdr(i + 1), "search")
+            self.t[0] += 10
+        # 4 of 5 used, one must stay free: the next one waits until the first search has left the window
+        self.assertAlmostEqual(self.L.delay("search"), sends[0] + 300 - self.t[0])
+        self.assertEqual(self.L.delay("fetch"), 0.0)     # another endpoint's policy is not held up
+
+    def test_hits_from_the_browser_count_until_their_window_passes(self):
+        self.L.observe(Resp(**{"X-Rate-Limit-Policy": "search", "X-Rate-Limit-Rules": "Ip",
+                               "X-Rate-Limit-Ip": "5:60:600", "X-Rate-Limit-Ip-State": "4:60:0"}), "search")
+        self.assertAlmostEqual(self.L.delay("search"), 60.0)   # 1 ours + 3 others: full
+        self.t[0] += 61
+        self.assertEqual(self.L.delay("search"), 0.0)
+
     def test_lockout_shows_a_countdown(self):
         self.L.observe(Resp(**{"X-Rate-Limit-Rules": "Ip", "X-Rate-Limit-Ip": "8:10:60",
                                "X-Rate-Limit-Ip-State": "9:10:60"}))
