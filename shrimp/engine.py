@@ -64,6 +64,7 @@ class Engine:
                 self.ui.status("Loading mod catalogue...", "busy")
                 stat_db = trade.load_stat_db()
                 self.stat_idx = StatIndex(stat_db)
+                self._link_aliases()
                 self.pseudo = trade.pseudo_lookup(stat_db)
                 for name, loader in (("filters", trade.load_filter_ids), ("static", trade.load_static)):
                     try:
@@ -108,10 +109,16 @@ class Engine:
                     self.ui.status("Preparing modifier ranges (first run only)...", "busy")
                     gamedata.build_in_subprocess()
                 self.game = gamedata.load_game_data()
+                self._link_aliases()
                 self.ui.status("Ready", "ok")
             except Exception as exc:
                 log.info("RePoE data unavailable (tier info off): %s", exc)
         threading.Thread(target=run, daemon=True, name="gamedata").start()
+
+    def _link_aliases(self):
+        """The game's own wordings (RePoE) into the stat matcher, once both are loaded (either may come first)."""
+        if self.stat_idx is not None and self.game:
+            self.stat_idx.set_aliases(self.game.get("aliases"))
 
     def reload_catalogues(self):
         def run():
@@ -120,6 +127,7 @@ class Engine:
                 self.item_idx = items.ItemIndex(items.load_item_db(force=True))
                 stat_db = trade.load_stat_db(force=True)
                 self.stat_idx = StatIndex(stat_db)
+                self._link_aliases()
                 self.pseudo = trade.pseudo_lookup(stat_db)
                 self.ninja.refresh_core(force=True)
                 self.ui.status("Catalogues refreshed", "ok")
@@ -234,11 +242,23 @@ class Engine:
         ctx = itemtext.to_ctx(p)
 
         matched, unmatched = [], []
-        for i, mod in enumerate(p["mods"]):
-            if mod["kind"] == "crucible":
+        mods, skip = p["mods"], 0
+        for i, mod in enumerate(mods):
+            if skip:
+                skip -= 1
+                continue
+            if mod["kind"] == "crucible" or is_reminder(mod["text"]):
                 continue
             c = MatchCtx(p["is_weapon"], p["is_armour"], KIND_BLOCK.get(mod["kind"], "explicit"))
-            m = self.stat_idx.match(mod["text"], c)
+            m = None
+            for k in (3, 2):                     # a stat that wraps over lines (Asenath's explode line ...)
+                grp = mods[i:i + k]
+                if len(grp) == k and all(g["kind"] == mod["kind"] for g in grp):
+                    m = self.stat_idx.match("\n".join(g["text"] for g in grp), c, fuzzy=False, multiline=True)
+                    if m:
+                        skip = k - 1
+                        break
+            m = m or self.stat_idx.match(mod["text"], c)
             if m:
                 m["line_index"] = i
                 m["kind"] = mod["kind"]
@@ -247,6 +267,8 @@ class Engine:
                     m["tier_shown"] = (f"T{mod['tier']}" if mod.get("tier") else "") + nm
                 m["affix_shown"] = mod.get("affix")
                 m["tier"], m["rolls"] = mod.get("tier"), mod.get("rolls") or []
+                if m.get("negated"):             # '6(10-5)% reduced' searched as -6 on 'increased': rolls follow
+                    m["rolls"] = [(-v, -hi, -lo) for v, lo, hi in m["rolls"]]
                 matched.append(m)
             elif _looks_like_mod(mod["text"]):
                 unmatched.append(mod["text"])
@@ -796,6 +818,12 @@ class Engine:
             f"ok={p['ok']} class={p['item_class']!r} rarity={p['rarity']!r} name={p['name']!r} base={p['base']!r}",
             f"ilvl={p['item_level']} quality={p['quality']} links={p['links']} flags={sorted(p['flags'])}",
             f"mods: {len(p['mods'])}"])
+
+
+def is_reminder(text: str) -> bool:
+    """'(Maximum Resistances cannot be raised above 90%)': the game's reminder text, not a modifier."""
+    t = (text or "").strip()
+    return t.startswith("(") and t.endswith(")")
 
 
 def _looks_like_mod(text: str) -> bool:

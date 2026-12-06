@@ -19,6 +19,7 @@ SEP = "--------"
 
 _TAG = re.compile(r"\s*\((implicit|enchant|crafted|fractured|crucible|scourge|veiled|rune)\)\s*$", re.I)
 _AUG = re.compile(r"\s*\((augmented|unmet|unique)\)", re.I)
+_UNSCALABLE = re.compile(r"\s*[—–-]+\s*unscalable value\s*$", re.I)   # advanced copy's marker on fixed values
 _ADV = re.compile(r"^\{\s*(.*?)\s*\}$")
 _KV = re.compile(r"^([A-Za-z][A-Za-z' ]*?):\s*(.*)$")
 
@@ -40,7 +41,7 @@ _PROP_KEYS = {
     "item quantity", "item rarity", "monster pack size", "more maps", "more currency", "more scarabs",
     "more divination cards", "stack size", "item level", "experience", "str", "dex", "int", "class",
     "lasts", "reservation override", "cooldown time", "critical strike chance", "chance to block", "area level",
-    "client", "heist target", "memory strands",
+    "client", "heist target", "memory strands", "corpse level",
 }
 
 
@@ -210,7 +211,7 @@ def parse(text: str) -> dict:
                 kind, mname, tier, affix = pending
             elif pending and tm:
                 _, mname, tier, affix = pending
-            ln = _AUG.sub("", ln).strip()
+            ln = _UNSCALABLE.sub("", _AUG.sub("", ln)).strip()
             out["mods"].append({"text": ln, "kind": kind, "tier": tier, "mod_name": mname, "affix": affix,
                                 "rolls": rolls(ln)})
 

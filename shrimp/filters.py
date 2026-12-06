@@ -229,7 +229,7 @@ def build_filters(item, matched, pseudo_lookup, equip=None, game=None, rarity=No
             "kind": "stat", "id": m["id"], "text": m["text"], "value": v, "pseudo": False,
             "nums": m.get("nums"), "approx": m.get("approx"), "variants": m.get("variants", {}),
             "group": grp, "roll_pct": info["roll_pct"], "local": m.get("local"),
-            "note": m.get("note"), "suspect": bool(m.get("suspect")), "raw": m.get("raw"),
+            "note": m.get("note"), "suspect": bool(m.get("suspect")), "raw": m.get("raw"), "alias": m.get("alias"),
             # RePoE's guess at a tier only for explicit modifiers (implicits share text with unrelated mods)
             "tier_text": m.get("tier_shown") or (info.get("tier_text") if grp not in ("Implicit", "Enchant") else None),
             "tier": m.get("tier"),

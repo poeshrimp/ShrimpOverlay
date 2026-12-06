@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import threading
 import tkinter as tk
 
@@ -73,7 +74,10 @@ def pseudo_sources_text(row):
 
 
 def render_text(row):
-    """'+# to maximum Life' + nums -> '+95 to maximum Life'."""
+    """'+# to maximum Life' + nums -> '+95 to maximum Life'. A row matched by the game's own wording ('5% reduced
+    Movement Speed', searched as -5 on 'increased') shows the item's line, without the roll range."""
+    if row.get("alias") and row.get("raw"):
+        return re.sub(r"\s*\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)", "", row["raw"])
     text = row["text"]
     nums = list(row.get("nums") or ([row["value"]] if row.get("value") is not None else []))
     out = []
@@ -83,7 +87,7 @@ def render_text(row):
             out.append(f"{n:g}")
         else:
             out.append(ch)
-    return "".join(out)
+    return "".join(out).replace("+-", "-")              # '+# to Fire Resistance' at -10: '-10%', not '+-10%'
 
 
 def roll_label(row):

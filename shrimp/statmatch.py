@@ -95,6 +95,8 @@ class StatIndex:
         self.exact = {}
         self.by_id = {}
         self.word_index = {}
+        self.by_suffix = {}                  # 'stat_123' -> trade entries of every group (explicit, implicit ...)
+        self.aliases = {}                    # game wording (normalised) -> [[suffix, negate, multi-line]]
         for raw in stat_db or []:
             text = raw.get("text") or ""
             if not raw.get("id") or not text:
@@ -108,6 +110,8 @@ class StatIndex:
             self.entries.append(e)
             self.by_id[e["id"]] = e
             self.exact.setdefault(n, []).append(e)
+            if "." in e["id"]:
+                self.by_suffix.setdefault(e["id"].split(".", 1)[1], []).append(e)
             if e["group"] not in ("Pseudo", "Monster"):
                 for w in set(words(n)):
                     self.word_index.setdefault(w, []).append(len(self.entries) - 1)
@@ -223,8 +227,19 @@ class StatIndex:
         hits.sort(key=lambda t: t[:2])
         return [{kk: e[kk] for kk in ("id", "text", "group", "norm")} for _, _, e in hits[:k]]
 
+    def set_aliases(self, aliases):
+        """The game's own wordings (gamedata 'aliases'): '6% reduced X' is the trade site's 'increased X' at -6,
+        '-20% to amount of ...' is 'Prevent +#% of ...', a stat may wrap over several lines."""
+        self.aliases = aliases or {}
+
+    def _alias(self, norm: str, multiline: bool):
+        recs = [a for a in self.aliases.get(norm) or () if not multiline or a[2]]
+        cands = [e for a in recs for e in self.by_suffix.get(a[0], ())]
+        return cands, {a[0]: bool(a[1]) for a in recs}
+
     # -- public --------------------------------------------------------------------------------------------------
-    def match(self, line: str, ctx: MatchCtx | None = None):
+    def match(self, line: str, ctx: MatchCtx | None = None, fuzzy: bool = True, multiline: bool = False):
+        """multiline=True: `line` is several item lines joined - only a stat that wraps over lines may match."""
         ctx = ctx or MatchCtx()
         s = clean_line(line)
         if len(s) < 5 or not re.search(r"[A-Za-z]{3}", s):
@@ -234,8 +249,15 @@ class StatIndex:
         if not n:
             return None
         entries = self.exact.get(n)
-        score, approx = 1.0, False
+        if entries and multiline and not any("\n" in e["text"] for e in entries):
+            entries = None
+        score, approx, negmap, alias = 1.0, False, {}, False
         if not entries:
+            entries, negmap = self._alias(n, multiline)
+            alias = bool(entries)
+        if not entries:
+            if not fuzzy:
+                return None
             best, sc = self._fuzzy(n)
             if not best:
                 return None
@@ -245,13 +267,22 @@ class StatIndex:
         if not chosen:
             return None
         nums = extract_numbers(s)
+        negate = alias and negmap.get(chosen["id"].split(".", 1)[-1], False)
+        if negate:
+            nums = [-x for x in nums]
+            shown_range = (-shown_range[1], -shown_range[0]) if shown_range else None
         value = None
         if nums:
             value = (nums[0] + nums[1]) / 2 if (chosen["norm"].count("#") >= 2 and len(nums) >= 2) else nums[0]
+        if alias:
+            entries = [e for e in entries if e["id"].split(".", 1)[-1] == chosen["id"].split(".", 1)[-1]]
         out = {"id": chosen["id"], "text": chosen["text"], "group": chosen["group"], "value": value,
                "nums": nums[:4], "score": round(score, 2), "approx": approx,
                "variants": self._variants(chosen, entries), "local": chosen["local"], "norm": chosen["norm"],
                "raw": s}
+        if alias:
+            out["alias"] = True                  # matched by the game's own wording: show the line as the game does
+            out["negated"] = negate
         if shown_range:
             out["range_shown"] = shown_range
         return out

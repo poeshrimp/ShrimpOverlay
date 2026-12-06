@@ -33,9 +33,18 @@ def _download(filename: str):
     return r.json()
 
 
+def _negates(variant) -> bool:
+    """Does this wording show the stat's value with the sign flipped ('6% reduced X' = -6 on 'increased X')?"""
+    hs = (variant or {}).get("index_handlers") or []
+    first = hs[0] if hs and isinstance(hs[0], list) else hs
+    return any(h in ("negate", "negate_and_double") for h in first or () if isinstance(h, str))
+
+
 def build_compact(raw: dict) -> dict:
-    """norm_template -> [game stat ids]; stat id -> kinds + roll ranges."""
+    """norm_template -> [game stat ids]; stat id -> kinds + roll ranges; aliases: every in-game wording (also the
+    negative ones: 'reduced', '-20% to amount of ...', lines that wrap) -> the trade site's stat for it."""
     tmpl = {}
+    aliases = {}
     for entry in raw.get("stat_translations", []) or []:
         if not isinstance(entry, dict):
             continue
@@ -43,6 +52,11 @@ def build_compact(raw: dict) -> dict:
         english = entry.get("English") or []
         if isinstance(english, dict):
             english = [english]
+        trade = []
+        for t in entry.get("trade_stats") or []:
+            tid = (t or {}).get("id") or ""
+            if "." in tid and tid.split(".", 1)[1] not in trade:
+                trade.append(tid.split(".", 1)[1])            # 'explicit.stat_123' -> 'stat_123' (any group)
         for variant in english:
             s = (variant or {}).get("string") if isinstance(variant, dict) else None
             if not s or not ids:
@@ -53,6 +67,11 @@ def build_compact(raw: dict) -> dict:
                 for sid in ids:
                     if sid not in tmpl[n]:
                         tmpl[n].append(sid)
+                neg, multi = _negates(variant), "\n" in s
+                for suf in trade:
+                    rec = aliases.setdefault(n, [])
+                    if not any(a[0] == suf for a in rec):
+                        rec.append([suf, neg, multi])
     stats = {}
     mods = raw.get("mods", {})
     implicits = {}
@@ -94,7 +113,32 @@ def build_compact(raw: dict) -> dict:
                         pair = [mn, mx, mod.get("required_level") or 0, mod.get("name") or ""]
                         if not any(r[0] == mn and r[1] == mx for r in rec["r"]) and len(rec["r"]) < 60:
                             rec["r"].append(pair)
-    return {"v": COMPACT_VERSION, "templates": tmpl, "stats": stats, "implicits": implicits}
+    return {"v": COMPACT_VERSION, "templates": tmpl, "stats": stats, "implicits": implicits, "aliases": aliases}
+
+
+def _save(data):
+    fd, tmp = tempfile.mkstemp(suffix=".tmp", dir=TMP)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, separators=(",", ":"))
+        os.replace(tmp, COMPACT)
+    finally:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+
+
+def add_aliases(data: dict) -> dict:
+    """A cache from before 1.13.6 has no 'aliases': add them from stat_translations alone (one 7 MB file, not
+    the whole ~30 MB set again)."""
+    if "aliases" in data:
+        return data
+    try:
+        data["aliases"] = build_compact({"stat_translations": _download("stat_translations.json")})["aliases"]
+        _save(data)
+        log.info("RePoE game wordings added: %d", len(data["aliases"]))
+    except Exception as exc:
+        log.info("RePoE game wordings unavailable: %s", exc)
+    return data
 
 
 def load_game_data(force: bool = False) -> dict:
@@ -103,7 +147,7 @@ def load_game_data(force: bool = False) -> dict:
             with open(COMPACT, encoding="utf-8") as f:
                 data = json.load(f)
             if data.get("v") == COMPACT_VERSION:
-                return data
+                return add_aliases(data)
         except Exception:
             pass
     raw = {"stat_translations": _download("stat_translations.json"),
@@ -113,14 +157,7 @@ def load_game_data(force: bool = False) -> dict:
     except Exception as exc:
         log.info("base_items unavailable (implicit hints reduced): %s", exc)
     data = build_compact(raw)
-    fd, tmp = tempfile.mkstemp(suffix=".tmp", dir=TMP)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, separators=(",", ":"))
-        os.replace(tmp, COMPACT)
-    finally:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
+    _save(data)
     log.info("RePoE compact data built: %d templates, %d stats",
              len(data["templates"]), len(data["stats"]))
     return data
