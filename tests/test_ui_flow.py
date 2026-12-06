@@ -202,6 +202,51 @@ class UIFlow(unittest.TestCase):
         pt.show_results(st1, res)
         self.assertIn("1.00", [p[0] for p in pt.price_big._parts])
 
+    def test_why_line_and_price_tags_copy_the_stash_note(self):
+        import tkinter as tk
+        st = self._currency_state(10)
+        pt = self.tabs["price"]
+        pt.show_item(st)
+        self.assertEqual(pt.why_line.cget("text"), "")                       # nothing while it searches
+        listings = [{"amount": a, "currency": "chaos", "account": str(i), "whisper": "", "status": "online",
+                     "indexed": "", "stock": None, "icon": None} for i, a in enumerate([1, 10, 11, 12, 12, 13, 14, 15])]
+        res = {"listings": listings, "total": 40, "url": "u", "stage": "exact", "div_rate": 210.0, "icon": None,
+               "confidence": "high"}
+        res["valuation"] = trade.valuation(listings, {"chaos": 1, "divine": 210.0})
+        binds, clip, said = {}, [], []
+        tk.Label.bind = lambda w, ev, fn, *a: binds.setdefault((w.opts.get("text"), ev), fn)
+        pt.app.root.clipboard_append = clip.append
+        real_status = pt.app.status
+        pt.app.status = lambda text, level="": said.append(text)
+        try:
+            pt.show_results(st, res)
+            why = pt.why_line.cget("text")
+            self.assertIn("middle of the 5 cheapest listings that look real (8 of 40 listed read)", why)
+            self.assertIn("1 listing far under the rest", why)
+            fair = [k for k in binds if k[0] and k[0].startswith("⧉ Fair")]
+            self.assertEqual(fair[0][0], "⧉ Fair  ~price 120 chaos")          # the stack of 10 priced whole
+            binds[fair[0]](None)
+            self.assertEqual(clip, ["~price 120 chaos"])
+            self.assertIn("premium stash tab", said[-1])
+            pt.show_item(st)                                                  # the next item starts empty again
+            self.assertEqual(pt.why_line.cget("text"), "")
+        finally:
+            del tk.Label.bind
+            pt.app.status = real_status
+
+    def test_an_emptied_box_gives_its_height_back(self):
+        """Tk keeps a frame at its old size when its last child goes: the last unique's Vaal box left a gap."""
+        import tkinter as tk
+        from shrimp.ui import tab_price
+        gone = []
+
+        class Box(tk.Frame):
+            def winfo_children(self):
+                return [type("Kid", (), {"destroy": lambda s: gone.append(1)})()]
+        box = Box()
+        tab_price.PriceTab._clear(box)
+        self.assertEqual((gone, box.opts.get("height")), ([1], 1))
+
     def test_no_listings_says_so_and_offers_explicit_choices(self):
         st = self._currency_state(1)
         pt = self.tabs["price"]

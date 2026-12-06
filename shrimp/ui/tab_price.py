@@ -217,7 +217,12 @@ class PriceTab(tk.Frame):
         self.vaal_box.pack(fill="x", padx=14)
         self._vaal_price = None
         self.ninja_line = Money(inner, app.icons, bg=T.GLASS2, size=8, bold=False)
-        self.ninja_line.pack(fill="x", padx=14, pady=(4, 12), anchor="w")
+        self.ninja_line.pack(fill="x", padx=14, pady=(4, 0), anchor="w")
+        # why the price is what it is (pricing.why) and stash-tab notes to copy (pricing.tags)
+        self.why_line = _lbl(inner, "", T.DIM, 8, False, T.GLASS2, anchor="w", justify="left", wraplength=540)
+        self.why_line.pack(fill="x", padx=14, pady=(2, 0))
+        self.tag_row = tk.Frame(inner, bg=T.GLASS2)
+        self.tag_row.pack(fill="x", padx=14, pady=(2, 12))
         self.msg = _lbl(inner, "", T.CORAL, 9, False, T.GLASS2, anchor="w", justify="left", wraplength=500)
         self._show_idle()
 
@@ -286,8 +291,11 @@ class PriceTab(tk.Frame):
     # -- helpers --------------------------------------------------------------------------------------
     @staticmethod
     def _clear(frame):
-        for w in frame.winfo_children():
+        kids = frame.winfo_children()
+        for w in kids:
             w.destroy()
+        if kids and isinstance(frame, tk.Frame):
+            frame.configure(height=1)       # Tk keeps an emptied frame at its old size (a gap the last Vaal box left)
 
     def _discard(self, frame):
         """Take a frame's children off screen now and destroy them a moment later. On Windows every Tk widget is a
@@ -411,6 +419,7 @@ class PriceTab(tk.Frame):
             self.pace_line.configure(text="")
             self.gone_line.configure(text="")
         self.ninja_line.set([])
+        self._show_why(None, None, None)
         self._clear(self.props)
         self._clear(self.flags)
         self._pv_ref = None
@@ -434,6 +443,7 @@ class PriceTab(tk.Frame):
             self.pace_line.configure(text="")
             self.gone_line.configure(text="")
         self.ninja_line.set([])
+        self._show_why(None, None, None)
         self._pv_ref = None
         self.preview.configure(image="", text="", width=1, height=1)
         self.msg.configure(text=msg)
@@ -458,6 +468,7 @@ class PriceTab(tk.Frame):
             self.pace_line.configure(text="")
             self.gone_line.configure(text="")
         self.ninja_line.set([])
+        self._show_why(None, None, None)
         self._update_preview(state)
         self._show_filter_chip(state)
         self._clear(self.props)
@@ -501,6 +512,7 @@ class PriceTab(tk.Frame):
         self.price_big.set([("?", None, T.DIM)])
         self.price_sub.configure(text="pick which unique it is")
         self.ninja_line.set([])
+        self._show_why(None, None, None)
         self.graph.clear("Pick a unique to see its price")
         self._discard(self.results)
         _lbl(self.results, "Unidentified: the game only shows the base, so pick which unique it is above. It is then "
@@ -722,6 +734,7 @@ class PriceTab(tk.Frame):
         self._discard(self.results)
         _lbl(self.results, msg, T.CORAL, 9, wraplength=self._wrap, justify="left").pack(anchor="w", pady=6)
         self.price_big.set([("-", None, T.DIM)])
+        self._show_why(None, None, None)
 
     def show_results(self, state, res):
         if state is not self.state:
@@ -761,6 +774,7 @@ class PriceTab(tk.Frame):
             self.price_big.set([("no matches", None, T.AMBER, 14)])
             self.price_alt.set([])
             self.price_sub.configure(text="nothing is listed with these filters", fg=T.MUTED)
+        self._show_why(state, res, val)
         from .. import historydb
         self.memory.configure(text=historydb.recap_text(res.get("recap"), (val or {}).get("realistic"), res.get("total")))
         if val:
@@ -1014,6 +1028,38 @@ class PriceTab(tk.Frame):
                 self.app.post(self.app.status, f"Could not open the listing: {exc}", "error")
                 self.app.post(lambda: btn.winfo_exists() and btn.configure(text="⌂ buy ↗", fg=T.GOLD))
         (run or (lambda f: __import__("threading").Thread(target=f, daemon=True, name="buy").start()))(work)
+
+    def _show_why(self, state, res, val):
+        """The 'why this price' sentence and the price notes to copy; empty while searching / without a price."""
+        from .. import pricing
+        if self.__dict__.get("tag_row") is None:          # _show_idle runs while the card is built
+            return
+        self._clear(self.tag_row)
+        if not val:
+            self.why_line.configure(text="")
+            return
+        div = res.get("div_rate")
+        money = lambda c: self._money_text(c, div)
+        self.why_line.configure(text="Why: " + pricing.why(val, res.get("total"), money, res.get("above_ninja")))
+        stack = (state.get("ctx") or {}).get("stack") or 1
+        notes = pricing.tags(val, div, stack, res.get("above_ninja"))
+        if not notes:
+            return
+        _lbl(self.tag_row, "Price tag" + (f" for the stack of {stack}" if stack > 1 else "") + ":", T.DIM, 8, False,
+             T.GLASS2).pack(side="left")
+        for label, text in notes:
+            b = tk.Label(self.tag_row, text=f"⧉ {label}  {text}", fg=T.CYAN, bg=T.GLASS2, cursor="hand2",
+                         font=(T.FONT, 8))
+            b.pack(side="left", padx=(10, 0))
+            b.bind("<Button-1>", lambda _e, t=text, b=b, lab=label: self._copy_tag(t, b, lab))
+
+    def _copy_tag(self, text, btn, label):
+        """Copy a price note for the stash tab (one clipboard write, on your click)."""
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(text)
+        btn.configure(text=f"✓ copied {text}", fg=T.EMERALD)
+        self.app.status("Price note copied: paste it into the item's note in your premium stash tab", "ok")
+        self.after(1800, lambda: btn.winfo_exists() and btn.configure(text=f"⧉ {label}  {text}", fg=T.CYAN))
 
     def _copy(self, l, btn):
         text = trade.whisper_text(l)

@@ -694,23 +694,29 @@ def valuation(listings, rates: dict, bait: bool = True):
         return None
     pts.sort(key=lambda p: p[0])
     vals = [p[0] for p in pts]
-    kept = vals
+    kept, low, high = vals, 0, 0
     if len(vals) >= 4:
         med = statistics.median(vals)
         lo = 0 if not bait else (0.45 * statistics.median(vals[1:]) if len(vals) > 4 else 0.45 * med)
         kept = [v for v in vals if lo <= v <= 4 * med] or vals
+        if kept is not vals:
+            low, high = sum(1 for v in vals if v < lo), sum(1 for v in vals if v > 4 * med)
+    short = False
     if bait:
         realistic = statistics.median(kept[:5])
     else:                                          # bulk: the cheapest price at which BULK_QTY can be had
-        realistic, have = kept[-1], 0
+        realistic, have, short = kept[-1], 0, True
         for c, l in pts:
             if c in kept:
                 have += max(int(l.get("stock") or 1), 1)
                 if have >= BULK_QTY:
-                    realistic = c
+                    realistic, short = c, False
                     break
     return {"floor": kept[0], "realistic": realistic, "high": kept[-1],
-            "n": len(vals), "dropped": len(vals) - len(kept), "values": vals}
+            "n": len(vals), "dropped": len(vals) - len(kept), "values": vals,
+            # why: bait = too cheap to be real, troll = over 4x the median; basis = listings the median is of
+            "low_dropped": low, "high_dropped": high, "basis": min(5, len(kept)) if bait else None,
+            "bulk": not bait, "stock_short": short}
 
 
 BULK_QTY = 10            # bulk price: the cheapest price at which this many can be bought
