@@ -33,6 +33,9 @@ def _download(filename: str):
     return r.json()
 
 
+_MARKUP = re.compile(r"\[([^\]|]+)(?:\|([^\]]+))?\]")
+
+
 def _negates(variant) -> bool:
     """Does this wording show the stat's value with the sign flipped ('6% reduced X' = -6 on 'increased X')?"""
     hs = (variant or {}).get("index_handlers") or []
@@ -61,6 +64,7 @@ def build_compact(raw: dict) -> dict:
             s = (variant or {}).get("string") if isinstance(variant, dict) else None
             if not s or not ids:
                 continue
+            s = _MARKUP.sub(lambda m: m.group(2) or m.group(1), s)   # '[ElementalThorns|Elemental Thorns]' as shown
             n = norm_stat(re.sub(r"\{\d+(?::[^}]*)?\}", "#", s))
             if n:
                 tmpl.setdefault(n, [])
@@ -68,6 +72,7 @@ def build_compact(raw: dict) -> dict:
                     if sid not in tmpl[n]:
                         tmpl[n].append(sid)
                 neg, multi = _negates(variant), "\n" in s
+                aliases.setdefault(n, [])                     # [] = the game says it, the trade site has no stat
                 for suf in trade:
                     rec = aliases.setdefault(n, [])
                     if not any(a[0] == suf for a in rec):

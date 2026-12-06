@@ -34,6 +34,23 @@ def norm_stat(text: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+_SITE_TAG = re.compile(r"\s*\((?:shields|staves|maps|legacy)\)\s*$", re.I)
+
+
+def derived_norms(text: str) -> list:
+    """Item wordings of a trade stat that differ only in a fixed way: the site's '(Shields)' tag is not on the item,
+    a granted skill reads 'Grants Level 20 X Skill', a support 'Supported by Level 3 X' (no 'Support')."""
+    n = norm_stat(text)
+    out = []
+    if _SITE_TAG.search(text or ""):
+        out.append(norm_stat(_SITE_TAG.sub("", text)))
+    if n.startswith("grants ") and not n.endswith(" skill"):
+        out.append(n + " skill")
+    if "supported by level #" in n and n.endswith(" support"):
+        out.append(n[:-len(" support")])
+    return [d for d in out if d and d != n]
+
+
 def words(norm: str):
     return [w for w in norm.replace("#", " ").split() if len(w) >= 3 and w not in _STOP]
 
@@ -97,6 +114,7 @@ class StatIndex:
         self.word_index = {}
         self.by_suffix = {}                  # 'stat_123' -> trade entries of every group (explicit, implicit ...)
         self.aliases = {}                    # game wording (normalised) -> [[suffix, negate, multi-line]]
+        self.derived = {}                    # how the item words a trade stat when no exact text exists (derived_norms)
         for raw in stat_db or []:
             text = raw.get("text") or ""
             if not raw.get("id") or not text:
@@ -110,6 +128,8 @@ class StatIndex:
             self.entries.append(e)
             self.by_id[e["id"]] = e
             self.exact.setdefault(n, []).append(e)
+            for d in derived_norms(text):
+                self.derived.setdefault(d, []).append(e)
             if "." in e["id"]:
                 self.by_suffix.setdefault(e["id"].split(".", 1)[1], []).append(e)
             if e["group"] not in ("Pseudo", "Monster"):
@@ -232,6 +252,13 @@ class StatIndex:
         '-20% to amount of ...' is 'Prevent +#% of ...', a stat may wrap over several lines."""
         self.aliases = aliases or {}
 
+    def not_on_trade(self, line: str) -> bool:
+        """The game's own wording with no trade stat behind it ('Has one socket of each colour'): not searchable,
+        so no guess and no 'could not read'."""
+        s, _ = strip_alt_range(clean_line(line))
+        n = norm_stat(s)
+        return bool(n) and self.aliases.get(n) == [] and n not in self.exact and n not in self.derived
+
     def _alias(self, norm: str, multiline: bool):
         recs = [a for a in self.aliases.get(norm) or () if not multiline or a[2]]
         cands = [e for a in recs for e in self.by_suffix.get(a[0], ())]
@@ -252,6 +279,8 @@ class StatIndex:
         if entries and multiline and not any("\n" in e["text"] for e in entries):
             entries = None
         score, approx, negmap, alias = 1.0, False, {}, False
+        if not entries:
+            entries = [e for e in self.derived.get(n) or () if not multiline or "\n" in e["text"]] or None
         if not entries:
             entries, negmap = self._alias(n, multiline)
             alias = bool(entries)

@@ -241,13 +241,17 @@ class Engine:
         item = {**item, "category": cat}
         ctx = itemtext.to_ctx(p)
 
-        matched, unmatched = [], []
-        mods, skip = p["mods"], 0
+        matched, unmatched, unsearchable = [], [], []
+        mods, skip, in_reminder = p["mods"], 0, False
         for i, mod in enumerate(mods):
             if skip:
                 skip -= 1
                 continue
-            if mod["kind"] == "crucible" or is_reminder(mod["text"]):
+            t = mod["text"].strip()
+            if in_reminder or (t.startswith("(") and not t.endswith(")")):   # reminder text over several lines
+                in_reminder = not t.endswith(")")
+                continue
+            if mod["kind"] == "crucible" or is_reminder(t):
                 continue
             c = MatchCtx(p["is_weapon"], p["is_armour"], KIND_BLOCK.get(mod["kind"], "explicit"))
             m = None
@@ -258,6 +262,9 @@ class Engine:
                     if m:
                         skip = k - 1
                         break
+            if not m and self.stat_idx.not_on_trade(mod["text"]):
+                unsearchable.append(mod["text"])
+                continue
             m = m or self.stat_idx.match(mod["text"], c)
             if m:
                 m["line_index"] = i
@@ -292,6 +299,7 @@ class Engine:
         state = {"item": item, "parsed": p, "rarity": rarity, "display_name": display, "base_line": base_line,
                 "ctx": ctx, "props": itemtext.display_props(p), "rows": rows, "chips": chips,
                 "matched": matched, "unmatched": unmatched, "unmatched_info": unmatched_info,
+                "unsearchable": unsearchable,
                 "category": cat, "ninja": None, "result": None, "league": self.league,
                 "corrupted": True if "corrupted" in p["flags"] else (False if cat == "gems" else None),
                 "online": True,

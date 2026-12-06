@@ -104,6 +104,43 @@ class Matching(unittest.TestCase):
         self.assertIsNone(self.idx.match("15% less Damage taken", fuzzy=False))
 
 
+class Derived(unittest.TestCase):
+    def setUp(self):
+        db = STATS + [
+            {"id": "explicit.stat_block", "text": "+#% Chance to Block (Shields)", "group": "Explicit"},
+            {"id": "explicit.effect_ge", "text": "Socketed Gems are Supported by Level # Greater Spell Echo Support",
+             "group": "Explicit"},
+            {"id": "explicit.effect_ice", "text": "Grants Level # Icestorm", "group": "Explicit"},
+            {"id": "explicit.stat_thorns", "text": "Rare Monsters have Elemental Thorns reflecting # Elemental Damage",
+             "group": "Explicit"},
+            {"id": "explicit.stat_leech", "text": "#% of Damage Leeched as Life", "group": "Explicit"}]
+        tr = TRANSLATIONS + [
+            {"ids": ["thorns"], "trade_stats": [{"id": "explicit.stat_thorns"}],
+             "English": [{"string": "Rare Monsters have [ElementalThorns|Elemental Thorns] reflecting {0} Elemental "
+                                    "Damage", "index_handlers": [[]]}]},
+            {"ids": ["sockets"], "English": [{"string": "Has one socket of each colour", "index_handlers": []}]},
+            {"ids": ["spell_leech"], "English": [{"string": "{0}% of Spell Damage Leeched as Life",
+                                                  "index_handlers": [[]]}]}]
+        self.idx = StatIndex(db)
+        self.idx.set_aliases(gamedata.build_compact({"stat_translations": tr})["aliases"])
+
+    def test_site_tag_skill_and_support_wordings(self):
+        self.assertEqual(self.idx.match("+6% Chance to Block", fuzzy=False)["id"], "explicit.stat_block")
+        self.assertEqual(self.idx.match("Socketed Gems are Supported by Level 1 Greater Spell Echo",
+                                        fuzzy=False)["id"], "explicit.effect_ge")
+        self.assertEqual(self.idx.match("Grants Level 1 Icestorm Skill", fuzzy=False)["id"], "explicit.effect_ice")
+
+    def test_markup_resolved(self):
+        m = self.idx.match("Rare Monsters have Elemental Thorns reflecting 1200 Elemental Damage", fuzzy=False)
+        self.assertEqual((m["id"], m["value"]), ("explicit.stat_thorns", 1200))
+
+    def test_known_without_trade_stat_is_not_guessed(self):
+        self.assertTrue(self.idx.not_on_trade("Has one socket of each colour"))
+        self.assertTrue(self.idx.not_on_trade("1% of Spell Damage Leeched as Life"))     # fuzzy would say 'Damage'
+        self.assertFalse(self.idx.not_on_trade("5% reduced Movement Speed"))
+        self.assertFalse(self.idx.not_on_trade("Some line nobody knows"))
+
+
 class Parsing(unittest.TestCase):
     def test_unscalable_marker_and_corpse_level(self):
         p = itemtext.parse("Item Class: Corpses\nRarity: Normal\nPerfect Forest Warrior\n--------\n"
@@ -145,6 +182,22 @@ class EngineRows(unittest.TestCase):
         from shrimp.ui.tab_price import render_text
         self.assertEqual(render_text(ms), "5% reduced Movement Speed")
         self.assertEqual(render_text({"text": "+#% to Fire Resistance", "value": -10}), "-10% to Fire Resistance")
+
+    def test_wrapped_reminder_and_unsearchable_lines(self):
+        self.eng.stat_idx.set_aliases(gamedata.build_compact({"stat_translations": TRANSLATIONS + [
+            {"ids": ["sockets"], "English": [{"string": "Has one socket of each colour", "index_handlers": []}]}]})
+            ["aliases"])
+        text = ("Item Class: Shields\nRarity: Unique\nLioneye's Remorse\nPinnacle Tower Shield\n--------\n"
+                "Item Level: 80\n--------\n"
+                "12% increased Movement Speed\n"
+                "(Reminder text that wraps\nover a second line about Fire Resistance)\n"
+                "Has one socket of each colour\n")
+        p = itemtext.parse(text)
+        item, how = self.eng.item_idx.resolve(p)
+        st = self.eng.build_state(p, item, how)
+        self.assertEqual(st["unmatched"], [])
+        self.assertEqual(st["unsearchable"], ["Has one socket of each colour"])
+        self.assertEqual([r["id"] for r in st["rows"] if r.get("kind") == "stat"], ["explicit.stat_ms"])
 
 
 if __name__ == "__main__":

@@ -1039,6 +1039,10 @@ class PriceTab(tk.Frame):
 
     def _unmatched_block(self, state):
         info = state.get("unmatched_info") or []
+        quiet = state.get("unsearchable") or []
+        if quiet:
+            _lbl(self.filters, "Not searchable on the trade site: " + "; ".join(q[:60] for q in quiet[:6]),
+                 T.MUTED, 8, wraplength=520, justify="left").pack(anchor="w", pady=(10, 0))
         if not info:
             return
         section_label(self.filters, "Could not read \u2014 tap the right modifier", T.AMBER).pack(fill="x", pady=(12, 3))
