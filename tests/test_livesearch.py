@@ -25,13 +25,21 @@ def filt(body, group):
 
 
 class Builders(unittest.TestCase):
+    def test_atlas_drops_is_the_map_bonus_filter(self):
+        """3.30 maps read "Atlas Drops: +58%"; the site calls that filter map_bonus. A map_iiq minimum found no maps."""
+        self.assertEqual(LS.REGEX_MINS["quantity"], "map_bonus")
+        self.assertEqual(LS.MAP_PROPS[0], ("map_bonus", "Atlas Drops"))
+        old = filt(LS.map_query(props={"map_iiq": 70}), "map_filters")          # a search saved before the fix
+        self.assertEqual(old, {"map_bonus": {"min": 70}})
+
     def test_map_query(self):
-        b = LS.map_query(("16", "17"), {"map_iiq": "80", "map_iir": ""}, {"pseudo.pseudo_map_more_map_drops": 50},
+        b = LS.map_query(("16", "17"), {"map_bonus": "80", "map_iir": ""}, {"pseudo.pseudo_map_more_map_drops": 50},
                          want=["explicit.stat_rare"], avoid=["explicit.stat_reflect"], blighted="no", corrupted=True)
         self.assertEqual(filt(b, "type_filters")["category"], {"option": "map"})
         mf = filt(b, "map_filters")
         self.assertEqual(mf["map_tier"], {"min": 16, "max": 17})
-        self.assertEqual(mf["map_iiq"], {"min": 80})
+        self.assertEqual(mf["map_bonus"], {"min": 80})
+        self.assertNotIn("map_iiq", mf)         # maps have no Item Quantity in 3.30: it found nothing
         self.assertNotIn("map_iir", mf)                                     # empty field = no filter
         self.assertEqual(mf["map_blighted"], {"option": "false"})
         self.assertEqual(filt(b, "misc_filters")["corrupted"], {"option": "true"})
@@ -112,7 +120,7 @@ class FromRegex(unittest.TestCase):
         want, avoid, want_all, props, missing = LS.from_regex(sel, idx.entries)
         self.assertEqual(sorted(want), ["explicit.stat_1715784068", "explicit.stat_rare"])   # explicit before implicit
         self.assertEqual(avoid, ["explicit.stat_reflect"])
-        self.assertEqual(props, {"map_iiq": 80})
+        self.assertEqual(props, {"map_bonus": 80})
         self.assertEqual(missing, ["Area has patches of something new"])     # reported, never guessed
 
     def test_regex_delirious_range_reaches_the_search(self):
@@ -399,7 +407,7 @@ class Tab(unittest.TestCase):
     def test_map_view_builds_and_saves(self):
         self.tab._vars["tier_min"].set("17")
         self.tab._vars["tier_max"].set("17")
-        self.tab._vars["map_iiq"].set("100")
+        self.tab._vars["map_bonus"].set("100")
         self.tab._vars["pseudo.pseudo_map_more_map_drops"].set("60")
         self.tab._vars["price"].set("5")
         body = self.tab._map_body()

@@ -132,7 +132,7 @@ class LiveTab(tk.Frame):
         row = tk.Frame(c, bg=T.GLASS2)
         row.pack(fill="x", pady=(6, 0))
         for key, label in LS.MAP_PROPS:
-            self._entry(row, key, label.replace("Item ", "") + " ≥", 4, "%")
+            self._entry(row, key, {"Atlas Drops": "Atlas drops"}.get(label, label.replace("Item ", "")) + " ≥", 4, "%")
         known = self._known_stats()
         shown = [(sid, label) for sid, label in LS.MAP_DROPS if known is None or sid in known]
         for i, (sid, label) in enumerate(shown):

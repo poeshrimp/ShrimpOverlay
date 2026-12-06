@@ -25,7 +25,9 @@ PATH = os.path.join(TMP, "livesearches.json")
 CURRENCIES = (("equiv", "chaos equivalent"), ("chaos", "chaos"), ("divine", "divine"))
 STATUSES = (("online", "online"), ("securable", "instant buyout"), ("available", "online + away"))
 
-MAP_PROPS = (("map_iiq", "Item Quantity"), ("map_iir", "Item Rarity"), ("map_packsize", "Pack Size"))
+# 3.30 maps have no Item Quantity: their "Atlas Drops: +58%" is the site's map filter "map_bonus" (checked against
+# the site's filter list; a map_iiq minimum found no maps at all)
+MAP_PROPS = (("map_bonus", "Atlas Drops"), ("map_iir", "Item Rarity"), ("map_packsize", "Pack Size"))
 # a map's "atlas drops" and delirium, as the trade site's stats (checked against the catalogue before use)
 MAP_DROPS = (("pseudo.pseudo_map_more_map_drops", "More Maps"),
              ("pseudo.pseudo_map_more_currency_drops", "More Currency"),
@@ -38,7 +40,7 @@ REWARD_PREFIX = "explicit.delirium_reward_"           # "Delirium Reward Type: C
 ORIGINATOR = "implicit.stat_2696470877"              # "Area is Influenced by the Originator's Memories"
 SPECIALS = (("", "any map"), ("originator", "Originator (T16.5)"), ("no_originator", "not Originator"),
             ("nightmare", "Nightmare Map"))
-REGEX_MINS = {"quantity": "map_iiq", "rarity": "map_iir", "pack": "map_packsize"}   # Regex tab -> map filters
+REGEX_MINS = {"quantity": "map_bonus", "rarity": "map_iir", "pack": "map_packsize"}   # Regex tab -> map filters
 JEWEL_KINDS = (("jewel", "Any jewel"), ("jewel.base", "Regular jewel"), ("jewel.abyss", "Abyss jewel"),
                ("jewel.cluster", "Cluster jewel"))
 LIVE_LIMIT = 20                     # the trade site runs about this many live searches at once (per account)
@@ -108,7 +110,7 @@ def add_stats(body, mins=None, want=(), avoid=(), want_all=True):
 
 def map_query(tier=(None, None), props=None, drops=None, want=(), avoid=(), want_all=True, blighted="",
               corrupted=None, status="online", delirious=(None, None), reward=None, special=""):
-    """Maps: tier range, quantity / rarity / pack size minimums (`props`: {"map_iiq": 80}), atlas-drop minimums
+    """Maps: tier range, quantity / rarity / pack size minimums (`props`: {"map_bonus": 80}; "Atlas Drops"), atlas-drop minimums
     (`drops`: {stat id: min}), modifiers wanted / avoided (stat ids). blighted: '' / 'blighted' / 'uber' / 'no'.
     delirious: (min, max) %; reward: a "Delirium Reward Type" stat id; special: one of SPECIALS."""
     b = _body(status)
@@ -125,6 +127,7 @@ def map_query(tier=(None, None), props=None, drops=None, want=(), avoid=(), want
         if not _range(delirious):
             delirious = rng
     for key, v in props.items():
+        key = "map_bonus" if key == "map_iiq" else key    # older saved searches: maps have no Item Quantity now
         n = _num(v)
         if n:
             mf[key] = {"min": n}

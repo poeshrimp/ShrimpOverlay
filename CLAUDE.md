@@ -46,7 +46,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   `tools/build_atlas_tree.py`; `allocate` greedy paths, `plan` = a full 150-point tree, `connected` after a node is dropped); `atlas_guide.py` Atlas tab
   strategies (24 mechanics, 65 strategies incl. niche, written from linked guides; `tree_for` / `choices_for`; `best_maps` scores
   divcards' map ratings / tags);
-  `livesearch.py` live searches (query builders for maps /
+  `livesearch.py` live searches (query builders for maps (Atlas Drops = the site's map filter `map_bonus`; 3.30 maps have no Item Quantity, a `map_iiq` minimum found nothing) /
   warrants / jewels / a price check, `Store` of saved ones, `open_live` = one POST then the browser opens the "/live" page, or the plain page with `live=False`;
   `scan_warrant` / `mod_stars` warrant market scan (stars = commoner on the dearest instant buyouts under `SCAN_CAP_DIV` than on the
   cheapest; `ScanCache` a day); `jewel_mods` from `assets/data/jewel_mods.json` (`tools/build_jewel_mods.py`, RePoE + trade stats);

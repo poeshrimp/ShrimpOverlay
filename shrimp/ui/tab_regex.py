@@ -1,4 +1,4 @@
-"""Map regex tab: click map modifiers to mark them "never run" (red) or "want" (green), set minimum quantity /
+"""Map regex tab: click map modifiers to mark them "never run" (red) or "want" (green), set minimum Atlas Drops /
 rarity / pack size, copy the string into the stash or map device search box. Presets are kept in the config.
 The model (tokens, building, saving) is shrimp/mapregex.py; this file is only the controls."""
 from __future__ import annotations
@@ -129,7 +129,7 @@ class RegexTab(tk.Frame):
         opts.pack(fill="x", padx=12, pady=(4, 2))
         self.min_vars = {}
         for key, label, _frag in mapregex.PROPERTIES:
-            _lbl(opts, {"pack": "Pack size"}.get(key, label.split()[-1]) + " ≥", T.MUTED, 8).pack(side="left")
+            _lbl(opts, {"pack": "Pack size", "quantity": "Atlas drops"}.get(key, label.split()[-1]) + " ≥", T.MUTED, 8).pack(side="left")
             v = tk.StringVar(value=str(self.sel.mins.get(key, "")))
             e = make_entry(opts, v, width=4, justify="center")
             e.pack(side="left", padx=(4, 1), ipady=2)
