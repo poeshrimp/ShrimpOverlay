@@ -24,7 +24,9 @@ SEARCHDB_PATH = os.path.join(TMP, "searches.sqlite")
 RARITY_KEY = {"divination card": "card", "quest item": "normal"}
 # priced as a whole: their lines are what the item is, not rolls to search for
 WHOLE_ITEM = ("gems", "cards", "currency", "itemised monsters", "itemised corpse")
-UNDER_NINJA = 0.5        # whisper-only listings under this much of poe.ninja: price-fixing, poe.ninja's price is shown
+UNDER_NINJA = 0.5
+# item categories whose white (Normal) copies are crafting bases, searched as white items only
+WHITE_BASES = ("weapons", "armour", "accessories", "jewels")        # whisper-only listings under this much of poe.ninja: price-fixing, poe.ninja's price is shown
 KIND_BLOCK = {"implicit": "implicit", "enchant": "enchant", "crafted": "crafted", "fractured": "fractured",
               "veiled": "veiled"}
 
@@ -592,6 +594,8 @@ class Engine:
         # Everything that is not a unique / gem / currency / card is searched by category + "non-unique" rarity.
         craftable = cat not in WHOLE_ITEM and not item.get("unique")
         rarity = "nonunique" if craftable and state["rarity"] in ("normal", "magic", "rare") else None
+        if craftable and state["rarity"] == "normal" and item.get("category") in WHITE_BASES:
+            rarity = "normal"            # a white base is bought to craft on: a rare / fractured one is another item
         chips = state["chips"]
         rows = self._active_rows(state)
         n_mods = len(rows)
@@ -613,6 +617,7 @@ class Engine:
         res["n_filters"] = n_mods
         res["collapsed"] = bool(opts.get("collapse"))
         res["instant"] = opts["status"] == "securable"
+        res["rarity"] = rarity
         res["listed_within"] = opts.get("indexed")
         return self._finish(res, rates, stage, state)
 

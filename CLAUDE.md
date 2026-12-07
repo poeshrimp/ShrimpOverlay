@@ -68,7 +68,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 ## Rules that matter
 * **Honest prices.** Never show a price for a different search than the one the user set up. No silent dropping of ticked modifiers
   (an earlier "base only" fallback was the root cause of wrong prices). Label relaxed searches; say what was searched (`_scope_text`).
-* Non-unique items are searched by **trade category + "nonunique" rarity** (the usual default), exact base only via the "Exact base" chip.
+* Non-unique items are searched by **trade category + "nonunique" rarity** (the usual default), exact base only via the "Exact base" chip. A white (Normal) weapon / armour / accessory / jewel is a crafting base: searched as "normal" rarity (`engine.WHITE_BASES`; rare and fractured bricked copies are other items), and a white cluster jewel's passive count is exact (`filters._cluster_rules(white=True)`; a rare one keeps "this many or fewer").
 * Do not invent data (icons, prices, drop sources). Real graphics come from the CDN; placeholders are neutral tiles.
 * Glass / theme: `theme.configure(glass, theme)` runs in `shrimp_overlay.main` BEFORE other UI imports (gfx copies colours at import).
   Glass palette = black base (`T.GLASS`), which DWM replaces with the blurred backdrop (`winutil.enable_glass`: acrylic

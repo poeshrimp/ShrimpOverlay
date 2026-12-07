@@ -842,9 +842,10 @@ class PriceTab(tk.Frame):
             unid_on = any(c["key"] == "unidentified" and c["enabled"] for c in state.get("chips") or ())
             what = f"{'unidentified ' if unid_on else ''}{pick}"
         elif res.get("scope") == "category":
-            what = f"any non-unique {p.get('item_class') or 'item'}"
+            what = f"any {'white' if res.get('rarity') == 'normal' else 'non-unique'} {p.get('item_class') or 'item'}"
         else:
-            what = f"base type {state['item'].get('type') or state['display_name']}"
+            what = (f"{'white ' if res.get('rarity') == 'normal' else ''}base type "
+                    f"{state['item'].get('type') or state['display_name']}")
         text = f"Searched: {what}  \u00b7  {mods}"
         if state.get("how") == "viscera tier":
             text += "  \u00b7  Lesser / Greater are one type on the site: the modifier's roll tells them apart"

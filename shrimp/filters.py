@@ -338,7 +338,7 @@ def item_rules(rows, item, parsed, rarity):
         for r in stats:                                   # the aura modifiers carry the price, not the % life / mana
             r["enabled"] = "while affected by" in (r.get("text") or "").lower()
     if base.endswith("Cluster Jewel") and not is_u:
-        _cluster_rules(rows)
+        _cluster_rules(rows, white=rarity == "normal")
     if cls == "maps":
         for r in rows:                                    # a map is priced by its tier (and blight), not its mods
             if r["kind"] in ("stat", "pseudo"):
@@ -356,8 +356,10 @@ def norm_text(t):
     return re.sub(r"[+%]", "", t)
 
 
-def _cluster_rules(rows):
-    """Cluster jewels: the enchant (what the small passives grant), the passive count, sockets and the notables."""
+def _cluster_rules(rows, white=False):
+    """Cluster jewels: the enchant (what the small passives grant), the passive count, sockets and the notables.
+    white: a Normal one is a crafting base and its passive count is the base itself (a 12-passive large with 2
+    sockets is not an 8-passive one): searched exactly, not "this many or fewer"."""
     for r in rows:
         if r["kind"] == "pseudo":
             r["enabled"] = False
@@ -367,6 +369,8 @@ def _cluster_rules(rows):
         t = (r.get("text") or "").lower()
         if t.startswith("adds # passive skills"):
             r["enabled"], r["min"], r["min_default"], r["max"] = True, None, None, r["value"]   # fewer = better
+            if white:
+                r["min"] = r["min_default"] = r["value"]
         elif t.startswith("added small passive skills grant:") or "|" in (r.get("id") or ""):
             r["enabled"] = True
         elif "added passive skills are jewel sockets" in t or "added passive skill is a jewel socket" in t:

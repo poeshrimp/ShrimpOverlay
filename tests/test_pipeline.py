@@ -288,6 +288,34 @@ class SearchPipeline(unittest.TestCase):
     def stat_ids(self, body):
         return [f["id"] for g in body["query"]["stats"] for f in g["filters"]]
 
+    def test_white_cluster_jewel_is_searched_as_a_white_base_with_its_exact_passive_count(self):
+        """A white 12-passive Large Cluster Jewel was priced 5c (it sells for 20c): 8-12 passive jewels and rare /
+        fractured bricked ones were in the search."""
+        from shrimp import items
+        from shrimp.statmatch import StatIndex
+        self.eng.stat_idx = StatIndex([
+            {"id": "enchant.stat_count", "text": "Adds # Passive Skills", "group": "Enchant"},
+            {"id": "enchant.stat_sockets", "text": "# Added Passive Skills are Jewel Sockets", "group": "Enchant"}])
+        self.eng.item_idx = items.ItemIndex([{"text": "Large Cluster Jewel", "name": "", "type": "Large Cluster Jewel",
+                                              "unique": False, "category": "jewels", "disc": None}])
+        text = "\n".join(["Item Class: Jewels", "Rarity: Normal", "Large Cluster Jewel", "--------", "Item Level: 84",
+                          "--------", "Adds 12 Passive Skills (enchant)",
+                          "2 Added Passive Skills are Jewel Sockets (enchant)", "--------",
+                          "Place into an allocated Large Jewel Socket on the Passive Skill Tree.", ""])
+        st = self.state(text)
+        count = next(r for r in st["rows"] if r.get("id") == "enchant.stat_count")
+        self.assertEqual((count["enabled"], count["min"], count["max"]), (True, 12, 12))
+        res = self.eng._search(st)
+        q = self.bodies[0]["query"]
+        self.assertEqual(q["filters"]["type_filters"]["filters"]["rarity"]["option"], "normal")
+        self.assertEqual(res["rarity"], "normal")
+        rare = self.state(text.replace("Rarity: Normal", "Rarity: Rare\nCrimson Spiral"))
+        count = next(r for r in rare["rows"] if r.get("id") == "enchant.stat_count")
+        self.assertEqual((count["min"], count["max"]), (None, 12))         # a finished one: fewer passives is better
+        self.eng._search(rare)
+        self.assertEqual(self.bodies[-1]["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
+                         "nonunique")
+
     def test_corrupted_unique_implicit_is_part_of_the_search(self):
         st = self.state(BISCO)
         row = next(r for r in st["rows"] if r["kind"] == "stat")
