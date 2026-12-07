@@ -95,6 +95,35 @@ class Resolve(unittest.TestCase):
             {"type": "Kinetic Blast", "text": "Kinetic Blast of Clustering", "disc": "alt_x"}]}]})[0]["disc"], "alt_x")
 
 
+class OriginatorMap(unittest.TestCase):
+    """An Originator map (T16.5) is priced as one: its implicit stays ticked, every other map modifier does not."""
+
+    def rows(self):
+        return [{"kind": "stat", "id": "implicit.stat_2696470877", "enabled": False,
+                 "text": "Area is Influenced by the Originator's Memories"},
+                {"kind": "stat", "id": "explicit.stat_hexproof", "enabled": True, "text": "Monsters are Hexproof"}]
+
+    def test_implicit_ticked(self):
+        from shrimp.filters import item_rules
+        rows = item_rules(self.rows(), {"type": "Map", "unique": False}, {"item_class": "Maps"}, "rare")
+        self.assertEqual([r["enabled"] for r in rows], [True, False])
+
+    def test_keeps_the_originator_art(self):
+        from shrimp import engine
+        art = "https://web.poecdn.com/gen/image/x/y/Map.png?mm=1"
+        state = {"category": "maps", "rows": self.rows(), "ctx": {"map_tier": 16}, "item": {"type": "Map"}}
+        eng = engine.Engine.__new__(engine.Engine)
+        eng._icon_source = lambda st, hit: art
+        orig = engine.gameicons.is_originator
+        engine.gameicons.is_originator = lambda u: True
+        try:
+            self.assertEqual(eng._icon_for(state, None), art)
+            state["rows"] = self.rows()[1:]                    # a plain map: never the Originator picture
+            self.assertNotEqual(eng._icon_for(state, None), art)
+        finally:
+            engine.gameicons.is_originator = orig
+
+
 class Chips(unittest.TestCase):
     def chips(self, name, item=None):
         p = parse(name)

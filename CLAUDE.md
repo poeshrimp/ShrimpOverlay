@@ -106,7 +106,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   Atlas strategies come from public guides, not our own testing; the map ratings are Maps of Exile's (the map itself).
   The atlas tree file must be rebuilt when a league changes the tree.
   Strongbox-filled and calcified special maps are not in the regex data: their exact item text is still unknown.
-  How a copied Originator-influenced map reads is unknown: such a map is shown with the plain art of its tier.
+  An Originator map is told by its implicit "Area is Influenced by the Originator's Memories" (`filters.is_originator_row`): kept ticked when every other map modifier is not, and the map keeps the Originator art (`engine._originator`); the copied text was assumed, not yet seen from the game.
 * Your trades (`sales.py`) follow the trade site's whisper format and the log's "Trade accepted." / joined lines; not yet
   seen on a real log with trades.
 * Fontin is not bundled (licence unclear); it is picked up automatically if installed or dropped into `assets/fonts`.

@@ -13,7 +13,7 @@ import time
 
 from . import clipboard, gameicons, historydb, itemtext, items, learning, pace, trade, winutil
 from .config import TMP, log
-from .filters import build_chips, build_filters, compute_equipment_filters, item_rules, or_ids
+from .filters import build_chips, build_filters, compute_equipment_filters, is_originator_row, item_rules, or_ids
 from .icons import card_art_url, card_icon, is_card_icon, normalize, set_card_icon
 from .ninja import NinjaStore
 from .statmatch import (MatchCtx, StatIndex, clean_line, extract_numbers, merge_hybrids, resolve_duplicates,
@@ -402,11 +402,16 @@ class Engine:
 
     def _icon_for(self, state, hit):
         url = self._icon_source(state, hit)
-        if url and state.get("category") == "maps" and gameicons.is_originator(url):
-            # the trade site's and poe.ninja's "Map (Tier N)" pictures are the Originator art: a map gets the plain
-            # art of its tier (assets/data/map_icons.json; how a copied Originator map reads is not known yet)
+        if url and state.get("category") == "maps" and gameicons.is_originator(url) and not self._originator(state):
+            # the trade site's and poe.ninja's "Map (Tier N)" pictures are the Originator art: a plain map gets the
+            # plain art of its tier (assets/data/map_icons.json); an Originator map keeps it
             url = gameicons.map_tier(None, (state.get("ctx") or {}).get("map_tier"))
         return url
+
+    @staticmethod
+    def _originator(state):
+        """The map carries the Originator implicit ("Area is Influenced by the Originator's Memories")."""
+        return any(is_originator_row(r) for r in state.get("rows") or ())
 
     def _icon_source(self, state, hit):
         item = state["item"]

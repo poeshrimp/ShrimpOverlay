@@ -342,12 +342,19 @@ def item_rules(rows, item, parsed, rarity):
     if cls == "maps":
         for r in rows:                                    # a map is priced by its tier (and blight), not its mods
             if r["kind"] in ("stat", "pseudo"):
-                r["enabled"] = False
+                r["enabled"] = is_originator_row(r)       # an Originator map (T16.5) is another, dearer map
     if cls in ("expedition logbooks", "contracts", "blueprints") or base in ("Expedition Logbook",):
         for r in rows:                                    # priced by area level / job, the flavour lines are noise
             if r["kind"] in ("stat", "pseudo"):
                 r["enabled"] = False
     return rows
+
+
+ORIGINATOR_STAT = "implicit.stat_2696470877"     # "Area is Influenced by the Originator's Memories"
+
+
+def is_originator_row(r):
+    return r.get("id") == ORIGINATOR_STAT or "originator's memories" in (r.get("text") or "").lower()
 
 
 def norm_text(t):
