@@ -99,7 +99,8 @@ DEFAULT_CONFIG = {
                {"key": "", "command": "/invite {last}"}, {"key": "", "command": "/tradewith {last}"},
                {"key": "", "command": "@{last} thanks, good luck!"}, {"key": "", "command": "/exit"}],
     "theme": "gold",             # accent colours: gold / frost / ember / silver (ui/theme.py THEMES)
-    "ui_scale": 1.0,             # text and control size: 0.9 / 1.0 / 1.1 / 1.25 / 1.5
+    "ui_scale": 1.0,             # text and control size, 0.9 - 2.5, on top of Windows' display scale
+    "display_scale": 1.0,        # Windows' display scale the saved window size belongs to (ui.app.follow_display)
     "glass": True,               # frosted-glass window (Windows 10 1803+ / 11 with transparency effects on)
     "glass_darkness": 0.80,      # 0.4 (clear) .. 0.97 (nearly solid)
     "instant_only": True,        # price checks read instant buyouts only (whisper prices can be price-fixed)

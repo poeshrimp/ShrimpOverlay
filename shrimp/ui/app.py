@@ -25,6 +25,22 @@ TABS = [("price", "Price check"), ("economy", "Economy"), ("trends", "Trends"), 
 LEVEL_COLORS = {"ok": T.EMERALD, "busy": T.GOLD, "error": T.CORAL, "info": T.MUTED}
 
 
+def follow_display(cfg, display):
+    """The saved window size is in screen pixels: when Windows' display scale is not the one it was saved under
+    (first start with this rule: 1.0), it grows / shrinks with everything else. -> True when it changed."""
+    old = float(cfg.get("display_scale") or 1.0)
+    if abs(old - display) < 0.01:
+        return False
+    if cfg.get("win_w") and cfg.get("win_h"):
+        cfg["win_w"], cfg["win_h"] = int(cfg["win_w"] * display / old), int(cfg["win_h"] * display / old)
+    cfg["display_scale"] = display
+    try:
+        save_config(cfg)
+    except Exception:
+        pass
+    return True
+
+
 def glass_tint(cfg):
     """0xAABBGGRR for the frosted backdrop: the theme's near-black (warm under gold) whose alpha follows
     Settings > Glass darkness."""
@@ -51,8 +67,9 @@ class App:
             except tk.TclError:
                 pass
         self.root.configure(bg=T.EDGE)
-        T.set_scale(cfg.get("ui_scale", 1.0))
-        self.root.tk.call("tk", "scaling", 96 / 72 * T.SCALE)   # deterministic layout at any DPI; text follows UI scale
+        T.set_scale(cfg.get("ui_scale", 1.0), winutil.display_scale())
+        follow_display(cfg, T.DISPLAY)
+        self.root.tk.call("tk", "scaling", 96 / 72 * T.SCALE)   # UI scale x Windows' display scale, the same on any PC
         self._setup_ttk()
         self.visible = True
         self.locked = False

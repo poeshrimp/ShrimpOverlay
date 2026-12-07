@@ -63,7 +63,44 @@ class Scale(unittest.TestCase):
         T.set_scale("nonsense")
         self.assertEqual(T.SCALE, 1.0)
         T.set_scale(9)
-        self.assertEqual(T.SCALE, 2.0)
+        self.assertEqual(T.SCALE, 2.5)
+
+    def test_windows_display_scale_multiplies(self):
+        """A 4K screen at Windows' 150%: the overlay was drawn at the 100% size (the app is DPI-aware, so Windows
+        does not enlarge it). Now the UI scale sits on top of Windows' own."""
+        T.set_scale(1.0, 1.5)
+        self.assertEqual((T.SCALE, T.DISPLAY, T.px(20)), (1.5, 1.5, 30))
+        T.set_scale(2.5, 2.0)
+        self.assertEqual(T.SCALE, 5.0)
+        T.set_scale(1.0, "?")
+        self.assertEqual(T.SCALE, 1.0)
+        T.set_scale(1.0, 0.5)                                 # never under Windows' 100%
+        self.assertEqual(T.SCALE, 1.0)
+
+    def test_saved_window_follows_a_new_display_scale(self):
+        from shrimp.ui import app as A
+        saved, orig = [], A.save_config
+        A.save_config = lambda c: saved.append(dict(c))
+        try:
+            cfg = {"win_w": 600, "win_h": 800}                   # saved before this rule: at 1.0
+            self.assertTrue(A.follow_display(cfg, 1.5))
+            self.assertEqual((cfg["win_w"], cfg["win_h"], cfg["display_scale"]), (900, 1200, 1.5))
+            self.assertFalse(A.follow_display(cfg, 1.5))         # the next start: nothing changes
+            self.assertEqual(len(saved), 1)
+            fresh = {"win_w": 0, "win_h": 0}
+            A.follow_display(fresh, 2.0)
+            self.assertEqual((fresh["win_w"], fresh["display_scale"]), (0, 2.0))   # unset size: the default, scaled by px()
+        finally:
+            A.save_config = orig
+
+    def test_display_scale_is_1_off_windows(self):
+        import _isolate
+        from shrimp import winutil
+        real = _isolate._real_display_scale()
+        if not winutil.IS_WIN:
+            self.assertEqual(real, 1.0)
+        else:
+            self.assertTrue(1.0 <= real <= 4.0)
 
     def test_controls_follow_the_scale(self):
         import tkinter as tk
@@ -79,7 +116,7 @@ class Scale(unittest.TestCase):
 
     def test_label(self):
         from shrimp.ui.tab_misc import scale_label
-        self.assertEqual([scale_label(v) for v in T.SCALES], ["90%", "100%", "110%", "125%", "150%"])
+        self.assertEqual([scale_label(v) for v in T.SCALES], ["90%", "100%", "110%", "125%", "150%", "175%", "200%", "250%"])
         self.assertEqual(scale_label(None), "100%")
 
 

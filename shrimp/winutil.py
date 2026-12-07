@@ -35,6 +35,24 @@ def enable_dpi_awareness() -> str:
             return "unaware"
 
 
+def display_scale() -> float:
+    """Windows' display scale (Settings > Display: 150% on most 4K screens) -> 1.5. The app is DPI-aware, so
+    Windows does not enlarge it: without this, text stayed at the 100% size on a 4K screen. 1.0 off Windows."""
+    if not IS_WIN:
+        return 1.0
+    dpi = 0
+    try:
+        dpi = int(_user32.GetDpiForSystem())                    # Windows 10 1607+
+    except Exception:
+        try:
+            hdc = _user32.GetDC(0)
+            dpi = int(ctypes.windll.gdi32.GetDeviceCaps(hdc, 88))   # LOGPIXELSX
+            _user32.ReleaseDC(0, hdc)
+        except Exception:
+            dpi = 0
+    return min(max(dpi / 96.0, 1.0), 4.0) if dpi > 0 else 1.0
+
+
 _mutex_handle = None
 
 

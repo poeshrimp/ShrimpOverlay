@@ -84,7 +84,7 @@ class Ticker(tk.Canvas):
                 self.create_image(x0, y0, image=face, anchor="nw")
             else:
                 self.create_rectangle(x0, y0, x0 + tw, y1, fill=T.GLASS2, outline=T.EDGE)
-            ph = self.app.icons.photo(e.get("icon"), 26, on_ready=self._icon_ready, lazy=True)
+            ph = self.app.icons.photo(e.get("icon"), T.px(26), on_ready=self._icon_ready, lazy=True)
             tx = x0 + 12
             if ph is not None:
                 self._refs.append(ph)
@@ -93,7 +93,7 @@ class Ticker(tk.Canvas):
             self.create_text(tx, y0 + 12, text=e["label"], fill=T.MUTED, anchor="w", font=(T.DISPLAY, 11, "bold"))
             self.create_text(x0 + 12, y0 + 44, text=T.fmt_amount(e["chaos"]), fill=T.GOLD, anchor="w",
                              font=(T.FONT, 14, "bold"))
-            cph = self.app.icons.photo(ci, 18, on_ready=self._icon_ready, lazy=True) if ci else None
+            cph = self.app.icons.photo(ci, T.px(18), on_ready=self._icon_ready, lazy=True) if ci else None
             if cph is not None:
                 self._refs.append(cph)
                 self.create_image(x0 + 12 + 8 * len(T.fmt_amount(e["chaos"])) + 20, y0 + 45, image=cph)

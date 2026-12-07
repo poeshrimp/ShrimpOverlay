@@ -438,12 +438,13 @@ def keycap_row(parent, spec, bg=None, size=8):
 # -- window header ----------------------------------------------------------------------------------------------
 def draw_logo(cv, cy):
     """The shrimp icon in a title bar's left corner (a gold diamond if the picture is missing)."""
-    ph = fx.cached_photo(("logo", 24), lambda: gfx.logo_img(24))
+    n = T.px(24)
+    ph = fx.cached_photo(("logo", n), lambda: gfx.logo_img(n))
     if ph is not None:
         cv._logo_photo = ph
-        cv.create_image(9, cy, image=ph, anchor="w", tags="logo")
+        cv.create_image(T.px(9), cy, image=ph, anchor="w", tags="logo")
     else:
-        cv.create_text(17, cy, text="◆", fill=T.GOLD, font=(T.FONT, 12), anchor="w", tags="logo")
+        cv.create_text(T.px(17), cy, text="◆", fill=T.GOLD, font=(T.FONT, 12), anchor="w", tags="logo")
 
 
 class GlassHeader(tk.Canvas):
@@ -542,9 +543,9 @@ class GlassHeader(tk.Canvas):
         if self._shine_photo is None:
             self._shine_photo = fx.to_photo(gfx.shine_img(self.SHINE_W, h))
         self.create_image(-200, 0, anchor="nw", image=self._shine_photo, tags="shine", state="hidden")
-        draw_logo(self, 22)
-        self.create_text(36, 15, text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
-        self.create_text(36, 33, text=self.subtitle + (f"  \u00b7  {self.league}" if self.league else ""),
+        draw_logo(self, self.H / 2)
+        self.create_text(T.px(36), self.H / 2 - T.px(8), text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
+        self.create_text(T.px(36), self.H / 2 + T.px(10), text=self.subtitle + (f"  \u00b7  {self.league}" if self.league else ""),
                          fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
         self.create_oval(w - 224, 17, w - 216, 25, fill=self.status_color, outline="", tags="status_dot",
                          state="normal" if self.status else "hidden")
@@ -629,8 +630,9 @@ class NavHeader(GlassHeader):
         def make():
             from PIL import Image
             b = gfx.nav_button_img(self.BTN, state, hov) if sheen is None else self._sheen_button(sheen)
-            ic = gfx.nav_icon(glyph, 16, col)
-            o = (b.width - 16) // 2
+            n = T.px(16)                                  # the glyph grows with its button
+            ic = gfx.nav_icon(glyph, n, col)
+            o = (b.width - n) // 2
             b = b.copy()
             b.alpha_composite(ic, (o, o))
             return b
@@ -680,8 +682,9 @@ class NavHeader(GlassHeader):
             self._shine_photo = fx.to_photo(gfx.shine_img(self.SHINE_W, h))
         self.create_image(-200, 0, anchor="nw", image=self._shine_photo, tags="shine", state="hidden")
         draw_logo(self, h / 2)
-        self.create_text(36, h / 2 - 8, text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"), anchor="w")
-        self.create_text(36, h / 2 + 10, text=self._sub_text(), fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
+        self.create_text(T.px(36), h / 2 - T.px(8), text=self.title, fill=T.TEXT, font=(T.DISPLAY, 13, "bold"),
+                         anchor="w")
+        self.create_text(T.px(36), h / 2 + T.px(10), text=self._sub_text(), fill=T.MUTED, font=(T.FONT, 8), anchor="w", tags="sub")
         self._draw_buttons()
 
     def _sub_text(self):

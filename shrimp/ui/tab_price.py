@@ -358,15 +358,15 @@ class PriceTab(tk.Frame):
         ph = None
         icons = self.app.icons
         if state.get("art_url"):
-            ph = icons.photo(state["art_url"], (86, 118), on_ready=lambda: self._update_preview(state))
+            ph = icons.photo(state["art_url"], (T.px(86), T.px(118)), on_ready=lambda: self._update_preview(state))
         if ph is None and state.get("icon_url"):
-            ph = icons.photo(state["icon_url"], 58, on_ready=lambda: self._update_preview(state))
+            ph = icons.photo(state["icon_url"], T.px(58), on_ready=lambda: self._update_preview(state))
         if ph is not None:
             self._pv_ref = ph
             self.preview.configure(image=ph, text="", width=ph.width(), height=ph.height())
         else:
             col = T.rarity_color(state.get("rarity"), state.get("category"))
-            ph = fx.cached_photo(("ph", 58, col), lambda: gfx.placeholder_icon(58, col))
+            ph = fx.cached_photo(("ph", T.px(58), col), lambda: gfx.placeholder_icon(T.px(58), col))
             self._pv_ref = ph
             if ph is not None:
                 self.preview.configure(image=ph, text="", width=ph.width(), height=ph.height())
@@ -549,10 +549,10 @@ class PriceTab(tk.Frame):
         icon.pack(pady=(6, 2))
 
         def set_icon():
-            ph = self.app.icons.photo(cand.get("icon"), 40, on_ready=set_icon) if cand.get("icon") else None
+            ph = self.app.icons.photo(cand.get("icon"), T.px(40), on_ready=set_icon) if cand.get("icon") else None
             if ph is None:
                 ph = fx.cached_photo(("ph", 40, T.RARITY["unique"]),
-                                     lambda: gfx.placeholder_icon(40, T.RARITY["unique"]))
+                                     lambda: gfx.placeholder_icon(T.px(40), T.RARITY["unique"]))
             icon.configure(image=ph)
             icon.image = ph
         set_icon()

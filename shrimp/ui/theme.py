@@ -16,17 +16,24 @@ EDGE = "#2e2822"        # hairline border
 EDGE_GLOW = "#8f7138"   # the window border breathes toward this
 
 RADIUS = 10             # card corners
-SCALE = 1.0             # UI scale (Settings > Appearance): text size, and the sizes that follow it via px()
-SCALES = (0.9, 1.0, 1.1, 1.25, 1.5)
+SCALE = 1.0             # the size everything is drawn at: UI scale x Windows' display scale; px() follows it
+SCALES = (0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5)
+DISPLAY = 1.0           # Windows' display scale (winutil.display_scale), under the UI scale
 
 
-def set_scale(v) -> None:
-    global SCALE
+def set_scale(v, display=1.0) -> None:
+    """v = the UI scale picked in Settings; display = Windows' display scale (150% on most 4K screens)."""
+    global SCALE, DISPLAY
     try:
         v = float(v)
     except (TypeError, ValueError):
         v = 1.0
-    SCALE = min(max(v, 0.75), 2.0)
+    try:
+        display = float(display)
+    except (TypeError, ValueError):
+        display = 1.0
+    DISPLAY = min(max(display, 1.0), 4.0)
+    SCALE = min(max(v, 0.75), 2.5) * DISPLAY
 
 
 def px(n: float) -> int:

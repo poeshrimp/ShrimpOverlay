@@ -74,7 +74,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
   Glass palette = black base (`T.GLASS`), which DWM replaces with the blurred backdrop (`winutil.enable_glass`: acrylic
   accent on Win10, blur-behind on Win11, rounded corners on 11); never use pure #000000 for anything that must look
   solid. Themes (`theme.THEMES`) swap the accent (`T.GOLD*` names stay), surfaces and text: take colours from `T`
-  (light tints in gfx from `SHEEN` / `GLINT`), never hard-code a warm hex. UI scale: fonts follow Tk scaling; pixel
+  (light tints in gfx from `SHEEN` / `GLINT`), never hard-code a warm hex. UI scale: `T.SCALE` = the Settings scale (to 250%) x Windows' display scale (`winutil.display_scale`; the app is DPI-aware, so without it a 4K screen at 150% drew the 100% size; a saved window size follows a new display scale, `app.follow_display`); fonts follow Tk scaling; item pictures / placeholders / header glyphs take `T.px` sizes; pixel
   sizes that must grow with text go through `T.px(n)` at run time (not in default arguments). Both apply at start
   (`App.restart`). `widgets.card()` = rounded glass face (`gfx.card_img`) behind the children; `place()` measures inside padding.
 * UI: gold is the single accent; item names use the game's rarity colours (`theme.rarity_color`); selection = glowing golden glass; hover = tiny

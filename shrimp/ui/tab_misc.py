@@ -144,11 +144,11 @@ class HistoryTab(tk.Frame):
         ph = None
         is_card = (rar or "").lower() in ("card", "divination card") or cat == "cards"
         if d.get("art_url"):
-            ph = icons.photo(d["art_url"], (60, 84), on_ready=lambda: self._refresh(h))
+            ph = icons.photo(d["art_url"], (T.px(60), T.px(84)), on_ready=lambda: self._refresh(h))
         if ph is None and h.get("icon"):
-            ph = icons.photo(h["icon"], 52, on_ready=lambda: self._refresh(h))
+            ph = icons.photo(h["icon"], T.px(52), on_ready=lambda: self._refresh(h))
         if ph is None and is_card and eng:
-            ph = icons.photo(eng.card_icon(), 52, on_ready=lambda: self._refresh(h))
+            ph = icons.photo(eng.card_icon(), T.px(52), on_ready=lambda: self._refresh(h))
         if ph is not None:
             self._ph = ph
             tk.Label(top, image=ph, bg=T.GLASS2, bd=0).pack(side="left", padx=(0, 12))
@@ -511,7 +511,8 @@ class SettingsTab(tk.Frame):
         row = tk.Frame(g, bg=T.GLASS2)
         row.pack(fill="x", padx=12, pady=4)
         _lbl(row, "UI scale", T.TEXT, 9, False, T.GLASS2).pack(side="left")
-        _lbl(row, "text and controls", T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
+        _lbl(row, "text and controls" + (f", on top of Windows' {scale_label(T.DISPLAY)}" if T.DISPLAY > 1.01 else ""),
+             T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
         self.scale = ttk.Combobox(row, state="readonly", width=13, values=[scale_label(v) for v in T.SCALES])
         self.scale.set(scale_label(cfg.get("ui_scale", 1.0)))
         self.scale.pack(side="right")
