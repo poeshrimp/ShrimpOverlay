@@ -402,7 +402,7 @@ class Engine:
 
     def _icon_for(self, state, hit):
         url = self._icon_source(state, hit)
-        if url and state.get("category") == "maps" and gameicons.is_originator(url) and not self._originator(state):
+        if url and state.get("category") == "maps" and gameicons.is_originator(url) and not Engine._originator(state):
             # the trade site's and poe.ninja's "Map (Tier N)" pictures are the Originator art: a plain map gets the
             # plain art of its tier (assets/data/map_icons.json); an Originator map keeps it
             url = gameicons.map_tier(None, (state.get("ctx") or {}).get("map_tier"))
