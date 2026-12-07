@@ -478,6 +478,8 @@ class App:
         self._anchor = cursor
         self._entered = False
         self.set_locked(locked)
+        self._click_away = bool(locked) and cursor is not None    # Ctrl+Alt+D: a click outside closes it
+        self._mouse_was = True                                    # a button held at the hotkey is no click
         if cursor:
             self.place_near(cursor, mon)
         self.root.deiconify()
@@ -494,6 +496,7 @@ class App:
     def set_locked(self, on):
         """Pinned windows never close by themselves; the footer label shows the state and toggles it on click."""
         self.locked = bool(on)
+        self._click_away = False                  # pinned / moved by hand: it stays until you close it
         if self.locked:
             self.lock_text.configure(text="● PINNED · Esc closes", fg=T.GOLD)
         else:
@@ -713,11 +716,36 @@ class App:
                                                     float(self.cfg.get("leave_margin", 70)), self._entered)
                 if close:
                     self.hide()
+            elif self.visible and self.locked and self.__dict__.get("_click_away") and not self._text_mode:
+                self._poll_click_away()
         except Exception:
             log.exception("leave poll failed")
         finally:
             if not self._quitting:
                 self.root.after(80, self._poll_leave)
+
+    def _panel_rects(self):
+        r = self.root
+        rects = [(r.winfo_rootx(), r.winfo_rooty(), r.winfo_width(), r.winfo_height())]
+        for panel in (self.flyout, self.market, self.__dict__.get("atlas_panel")):
+            rc = panel.rect() if panel is not None else None
+            if rc:
+                rects.append(rc)
+        return rects
+
+    def _poll_click_away(self):
+        """A Ctrl+Alt+D window: stays when the cursor wanders, closes on a click outside it (leave.clicked_away)."""
+        down = winutil.key_down(winutil.VK_LBUTTON) or winutil.key_down(winutil.VK_RBUTTON)
+        was, self._mouse_was = self.__dict__.get("_mouse_was", True), down
+        if time.time() - self._wake_time < 0.4:
+            return
+        cur = winutil.cursor_pos()
+        try:
+            ours = self.root.winfo_containing(*cur) is not None
+        except (KeyError, tk.TclError):
+            ours = True                           # e.g. an open drop-down list
+        if leave.clicked_away(cur, self._panel_rects(), down, was, ours):
+            self.hide()
 
     def _global_motion(self, e):
         """Cursor motion over the overlay (kept as a hook; the tab bar no longer reacts to it)."""

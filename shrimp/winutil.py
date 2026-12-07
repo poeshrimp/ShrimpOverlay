@@ -363,6 +363,7 @@ class Debounce:
 
 # -- keyboard / monitors (clipboard price check) ---------------------------------------------------------------------
 VK_CONTROL, VK_MENU, VK_SHIFT = 0x11, 0x12, 0x10
+VK_LBUTTON, VK_RBUTTON = 0x01, 0x02
 
 
 def key_down(vk: int) -> bool:

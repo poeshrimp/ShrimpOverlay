@@ -123,6 +123,6 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * In 1.0: combined stats (`pseudo.py`), variant OR groups (`count` min 1, badge `EXP+`), one listing per seller (`collapse`),
   "listed within" (`indexed`), 60 s search cache in `trade.search_and_fetch`.
 * In 1.0.1: learned filter ticks (`learning.py`: context levels, empirical-Bayes shrinkage,
-  7-week half-life; since 1.13.7 only your own changes from the shipped tick count, 5 of them (careful 10) on that kind of item, combined rows never; `learned=True` rows get a bulb; since 1.8 also minimums as "m:v:*" / "m:r:<row>" counters), listed-item details under a clicked seller (`trade.item_details`), close rules
+  7-week half-life; since 1.13.7 only your own changes from the shipped tick count, 5 of them (careful 10) on that kind of item, combined rows never; `learned=True` rows get a bulb; since 1.8 also minimums as "m:v:*" / "m:r:<row>" counters), listed-item details under a clicked seller (`trade.item_details`), close rules (a Ctrl+Alt+D window stays while the cursor wanders but closes on a click outside it and its side panels, `leave.clicked_away` / `App._poll_click_away`; pinned or moved by hand: never)
   in `ui/leave.py` + footer pin, links chip only for 6-socket classes. Tests import
   `tests/_isolate.py` first so they never write into the real `%LOCALAPPDATA%` folder.

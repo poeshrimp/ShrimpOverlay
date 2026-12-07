@@ -32,6 +32,46 @@ class LeaveRules(unittest.TestCase):
         self.assertEqual(leave.decide((-100, 200), [WIN, panel], None, 70, True), (False, True))
 
 
+class ClickAway(unittest.TestCase):
+    """Ctrl+Alt+D keeps the window up while the cursor wanders; a click outside closes it."""
+
+    def test_rule(self):
+        panel = (-300, 100, 280, 500)
+        self.assertTrue(leave.clicked_away((1500, 900), [WIN, panel], True, False))
+        self.assertFalse(leave.clicked_away((1500, 900), [WIN], True, True))          # held since before: no click
+        self.assertFalse(leave.clicked_away((1500, 900), [WIN], False, False))        # no button
+        self.assertFalse(leave.clicked_away((200, 200), [WIN], True, False))          # inside the window
+        self.assertFalse(leave.clicked_away((-100, 200), [WIN, panel], True, False))  # inside a side panel
+        self.assertFalse(leave.clicked_away((1500, 900), [WIN], True, False, ours=True))   # a drop-down list
+
+    def test_only_the_hotkey_window_closes_on_a_click(self):
+        from shrimp.config import load_config
+        from shrimp.ui.app import App
+        app = App(dict(load_config()))
+        app.wake((600, 400), None, True)                       # Ctrl+Alt+D
+        self.assertTrue(app.locked and app._click_away)
+        app.set_locked(True)                                   # the pin / moving it by hand: it stays
+        self.assertFalse(app._click_away)
+        app.wake((600, 400), None, True)
+        app._wake_time -= 5
+        orig = (winutil.key_down, winutil.cursor_pos)
+        try:
+            winutil.cursor_pos = lambda: (5000, 5000)
+            app.root.winfo_containing = lambda *a: None
+            winutil.key_down = lambda vk: False
+            app._poll_click_away()
+            self.assertTrue(app.visible)
+            winutil.key_down = lambda vk: vk == winutil.VK_LBUTTON
+            hidden = []
+            app.hide = lambda *a: hidden.append(1)
+            app._poll_click_away()
+            self.assertEqual(hidden, [1])
+            app.wake_manual()                                  # opened by hand (F4 / tray): no click rule
+            self.assertFalse(app._click_away)
+        finally:
+            winutil.key_down, winutil.cursor_pos = orig
+
+
 class CtrlHeld(unittest.TestCase):
     def setUp(self):
         self.orig = winutil.key_down
