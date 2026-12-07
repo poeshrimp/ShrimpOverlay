@@ -286,6 +286,7 @@ class HotkeyPoller(threading.Thread):
         super().__init__(daemon=True, name="hotkey-poller")
         self._bindings = {}      # name -> (mods, vk, callback)
         self._prev = {}
+        self._latched = set()    # main keys of a hotkey that fired, until that key is let go
         self._lock = threading.Lock()
         self.last_seen = None    # (label, timestamp) of the last non-modifier key
         self._halt = False
@@ -300,6 +301,23 @@ class HotkeyPoller(threading.Thread):
         with self._lock:
             self._bindings = new
             self._prev = {}
+
+    def step(self, down_mods, key_down):
+        """One poll: -> [(name, callback)] of the hotkeys pressed just now. A fired hotkey's key stays taken until
+        it is let go: Ctrl+Alt+D lets Alt go itself to copy the item (clipboard.send_copy), and the still-held
+        Ctrl+D must not then count as a second, ordinary check."""
+        with self._lock:
+            items = list(self._bindings.items())
+        self._latched = {vk for vk in self._latched if key_down(vk)}
+        fired = []
+        for name, (mods, vk, cb) in items:
+            pressed = key_down(vk) and down_mods == set(mods)
+            was = self._prev.get(name, False)
+            self._prev[name] = pressed
+            if pressed and not was and vk not in self._latched:
+                self._latched.add(vk)
+                fired.append((name, cb))
+        return fired
 
     def stop(self):
         self._halt = True
@@ -316,17 +334,11 @@ class HotkeyPoller(threading.Thread):
                 for vk, label in scan:
                     if gas(vk) & 0x8000:
                         self.last_seen = (label, time.time())
-                with self._lock:
-                    items = list(self._bindings.items())
-                for name, (mods, vk, cb) in items:
-                    pressed = bool(gas(vk) & 0x8000) and down_mods == set(mods)
-                    was = self._prev.get(name, False)
-                    self._prev[name] = pressed
-                    if pressed and not was:
-                        try:
-                            cb()
-                        except Exception as exc:
-                            log.warning("hotkey %s failed: %s", name, exc)
+                for name, cb in self.step(down_mods, lambda vk: bool(gas(vk) & 0x8000)):
+                    try:
+                        cb()
+                    except Exception as exc:
+                        log.warning("hotkey %s failed: %s", name, exc)
             except Exception as exc:
                 log.debug("poller error: %s", exc)
             time.sleep(0.0125)

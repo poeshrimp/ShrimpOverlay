@@ -176,6 +176,37 @@ class ClipboardTests(unittest.TestCase):
         def sleep(self, s):
             pass
 
+    def _sent_keys(self, held):
+        from shrimp import winutil
+        sent, orig = [], (winutil.key_down, winutil.send_keys)
+        winutil.key_down = lambda vk: vk in held
+        winutil.send_keys = lambda *ev: sent.extend(ev) or True
+        try:
+            clipboard.send_copy()
+        finally:
+            winutil.key_down, winutil.send_keys = orig
+        return sent
+
+    def test_copy_lets_go_of_alt_so_the_game_gets_ctrl_c(self):
+        """Ctrl+Alt+D found no item: the game got Ctrl+Alt+C (AltGr+C on many layouts), no copy."""
+        from shrimp import winutil
+        C, CTRL, ALT = clipboard.VK_C, winutil.VK_CONTROL, winutil.VK_MENU
+        self.assertEqual(self._sent_keys({CTRL, ALT}), [("up", ALT), ("down", C), ("up", C)])
+        self.assertEqual(self._sent_keys({CTRL}), [("down", C), ("up", C)])
+        self.assertEqual(self._sent_keys(set()), [("down", CTRL), ("down", C), ("up", C), ("up", CTRL)])
+
+    def test_a_fired_hotkey_keeps_its_key_until_let_go(self):
+        """After Ctrl+Alt+D the copy lets Alt go while D is still held: that is not a fresh Ctrl+D."""
+        from shrimp.winutil import HotkeyPoller
+        p = HotkeyPoller()
+        p.set_bindings({"check": ("ctrl+d", lambda: None), "check_locked": ("ctrl+alt+d", lambda: None)})
+        D = parse_hotkey("d")[1]
+        names = lambda mods, d: [n for n, _ in p.step(set(mods), lambda vk: d and vk == D)]
+        self.assertEqual(names({"ctrl", "alt"}, True), ["check_locked"])
+        self.assertEqual(names({"ctrl"}, True), [])                     # Alt let go by the copy, D still down
+        self.assertEqual(names({"ctrl"}, False), [])                    # D let go
+        self.assertEqual(names({"ctrl"}, True), ["check"])              # a real Ctrl+D afterwards still works
+
     def test_reads_item_text(self):
         b = self.Fake([S.RARE_GLOVES])
         self.assertEqual(clipboard.grab_item_text(0.05, b), S.RARE_GLOVES)

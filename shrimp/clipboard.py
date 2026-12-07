@@ -83,12 +83,15 @@ def set_text(text: str) -> bool:
 
 
 def send_copy() -> bool:
-    """Press C while the user holds Ctrl (Ctrl+D / Ctrl+Alt+D). Ctrl is pressed too if it is not down."""
-    events = []
-    if not winutil.key_down(winutil.VK_CONTROL):
+    """Press C while the user holds Ctrl (Ctrl+D / Ctrl+Alt+D). Ctrl is pressed too if it is not down.
+    Alt / Shift of the hotkey are let go first: with Alt still down the game got Ctrl+Alt+C, which on many keyboard
+    layouts is AltGr+C (a typed character, no copy): Ctrl+Alt+D found no item."""
+    events = [("up", vk) for vk in (winutil.VK_MENU, winutil.VK_SHIFT) if winutil.key_down(vk)]
+    press_ctrl = not winutil.key_down(winutil.VK_CONTROL)
+    if press_ctrl:
         events.append(("down", winutil.VK_CONTROL))
     events += [("down", VK_C), ("up", VK_C)]
-    if events[0] == ("down", winutil.VK_CONTROL):
+    if press_ctrl:
         events.append(("up", winutil.VK_CONTROL))
     return winutil.send_keys(*events)
 

@@ -87,7 +87,7 @@ with a clean glass / liquid-gold look. See `ROADMAP.md` for the plan and `RELEAS
 * **Rate limit:** `_Limiter.wait` sleeps outside its lock (the footer bar reads `status()` meanwhile; holding it froze the window for the wait) and `status()["wait"]` includes a window wait, shown as a countdown.
 * **Hotkeys:** read by `winutil.HotkeyPoller` (GetAsyncKeyState, not in the input path). Never install a low-level keyboard
   hook by default (the `keyboard` library; also its `is_pressed`): while one runs every key in the game waits for Python, and Ctrl /
-  Alt lagged in game. Only "Block the check key" hooks, the check keys only (`winutil.hooked_hotkeys`).
+  Alt lagged in game. Only "Block the check key" hooks, the check keys only (`winutil.hooked_hotkeys`). The copy lets go of the hotkey's Alt / Shift first (`clipboard.send_copy`: Ctrl+Alt+C is AltGr+C on many layouts, so Ctrl+Alt+D found no item), and a fired hotkey's key stays taken until it is let go (`HotkeyPoller.step`), so the still-held Ctrl+D is not a second check.
 * **tkinter gotcha:** never name widget attributes `_w`, `master`, `children`, `tk`, `widgetName`, `_name` ... (Tk internals). It broke `RangeSlider` once.
 * Tests must not touch the network or need a display; add a test with every behaviour change. Keep `README.md` UTF-8 (a Notepad save to UTF-16 made
   GitHub treat it as binary).
