@@ -389,6 +389,14 @@ SIX_SOCKET_CLASSES = {"Body Armours", "Bows", "Staves", "Warstaves", "Two Hand S
                       "Two Hand Maces"}
 
 
+CLUSTER_ILVLS = (84, 75, 68, 50, 1)     # the item levels where a cluster jewel can roll more / better notables
+
+
+def cluster_ilvl(il):
+    """A cluster jewel is bought for its item level bracket: an 86 is the same buy as an 84."""
+    return next((b for b in CLUSTER_ILVLS if il >= b), il)
+
+
 def build_chips(item, ctx, filter_ids=None):
     """Item-level toggles. `filter_ids` (set) = ids the live trade API accepts;
     chips whose filter id is unknown are dropped so a bad id can never break a search."""
@@ -424,9 +432,17 @@ def build_chips(item, ctx, filter_ids=None):
     if links >= 5 and ok("links") and (not item_class or item_class in SIX_SOCKET_CLASSES):
         chips.append({"key": "links", "label": f"{links}L", "group": "socket_filters", "fid": "links",
                       "value": {"min": links}, "enabled": True})
+    q = ctx.get("quality") or 0
+    if q >= 20 and cat in ("weapons", "armour", "flasks") and ok("quality"):
+        # 20% is what anyone gets with a few currency orbs (the site's DPS / defence columns already count it);
+        # above 20 (Hillock, corruptions, flasks) it is worth paying for, so it is ticked from 21% up
+        chips.append({"key": "quality", "label": f"Quality ≥ {q}%", "group": "misc_filters", "fid": "quality",
+                      "value": {"min": q}, "enabled": q > 20})
     if ctx.get("item_level") and cat in ("weapons", "armour", "accessories", "jewels", "flasks") \
             and not item.get("unique") and ok("ilvl"):
         il = ctx["item_level"]
+        if (item.get("type") or "").endswith("Cluster Jewel"):
+            il = cluster_ilvl(il)
         # a crafting base (a white item) is bought for its item level; a finished item is not
         chips.append({"key": "ilvl", "label": f"iLvl \u2265 {il}", "group": "misc_filters",
                       "fid": "ilvl", "value": {"min": il}, "enabled": ctx.get("rarity") == "normal"})

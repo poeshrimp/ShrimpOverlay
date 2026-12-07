@@ -319,6 +319,20 @@ class TradeAndEconomyTests(unittest.TestCase):
         chips = build_chips({"category": "armour", "unique": False}, ctx, {"links", "ilvl"})
         self.assertNotIn("links", [c["key"] for c in chips])
 
+    def test_quality_chip_from_20_percent_ticked_above_it(self):
+        from shrimp.filters import cluster_ilvl
+        base = {"flags": [], "item_level": 86, "rarity": "rare", "item_class": "Body Armours"}
+        chips = lambda q, cat="armour": {c["key"]: c for c in build_chips({"category": cat, "unique": False},
+                                                                          dict(base, quality=q), {"quality", "ilvl"})}
+        self.assertNotIn("quality", chips(18))
+        self.assertEqual((chips(20)["quality"]["label"], chips(20)["quality"]["enabled"]), ("Quality ≥ 20%", False))
+        self.assertEqual((chips(23)["quality"]["value"], chips(23)["quality"]["enabled"]), ({"min": 23}, True))
+        self.assertNotIn("quality", chips(23, "accessories"))           # jewellery has no quality to buy
+        self.assertEqual([cluster_ilvl(i) for i in (86, 84, 83, 74, 67, 49)], [84, 84, 75, 68, 50, 1])
+        cl = build_chips({"category": "jewels", "unique": False, "type": "Large Cluster Jewel"},
+                         dict(base, item_level=86, rarity="normal", item_class="Jewels"), {"ilvl"})
+        self.assertEqual(cl[0]["value"], {"min": 84})                   # an 86 is the same buy as an 84
+
     def test_chip_ids_unknown_to_the_trade_site_are_dropped(self):
         ctx = itemtext.to_ctx(itemtext.parse(S.RARE_GLOVES))
         self.assertEqual(build_chips({"category": "armour"}, ctx, set()), [])

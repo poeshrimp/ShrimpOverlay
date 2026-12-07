@@ -68,7 +68,7 @@ class App:
                 pass
         self.root.configure(bg=T.EDGE)
         T.set_scale(cfg.get("ui_scale", 1.0), winutil.display_scale())
-        follow_display(cfg, T.DISPLAY)
+        follow_display(cfg, T.SCREEN)
         self.root.tk.call("tk", "scaling", 96 / 72 * T.SCALE)   # UI scale x Windows' display scale, the same on any PC
         self._setup_ttk()
         self.visible = True

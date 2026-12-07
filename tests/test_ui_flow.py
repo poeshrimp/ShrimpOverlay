@@ -561,6 +561,24 @@ class UIFlow(unittest.TestCase):
         eng.state = st
         return st
 
+    def test_clicking_the_name_switches_exact_base(self):
+        pt = self.tabs["price"]
+        st = self._rare_state()
+        st["trade_category"] = "armour.gloves"
+        pt.show_item(st)
+        self.assertIn("click the name to search this base only", pt.base_tip.cget("text"))
+        searched = []
+        pt._changed = lambda: searched.append(1)
+        pt._toggle_base()
+        self.assertTrue(st["exact_base"])
+        self.assertIn("this base only", pt.base_tip.cget("text"))
+        pt._toggle_base()
+        self.assertFalse(st["exact_base"])
+        self.assertEqual(len(searched), 2)
+        pt._show_idle() if hasattr(pt, "_show_idle") else None
+        pt._toggle_base()                                       # the idle card's title is not an item
+        self.assertEqual(len(searched), 2)
+
     def test_listings_slide_out_beside_the_window(self):
         app, pt = self.app, self.tabs["price"]
         self.assertIs(pt.side, app.market)

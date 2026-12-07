@@ -194,6 +194,10 @@ class PriceTab(tk.Frame):
         self.name.pack(anchor="w")
         self.base = _lbl(mid, "", T.MUTED, 9, False, T.GLASS2, anchor="w")
         self.base.pack(anchor="w")
+        self.base_tip = _lbl(mid, "", T.DIM, 7, False, T.GLASS2, anchor="w")
+        self.base_tip.pack(anchor="w")
+        for w in (self.name, self.base, self.base_tip):                        # click the name: this base only <-> any of the kind
+            w.bind("<Button-1>", lambda e: self._toggle_base())
         self.hint = tk.Frame(mid, bg=T.GLASS2)                 # the idle hint: 'Hover an item and press [Ctrl] + [D]'
         right = tk.Frame(row, bg=T.GLASS2)
         right.pack(side="right", anchor="n")
@@ -407,6 +411,7 @@ class PriceTab(tk.Frame):
         self.card.accent.configure(bg=T.EDGE)
         self.name.configure(text="Price Check", fg=T.GOLD, font=(T.DISPLAY, 17, "bold"))
         self.base.configure(text="Hover an item in the game and press")
+        self.name.configure(cursor=""), self.base.configure(cursor=""), self.base_tip.configure(text="", cursor="")
         for w in self.hint.winfo_children():
             w.destroy()
         keycap_row(self.hint, self._hotkey(), bg=T.GLASS2, size=9).pack(anchor="w", pady=(6, 0))
@@ -434,6 +439,7 @@ class PriceTab(tk.Frame):
         self._clear(self.props)
         self._clear(self.flags)
         self.name.configure(text="Could not read the item", fg=T.CORAL, font=(T.DISPLAY, 16, "bold"))
+        self.name.configure(cursor=""), self.base.configure(cursor=""), self.base_tip.configure(text="", cursor="")
         self.base.configure(text="")
         self.price_big.set([])
         self.price_alt.set([])
@@ -459,7 +465,7 @@ class PriceTab(tk.Frame):
         col = T.rarity_color(state["rarity"], state["category"])
         self.card.accent.configure(bg=col)
         self.name.configure(text=state["display_name"] or "?", fg=col, font=(T.DISPLAY, 16, "bold"))
-        self.base.configure(text=state["base_line"])
+        self._base_hint(state)
         self.price_big.set([("...", None, T.GOLD)])
         self.price_alt.set([])
         self.price_sub.configure(text="")
@@ -1088,7 +1094,7 @@ class PriceTab(tk.Frame):
                  T.EMERALD).pack(side="left", padx=2)
         if state.get("trade_category"):
             Chip(self.opts, "Exact base", state.get("exact_base", False),
-                 lambda on: self._set(state, "exact_base", on), T.CYAN).pack(side="left", padx=2)
+                 lambda on: (self._set(state, "exact_base", on), self._base_hint(state)), T.CYAN).pack(side="left", padx=2)
         cyc = {None: "Corrupted: any", True: "Corrupted: yes", False: "Corrupted: no"}
         cb = Chip(self.opts, cyc[state["corrupted"]], state["corrupted"] is not None, None, T.CORAL)
 
@@ -1109,6 +1115,28 @@ class PriceTab(tk.Frame):
     def _set(self, state, key, val):
         state[key] = val
         self._changed()
+
+    def _toggle_base(self):
+        """The item's name is a switch: search this exact base, or any item of its kind (the Exact base chip)."""
+        state = self.state
+        if not state or not state.get("trade_category") or str(self.name.cget("cursor")) != "hand2":
+            return                                             # idle / error card: the name is not this item's
+        state["exact_base"] = not state.get("exact_base")
+        self._base_hint(state)
+        self._build_options(state)
+        self._changed()
+
+    def _base_hint(self, state):
+        """The line under the name says what a click on the name does."""
+        self.base.configure(text=state.get("base_line") or "")
+        tip = ""
+        if state.get("trade_category"):
+            tip = ("✓ this base only  ·  click the name for any base" if state.get("exact_base")
+                   else "click the name to search this base only")
+        self.base_tip.configure(text=tip, fg=T.CYAN if state.get("exact_base") else T.DIM)
+        cur = "hand2" if state.get("trade_category") else ""
+        for w in (self.name, self.base, self.base_tip):
+            w.configure(cursor=cur)
 
     def _set_instant(self, state, on):
         """Instant buyouts only (merchant tabs) or whisper listings too; kept for the next checks."""

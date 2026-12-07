@@ -68,8 +68,10 @@ class Scale(unittest.TestCase):
     def test_windows_display_scale_multiplies(self):
         """A 4K screen at Windows' 150%: the overlay was drawn at the 100% size (the app is DPI-aware, so Windows
         does not enlarge it). Now the UI scale sits on top of Windows' own."""
+        font = T.DISPLAY
         T.set_scale(1.0, 1.5)
-        self.assertEqual((T.SCALE, T.DISPLAY, T.px(20)), (1.5, 1.5, 30))
+        self.assertEqual(T.DISPLAY, font)                   # the heading font: once overwritten by the scale
+        self.assertEqual((T.SCALE, T.SCREEN, T.px(20)), (1.5, 1.5, 30))
         T.set_scale(2.5, 2.0)
         self.assertEqual(T.SCALE, 5.0)
         T.set_scale(1.0, "?")

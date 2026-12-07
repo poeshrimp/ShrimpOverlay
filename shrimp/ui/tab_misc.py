@@ -511,7 +511,7 @@ class SettingsTab(tk.Frame):
         row = tk.Frame(g, bg=T.GLASS2)
         row.pack(fill="x", padx=12, pady=4)
         _lbl(row, "UI scale", T.TEXT, 9, False, T.GLASS2).pack(side="left")
-        _lbl(row, "text and controls" + (f", on top of Windows' {scale_label(T.DISPLAY)}" if T.DISPLAY > 1.01 else ""),
+        _lbl(row, "text and controls" + (f", on top of Windows' {scale_label(T.SCREEN)}" if T.SCREEN > 1.01 else ""),
              T.DIM, 8, False, T.GLASS2).pack(side="left", padx=8)
         self.scale = ttk.Combobox(row, state="readonly", width=13, values=[scale_label(v) for v in T.SCALES])
         self.scale.set(scale_label(cfg.get("ui_scale", 1.0)))
