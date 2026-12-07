@@ -160,6 +160,38 @@ class Settings(unittest.TestCase):
         self.assertEqual((DEFAULT_CONFIG["theme"], DEFAULT_CONFIG["ui_scale"]), ("gold", 1.0))
 
 
+class ClickAway(unittest.TestCase):
+    """A Ctrl+Alt+D window closes on a click outside it (the rule itself: test_overlay_behaviour)."""
+
+    def test_only_the_hotkey_window_closes_on_a_click(self):
+        from shrimp.config import load_config
+        from shrimp.ui.app import App
+        app = App(dict(load_config()))
+        app.wake((600, 400), None, True)                       # Ctrl+Alt+D
+        self.assertTrue(app.locked and app._click_away)
+        app.set_locked(True)                                   # the pin / moving it by hand: it stays
+        self.assertFalse(app._click_away)
+        app.wake((600, 400), None, True)
+        app._wake_time -= 5
+        from shrimp import winutil as W
+        orig = (W.key_down, W.cursor_pos)
+        try:
+            W.cursor_pos = lambda: (5000, 5000)
+            app.root.winfo_containing = lambda *a: None
+            W.key_down = lambda vk: False
+            app._poll_click_away()
+            self.assertTrue(app.visible)
+            W.key_down = lambda vk: vk == W.VK_LBUTTON
+            hidden = []
+            app.hide = lambda *a: hidden.append(1)
+            app._poll_click_away()
+            self.assertEqual(hidden, [1])
+            app.wake_manual()                                  # opened by hand (F4 / tray): no click rule
+            self.assertFalse(app._click_away)
+        finally:
+            W.key_down, W.cursor_pos = orig
+
+
 class Restart(unittest.TestCase):
     def test_command_installed_and_from_source(self):
         self.assertEqual(winutil.restart_command(frozen=True, executable="C:/x/ShrimpOverlay.exe"),
